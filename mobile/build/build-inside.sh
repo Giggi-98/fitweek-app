@@ -264,42 +264,6 @@ public class AppUpdatePlugin extends Plugin {
 }
 JAVA
 
-# Plugin nativo BarcodeScan: legge un codice a barre con lo scanner di Google Play Services (ML Kit).
-# La schermata della fotocamera è di Play Services: l'app non chiede il permesso CAMERA e non riceve immagini,
-# solo le cifre lette. Alla prima lettura il telefono scarica il modulo dello scanner (serve la rete).
-cat > "$PKG_DIR/BarcodeScanPlugin.java" <<JAVA
-package ${APP_ID};
-
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-import com.google.mlkit.vision.barcode.common.Barcode;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
-
-@CapacitorPlugin(name = "BarcodeScan")
-public class BarcodeScanPlugin extends Plugin {
-    @PluginMethod
-    public void scan(final PluginCall call) {
-        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_ITF)
-                .build();
-        GmsBarcodeScanning.getClient(getContext(), options).startScan()
-                .addOnSuccessListener(barcode -> {
-                    JSObject out = new JSObject();
-                    out.put("code", barcode.getRawValue());
-                    call.resolve(out);
-                })
-                .addOnCanceledListener(() -> call.resolve(new JSObject()))
-                .addOnFailureListener(e -> call.reject("Lettura del codice non riuscita: " + e.getMessage()));
-    }
-}
-JAVA
-sed -i "s#^dependencies {#dependencies {\\n    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'#" android/app/build.gradle
-grep -q 'play-services-code-scanner' android/app/build.gradle || { echo "build.gradle non riconosciuto: lo scanner dei codici a barre non è stato aggiunto" >&2; exit 1; }
-
 # Plugin nativo HealthConnect (D-040, 1.15): legge da Health Connect sonno, passi, battito a riposo, battito, HRV,
 # SpO2 e peso, solo
 # con l'app aperta e solo i tipi consentiti dall'utente. Non scrive nulla su Health Connect. Il JS riassume e
@@ -610,16 +574,13 @@ cat > android/app/src/main/res/xml/shortcuts.xml <<XML
   <shortcut android:shortcutId="training" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_training">
     <intent android:action="android.intent.action.VIEW" android:targetPackage="${APP_ID}" android:targetClass="${APP_ID}.MainActivity" android:data="fitweek://open/training" />
   </shortcut>
-  <shortcut android:shortcutId="meal" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_meal">
-    <intent android:action="android.intent.action.VIEW" android:targetPackage="${APP_ID}" android:targetClass="${APP_ID}.MainActivity" android:data="fitweek://open/meal" />
-  </shortcut>
   <shortcut android:shortcutId="weight" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_weight">
     <intent android:action="android.intent.action.VIEW" android:targetPackage="${APP_ID}" android:targetClass="${APP_ID}.MainActivity" android:data="fitweek://open/weight" />
   </shortcut>
 </shortcuts>
 XML
 STRINGS=android/app/src/main/res/values/strings.xml
-sed -i 's#</resources>#    <string name="sc_training">Allenamento</string>\n    <string name="sc_meal">Pasto</string>\n    <string name="sc_weight">Pesata</string>\n</resources>#' "$STRINGS"
+sed -i 's#</resources>#    <string name="sc_training">Allenamento</string>\n    <string name="sc_weight">Pesata</string>\n</resources>#' "$STRINGS"
 sed -i '0,/<\/activity>/s#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:scheme="fitweek" android:host="open" />\n            </intent-filter>\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity>#' "$MANIFEST"
 grep -q 'sc_training' "$STRINGS" && grep -q 'android.app.shortcuts' "$MANIFEST" || { echo "Manifest o strings non riconosciuti: scorciatoie non aggiunte" >&2; exit 1; }
 
@@ -634,7 +595,6 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SecureTokenPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
-        registerPlugin(BarcodeScanPlugin.class);
         registerPlugin(HealthConnectPlugin.class);
         registerPlugin(WatchLinkPlugin.class);
         super.onCreate(savedInstanceState);

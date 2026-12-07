@@ -5,7 +5,8 @@
 #                                                             → mobile/dist/fitweek-next.apk
 #   stable: vecchio guscio che carica la webapp dal server, non più distribuito (resta compilabile)
 #                                                             → mobile/dist/fitweek.apk
-# Output servito dalla webapp in Impostazioni (con il relativo file .json).
+# Output servito dalla webapp in Impostazioni (con il relativo file .json): compilare in mobile/dist PUBBLICA l'APK.
+# APK_OUT=cartella scrive altrove, per verificare una build senza pubblicarla.
 # La chiave di firma vive in /opt/fitweek-secrets (fuori dal repository): NON perderla, altrimenti
 # gli aggiornamenti non si installano sopra la versione già presente sul telefono.
 set -euo pipefail
@@ -16,11 +17,12 @@ CHANNEL="${2:-next}"
 APP_VERSION="$(python3 -c 'import re;print(re.search(r"APP_VERSION = \"(.+?)\"", open("app/__init__.py").read()).group(1))')"
 SECRETS=/opt/fitweek-secrets
 CACHE="${HOME}/.cache/fitweek-android"
-OUT="$PWD/mobile/dist"
+OUT="${APK_OUT:-$PWD/mobile/dist}"
 IMAGE=fitweek-android-builder:1
 
 [[ "$APP_URL" =~ ^https?://[A-Za-z0-9.:-]+$ ]] || { echo "URL non valido: $APP_URL" >&2; exit 2; }
 mkdir -p "$CACHE/gradle" "$CACHE/npm" "$OUT"
+OUT="$(realpath "$OUT")"
 install -d -m 700 "$SECRETS"
 
 echo "== Builder"

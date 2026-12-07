@@ -27,7 +27,10 @@ def test_old_set_edit_does_not_overwrite_newer(auth_client):
 def test_offline_edit_of_a_new_set_keeps_its_real_time(auth_client):
     new_session(auth_client)
     assert auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=OLD).json() == {"ok": True}
-    assert sets(auth_client)[0]["logged_at"][:10] == OLD["X-Edited-At"][:10]
+    # Stesso istante, non stessa data scritta: il server salva l'ora locale, l'intestazione è in UTC (dopo
+    # mezzanotte le due date differiscono).
+    saved = datetime.fromisoformat(sets(auth_client)[0]["logged_at"])
+    assert abs(saved - datetime.fromisoformat(OLD["X-Edited-At"])) < timedelta(seconds=1)
 
 
 def test_future_or_invalid_edit_time_counts_as_now(auth_client):

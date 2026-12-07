@@ -44,6 +44,7 @@ Premessa: sul telefono c'è un'app **dalla 1.11.0 in su** (la prima va installat
 - [ ] **Via VPN** (solo dopo la diagnosi del blocco durante il download dal PC dell'ufficio): l'aggiornamento scarica senza far cadere la connessione.
 
 ## 6. Codice a barre, proteine e copia locale (1.12.0)
+> Dalla 1.23 scanner, proteine e pasti non sono più nell'app (D-049): per una build 1.23 o successiva saltare le voci Scanner, Polvere e quelle sui pasti; restano valide le voci sulla copia locale.
 Premessa: server alla 1.12.0 e APK compilato dopo il deploy.
 - [ ] **Scanner**: in *Pasti → + Pasto → Aggiungi* il pulsante con il codice a barre apre la fotocamera di Google (la prima volta scarica il modulo: serve la rete). Android **non** chiede a FitWeek il permesso della fotocamera.
 - [ ] **Prodotto trovato**: inquadrando una confezione compaiono nome, calorie e proteine per 100 g e la porzione in grammi; confronta i valori con l'etichetta.
@@ -92,7 +93,7 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 - [ ] **Fine seduta** (dal telefono): il riepilogo mostra il battito con la curva; l'orologio torna a "Inizia seduta" e smette di misurare.
 
 ## 11. Scorciatoie e fine recupero (1.22.0)
-- [ ] **Scorciatoie**: tieni premuta l'icona di FitWeek: compaiono Allenamento, Pasto, Pesata; ognuna apre la schermata giusta, sia ad app chiusa sia ad app aperta.
+- [ ] **Scorciatoie** (dalla 1.23.1): tieni premuta l'icona di FitWeek: compaiono Allenamento e Pesata (non più Pasto); ognuna apre la schermata giusta, sia ad app chiusa sia ad app aperta.
 - [ ] **Fine recupero in tasca**: segna una serie, esci dall'app (tasto Home) prima della fine del recupero: alla fine arriva la notifica "Recupero finito". Rientrando prima della fine, nessuna notifica.
 
 ---
