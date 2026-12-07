@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>FitWeek storage probe</title>
+</head>
+<body>
+  <h1>Prova di storage (SQLite)</h1>
+  <p>Prova isolata, non è FitWeek. Ordine consigliato: Scrivi, Transazione fallita, chiudi l'app a forza, Leggi, Migra a v2 (due volte), Esporta, Ripristina, Bulk.</p>
+  <p>
+    <button type="button" data-step="write">1. Scrivi</button>
+    <button type="button" data-step="failedTx">2. Transazione fallita</button>
+    <button type="button" data-step="read">3. Leggi</button>
+    <button type="button" data-step="migrate">4. Migra a v2</button>
+    <button type="button" data-step="exportAll">5. Esporta</button>
+    <button type="button" data-step="restore">6. Ripristina</button>
+    <button type="button" data-step="bulk">7. Bulk</button>
+    <button type="button" data-step="reset">Azzera tutto</button>
+    <button type="button" data-step="clearLog">Pulisci registro</button>
+  </p>
+  <pre id="log"></pre>
+  <script type="module" src="probe.js"></script>
+</body>
+</html>

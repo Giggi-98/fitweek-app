@@ -1,0 +1,11 @@
+{
+  "name": "fitweek-storage-probe",
+  "private": true,
+  "description": "Prova isolata di @capacitor-community/sqlite con Capacitor 6 (fase F0, prova di storage). Non distribuita.",
+  "dependencies": {
+    "@capacitor-community/sqlite": "6.0.2",
+    "@capacitor/android": "6.2.3",
+    "@capacitor/cli": "6.2.3",
+    "@capacitor/core": "6.2.3"
+  }
+}
