@@ -1,6 +1,6 @@
 # FitWeek
 
-Webapp self-hosted personale per scheda palestra A/B/C (8 settimane), diario dei carichi, alimentazione, lista della spesa, dispensa, peso e girovita. Singolo utente, dati sul proprio server.
+App di allenamento in palestra: scheda, registrazione delle serie dal telefono, storico e progressi. Oggi gira come webapp self-hosted con app Android collegata al server; la direzione (`docs/EVOLUTION_PLAN.md`) è un'app Android autonoma con server facoltativo, usabile anche da chi non conosce l'autore. Alimentazione, spesa e dispensa sono uscite dal prodotto con la 1.23 (i dati già salvati restano sul server).
 
 Documentazione tecnica: [`CLAUDE.md`](CLAUDE.md) e [`docs/`](docs/) (architettura, roadmap, deploy, modello dati, scheda verificata).
 

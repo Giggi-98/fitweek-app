@@ -2,7 +2,7 @@
 // e014e0d, in coordinamento con FW-UX-001/FW-REV-008): i PUT restano in serie, la fusione a tre vie
 // sull'errore 409 non crea doppioni, l'annullo non cancella le modifiche arrivate da un altro dispositivo
 // e una doppia rimozione non ne fa perdere nessuna. I meccanismi veri: persistState/store.js, mergeState/sync.js,
-// takeById/putBack/util.js (la stessa sequenza di removeWithUndo in views/shopping.js).
+// takeById/putBack/util.js (la sequenza delle rimozioni annullabili, es. gli esercizi della scheda).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fakeBrowser, deferredFetch, settle } from "./helpers.mjs";

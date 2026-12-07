@@ -11,24 +11,9 @@ export const CARDIO_MIN = 10;
 // Riferimento del PDF, non obiettivo personalizzato.
 export const cardioBpm = (week) => (week <= 4 ? "130–150" : "150–170");
 export const PROGRAM_WEEKS = 8;
-export const MEAL_DEFAULTS = {
-  Lunedì: ["Primo + contorno dal lavoro", "Banana", "Secondo del lavoro + accompagnamento"],
-  Martedì: ["Primo + contorno dal lavoro", "Yogurt o frutta", "Secondo del lavoro + verdure"],
-  Mercoledì: ["Primo + contorno dal lavoro", "Banana o gallette", "Secondo del lavoro + accompagnamento"],
-  Giovedì: ["Primo + contorno dal lavoro", "Frutta o yogurt", "Secondo del lavoro + contorno"],
-  Venerdì: ["Primo + contorno dal lavoro", "Banana", "Secondo del lavoro + accompagnamento"],
-  Sabato: ["Pasta + ceci o tonno + verdure", "Frutta (facoltativo)", "Pollo + patate + verdure"],
-  Domenica: ["Riso + legumi + verdure", "Yogurt (facoltativo)", "Frittata + pane + verdure"],
-};
 export const todayName = () => DAYS[(new Date().getDay() + 6) % 7];
 
-export const SLOTS = {
-  lunch: "Pranzo",
-  pre_workout: "Spuntino pre-palestra",
-  snack: "Spuntino",
-  dinner: "Cena",
-  other: "Fuori pasto",
-};
-// Collegamento tra i pasti del piano ricorrente (blob) e i tipi di pasto del diario.
-export const PLAN_KEY = { lunch: "lunch", pre_workout: "pre", snack: "pre", dinner: "dinner" };
-export const SOURCE_LABEL = { estimate: "stima", label: "etichetta", manual: "inserito", off: "Open Food Facts" };
+// Promemoria di funzioni uscite dal prodotto (pasti e spesa, D-049): restano nei dati, ma l'app non li mostra,
+// non apre più i loro flussi e non li programma come notifiche.
+const RETIRED_REMINDER_KINDS = new Set(["meal", "shopping"]);
+export const activeReminder = (r) => !RETIRED_REMINDER_KINDS.has(r.kind);

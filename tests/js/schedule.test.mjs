@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSchedule, notificationId } from "../../static/js/schedule.js";
 
-const R = (id, weekday, time, extra = {}) => ({ id, weekday, time, title: id, action: "log_meal", enabled: true, ...extra });
+const R = (id, weekday, time, extra = {}) => ({ id, weekday, time, title: id, action: "start_workout", enabled: true, ...extra });
 const MON_1200 = new Date(2026, 10, 9, 12, 0); // lunedì 9/11/2026 12:00 ora locale
 
 test("programma solo eventi futuri, per i giorni giusti", () => {
@@ -27,9 +27,9 @@ test("oggi: salta quelli già fatti o saltati, non i futuri", () => {
 
 test("disattivati esclusi; id interi positivi, stabili e distinti", () => {
   assert.equal(buildSchedule([R("x", 0, "13:00", { enabled: false })], new Map(), MON_1200).length, 0);
-  const a = notificationId("r0-1300-meal", "2026-11-09");
-  assert.equal(a, notificationId("r0-1300-meal", "2026-11-09"));
-  assert.notEqual(a, notificationId("r0-1300-meal", "2026-11-16"));
+  const a = notificationId("r0-1930-gym", "2026-11-09");
+  assert.equal(a, notificationId("r0-1930-gym", "2026-11-09"));
+  assert.notEqual(a, notificationId("r0-1930-gym", "2026-11-16"));
   assert.ok(Number.isInteger(a) && a > 0 && a < 2 ** 31);
 });
 
@@ -40,7 +40,7 @@ test("testo della notifica in base all'azione", () => {
 
 test("posticipato oggi: la notifica suona al nuovo orario, non a quello originale già passato", () => {
   const now = new Date(2026, 10, 9, 13, 5); // lunedì 13:05
-  const reminders = [{ id: "r1", weekday: 0, time: "13:00", title: "Pranzo", action: "log_meal", enabled: true }];
+  const reminders = [{ id: "r1", weekday: 0, time: "13:00", title: "Palestra", action: "start_workout", enabled: true }];
   const until = new Date(2026, 10, 9, 13, 20);
   assert.equal(buildSchedule(reminders, new Map([["r1", "pending"]]), now, 1).length, 0);
   const plan = buildSchedule(reminders, new Map([["r1", "snoozed"]]), now, 1, new Map([["r1", until]]));

@@ -22,14 +22,18 @@ const STATE = '**/api/state';
   const online = () => page.evaluate(() => window.dispatchEvent(new Event('online')));
   const json = (status, body) => (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   const onlyPut = (handler) => (route) => (route.request().method() === 'PUT' ? handler(route) : route.continue());
-  const addProduct = async (name) => {
-    await page.click('.bottom-nav [data-view=shopping]');
-    await page.click('[data-tab=list]');
-    if (!(await page.locator('#sh-name').isVisible())) await page.click('#shopping-list details summary');
-    await page.fill('#sh-name', name);
-    await page.fill('#sh-qty', '1');
-    await page.click('#shopping-form button[type=submit]');
+  // Una pesata in un giorno passato (`back` giorni fa) scrive lo stato a blob, come prima la lista della spesa (D-049).
+  const addWeighIn = async (back, note) => {
+    await page.click('.bottom-nav [data-view=progress]');
+    await page.click('#content [data-tab=weight]');
+    if (!(await page.locator('#w-kg').isVisible())) await page.click('#content details.free summary');
+    await page.selectOption('#w-date', { index: back });
+    await page.fill('#w-kg', '81');
+    await page.fill('#w-note', note);
+    await page.click('#weight-form button[type=submit]');
   };
+  const notes = async () => (await server('/api/state')).data.weights.map((w) => w.note);
+
 
   await page.goto(B);
   await page.fill('#pw', PW);
@@ -81,45 +85,45 @@ const STATE = '**/api/state';
   check('riprova dalla lista: la serie arriva', (await server('/api/v1/today')).active_session.sets.length === 2);
   check('lista "non inviate" svuotata', (await page.locator('#not-sent').count()) === 0);
 
-  // 3. Stato (lista della spesa): errore 503 → la modifica sopravvive alla ricarica e parte da sola
+  // 3. Stato (pesate): errore 503 → la modifica sopravvive alla ricarica e parte da sola
   await page.route(STATE, onlyPut(json(503, { detail: 'non disponibile' })));
-  await addProduct('Prodotto 503');
+  await addWeighIn(1, 'Nota 503');
   await page.locator('#toast', { hasText: 'restano su questo dispositivo' }).waitFor();
   check('503 sullo stato: modifica in attesa sul dispositivo', Boolean(await local('fitweek.statePending.v1')));
   await page.reload();
   await page.waitForSelector('#shell:not(.hidden)');
-  await page.click('.bottom-nav [data-view=shopping]');
-  check('503 sullo stato: dopo la ricarica il prodotto c\'è ancora', (await page.locator('#shopping-list', { hasText: 'Prodotto 503' }).count()) === 1);
-  check('sul server non c\'è ancora', !(await server('/api/state')).data.groceries.some((g) => g.name === 'Prodotto 503'));
+  check('503 sullo stato: dopo la ricarica la pesata c\'è ancora', (await local('fitweek.statePending.v1'))?.local?.weights?.some((w) => w.note === 'Nota 503'));
+  check('sul server non c\'è ancora', !(await notes()).includes('Nota 503'));
   await page.unroute(STATE);
   await online();
   await page.waitForSelector('#sync[data-state=ok]', { timeout: 10000 });
-  check('il server si riprende: il prodotto arriva', (await server('/api/state')).data.groceries.some((g) => g.name === 'Prodotto 503') && !(await local('fitweek.statePending.v1')));
+  check('il server si riprende: la pesata arriva', (await notes()).includes('Nota 503') && !(await local('fitweek.statePending.v1')));
 
   // 4. Stato rifiutato (422): le modifiche vengono messe da parte, non cancellate, e si possono riapplicare
-  await page.route(STATE, onlyPut(json(422, { detail: 'Dati non validi', errors: [{ field: 'data.groceries.0.name', error: 'x' }] })));
-  await addProduct('Prodotto 422');
+  await page.route(STATE, onlyPut(json(422, { detail: 'Dati non validi', errors: [{ field: 'data.weights.0.note', error: 'x' }] })));
+  await addWeighIn(2, 'Nota 422');
   await page.locator('#toast', { hasText: 'tenuta una copia' }).waitFor();
   const aside = await local('fitweek.stateRejected.v1');
-  check('422 sullo stato: copia messa da parte', aside?.local.groceries.some((g) => g.name === 'Prodotto 422') && aside.field === 'data.groceries.0.name');
+  check('422 sullo stato: copia messa da parte', aside?.local.weights.some((w) => w.note === 'Nota 422') && aside.field === 'data.weights.0.note');
   await page.unroute(STATE);
   await page.click('.topbar [data-view=settings]');
   await page.click('[data-tab=data]');
   await page.click('#not-sent [data-rejected-state=retry]');
   await page.waitForSelector('#sync[data-state=ok]', { timeout: 10000 });
-  const groceries = (await server('/api/state')).data.groceries.map((g) => g.name);
-  check('riprova: la modifica messa da parte arriva senza perdere le altre', groceries.includes('Prodotto 422') && groceries.includes('Prodotto 503'), groceries.join(', '));
+  const saved = await notes();
+  check('riprova: la modifica messa da parte arriva senza perdere le altre', saved.includes('Nota 422') && saved.includes('Nota 503'), saved.join(', '));
 
   // 4b. Una modifica fatta da un altro dispositivo compare al rientro sull'app, senza ricaricare la pagina
   await page.evaluate(async () => {
     const st = await fetch('/api/state').then((r) => r.json());
-    st.data.inventory.push({ id: 'e2e-remote', name: 'Ceci remoti', qty: '1', expiry: '' });
+    const day = new Date(Date.now() - 3 * 86400000).toLocaleDateString('sv');
+    st.data.weights.push({ id: 'e2e-remote', date: day, weight: 77.7, waist: null, note: '' });
     await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) });
   });
-  await page.click('.bottom-nav [data-view=shopping]');
+  await page.click('.bottom-nav [data-view=progress]');
+  await page.click('#content [data-tab=weight]');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.click('[data-tab=pantry]');
-  await page.locator('#content', { hasText: 'Ceci remoti' }).waitFor({ timeout: 5000 });
+  await page.locator('#content', { hasText: '77,7' }).waitFor({ timeout: 5000 });
   check('modifica di un altro dispositivo visibile al rientro, senza ricaricare', true);
 
   // 4c. Due pesate nello stesso giorno: la seconda corregge la prima, non la affianca
@@ -168,11 +172,11 @@ const STATE = '**/api/state';
     return { sameDay: d.getDate() === new Date().getDate(), weekday: (d.getDay() + 6) % 7, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
   });
   if (soon.sameDay) {
-    await page.evaluate((r) => fetch('/api/v1/reminders/e2e-now', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weekday: r.weekday, time: r.time, kind: 'meal', slot: 'snack', title: 'Spuntino di prova', action: 'log_meal', enabled: true }) }), soon);
+    await page.evaluate((r) => fetch('/api/v1/reminders/e2e-now', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weekday: r.weekday, time: r.time, kind: 'custom', slot: null, title: 'Prepara la borsa', action: 'none', enabled: true }) }), soon);
     await page.reload();
     await page.waitForSelector('.now-card');
     const card = await page.textContent('.now-card');
-    check('adesso: propone l\'evento in arrivo con il tempo che manca', /Spuntino di prova/.test(card) && /tra (19|20) min/i.test(card), card.replace(/\s+/g, ' '));
+    check('adesso: propone l\'evento in arrivo con il tempo che manca', /Prepara la borsa/.test(card) && /tra (19|20) min/i.test(card), card.replace(/\s+/g, ' '));
     await page.screenshot({ path: `${SHOTS}/rel-2-adesso.png`, fullPage: true });
     await page.click('.now-card');
     await page.waitForSelector('#modal[open]');
@@ -185,33 +189,11 @@ const STATE = '**/api/state';
     check('adesso: nessuna scheda quando non c\'è nulla di vicino', (await page.locator('.now-card').count()) === 0);
   }
 
-  // 7. Piano → dispensa → lista della spesa: fabbisogno − dispensa, nessun secondo per le cene lun–ven,
-  //    prezzi vuoti se non inseriti dall'utente, proposta da confermare
-  await page.evaluate(async () => {
-    const s = await fetch('/api/state').then((r) => r.json());
-    s.data.groceries = [];
-    s.data.inventory = [{ id: 'inv-ban', name: 'Banane', qty: '200 g', amount: 200, unit: 'g', expiry: '' }];
-    s.data.meals['Lunedì'].items.push({ name: 'Bistecca', amount: 250, unit: 'g', category: 'Proteine', slot: 'dinner' });
-    await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: s.version, data: s.data }) });
-  });
-  await page.reload();
-  await page.click('.bottom-nav [data-view=shopping]');
-  await page.waitForSelector('[data-generate-list]');
-  await page.click('[data-generate-list]');
-  await page.waitForSelector('#modal[open] [data-m=apply-plan]');
-  const propText = await page.textContent('#modal');
-  check('proposta dal piano: sottrae la dispensa (Banane 600 g − 200 g = 400 g)', /Banane/.test(propText) && /400 g/.test(propText) && /in dispensa: 200 g/.test(propText));
-  check('proposta dal piano: nessun secondo per le cene lun–ven', !/Bistecca/.test(propText) && /Pollo/.test(propText));
-  await page.click('#modal [data-m=apply-plan]');
-  await page.waitForSelector('#modal', { state: 'hidden' });
-  await page.waitForSelector('#sync[data-state=ok]');
-  const genGroceries = (await server('/api/state')).data.groceries;
-  const genBanane = genGroceries.find((g) => g.name === 'Banane');
-  check('proposta confermata: articoli aggiunti alla lista con quantità e unità', genBanane && genBanane.amount === 400 && genBanane.unit === 'g' && !genGroceries.some((g) => g.name === 'Bistecca'));
-
   // 8. FW-REV-001: una modifica alla stessa serie fatta mentre la precedente è in volo non va persa.
   //    La serie viene registrata (PUT trattenuto dal test) e subito tolta (DELETE con la stessa chiave di coda):
   //    alla risposta del PUT il DELETE deve partire, altrimenti sul server resta una serie che l'utente ha tolto.
+  await page.reload(); // la seduta è stata eliminata dal server al punto 6: si riparte dai dati veri
+  await page.waitForSelector('#shell:not(.hidden)');
   await page.click('.bottom-nav [data-view=training]');
   await page.click('[data-pick-routine=A]');
   await page.click('[data-start]');

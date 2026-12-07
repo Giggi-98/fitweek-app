@@ -95,7 +95,7 @@ Alternativa scartata: versioni per riga e risoluzione manuale di ogni conflitto 
 - **Backup esterno**: `scripts/backup-offsite.sh` impacchetta e cifra (`AES-256-CBC` + `PBKDF2`) l'ultimo backup SQLite verificato insieme alla chiave di firma APK (`/opt/fitweek-secrets`), trasferisce verso `OFFSITE_DEST` e verifica integrità e decifratura dopo il trasferimento.
 - **Piano → dispensa → lista**: dispensa e lista portano `amount` numerico e `unit` (migrazione 8 additiva da `qty`); ogni giorno del piano ha ingredienti strutturati (`items`) e `Genera dal piano` (`planProposal` in `static/js/stats.js`) propone `fabbisogno − dispensa (non scaduta)`, escludendo pranzi e secondi delle cene lun–ven (portati dalla mensa) e lasciando vuoto il prezzo se mai inserito dall'utente. La proposta richiede conferma esplicita prima di entrare nella lista.
 
-## D-025 — Revisione tecnica indipendente Maker/Reviewer · Accettata (2026-11-13, decisione dell'utente)
+## D-025 — Revisione tecnica indipendente Maker/Reviewer · Superata da D-048 (2026-11-13, decisione dell'utente)
 Contesto: finora sviluppo e verifica erano fatti dallo stesso agente; le affermazioni nei commit e nei documenti non sono prova di correttezza.
 Decisione: Claude Code è il **maker** (codice, test, documentazione applicativa, commit su `main` quando autorizzato); ChatGPT è il **reviewer** indipendente dei commit pubblicati su GitHub (`Giggi-98/fitweek-app`). Il reviewer scrive solo nel branch `review/engineering` (`docs/reviews/`: Policy, Ledger, report per SHA) e assegna ai finding ID stabili `FW-REV-NNN` con severità P0–P3.
 - Il maker non unisce `review/engineering` a `main` e non ne copia i documenti in `main`: li legge da `origin/review/engineering`.
@@ -119,7 +119,7 @@ Contesto: audit statico del reviewer su `2dac1ab` (report `docs/reviews/2026-11-
 - **Progressioni (007)**: solo documentazione e un test sul seed; nessuna migrazione.
 Rischi residui dichiarati: orari al secondo e fidati dal dispositivo; i segni di eliminazione non sono nel backup JSON; con il Keystore guasto dopo un nuovo accesso la sessione non sopravvive al riavvio; nessuna prova su telefono reale.
 
-## D-027 — Quattro reviewer specializzati e handoff obbligatorio su file · Accettata (2026-11-13, decisione dell'utente)
+## D-027 — Quattro reviewer specializzati e handoff obbligatorio su file · Superata da D-048 (2026-11-13, decisione dell'utente)
 Contesto: la revisione indipendente (D-025) aveva un solo reviewer. L'utente l'ha divisa in quattro conversazioni del Project ChatGPT "FitWeek — Engineering Review", ognuna con i propri documenti su `review/engineering` e un proprio namespace: 01 review incrementali (`FW-REV`, unica a gestire Ledger e checkpoint), 02 audit architetturale (`FW-ARCH`), 03 frontend e UX (`FW-UX`), 04 product strategy (`FW-PROD`).
 Decisione:
 - Ogni attività pubblicata dal maker finisce con un **REVIEW HANDOFF**: riepilogo, chat da coinvolgere e un messaggio completo per ciascuna. La chat 01 riceve sempre le modifiche applicative; le altre solo se la loro area è toccata.
@@ -155,6 +155,22 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Primo passaggio manuale**: le app già installate (fino alla 1.10) non hanno il plugin. Il guscio `stable` carica il frontend dal server, quindi vede la versione nuova e spiega come scaricarla dal browser; l'app `next` ha il frontend dentro l'APK e non si accorge di nulla finché non viene aggiornata a mano una volta.
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
+
+## D-049 — Pasti e spesa fuori dall'app: prima il frontend, dati e API conservati · Implementata (1.23.0, 2026-12-07, primo incremento di F1)
+Contesto: decisione dell'utente del 2026-12-07 (piano §3.1). Rimuovere il prodotto non è cancellare i dati.
+- **Tolto dal frontend**: viste Pasti e Spesa, editor del pasto, shaker e consiglio sulle proteine, codice a barre, riquadri calorie/proteine, avviso della dispensa, grafico delle calorie della settimana, pulsante "+ Pasto", tasto `N`, campi budget/riferimenti/polvere del profilo, voce Open Food Facts della privacy, tipi di promemoria Pasto e Spesa. Moduli eliminati, non nascosti.
+- **Promemoria esistenti di pasti e spesa**: restano nel DB e nel backup, ma `activeReminder()` (`static/js/constants.js`) li esclude da giornata, popup, elenco delle Impostazioni e notifiche; il riallineamento delle notifiche toglie quelle già programmate da una versione precedente. Non vengono convertiti in altro.
+- **Collegamenti vecchi**: `#meals`/`#shopping` aprono Oggi (il router già ripiega su Oggi); la scorciatoia Android `fitweek://open/meal` delle app compilate prima apre Oggi senza finestre.
+- **Profilo**: il salvataggio scrive solo i campi del modulo; budget, riferimenti e polvere restano com'erano.
+- **Conservato apposta**: endpoint alimentari, tabelle e campi del blob, letture e scritture in `local.js`, fusione del piano in `sync.js`, ripristino dei domini legacy. Motivo: un APK 1.22 installato e le operazioni ancora in coda sul telefono devono poter arrivare al server senza errori (piano §9.5, §12: compatibilità durante la transizione). La loro rimozione, con un export legacy recuperabile, è un incremento successivo.
+- **Ancora da fare in F1**: plugin nativo `BarcodeScan` e voce "Pasto" di `shortcuts.xml` in `build-inside.sh` (richiedono una build verificata); seed generico e profilo senza dati personali; peso/sonno/orologio come scelte esplicite.
+
+## D-048 — Nuova direzione: piano di evoluzione; fine del processo con i reviewer ChatGPT · Accettata (2026-12-07, decisione dell'utente)
+Contesto: l'utente ha adottato `docs/EVOLUTION_PLAN.md`: FitWeek diventa un'app di allenamento utilizzabile da chiunque, completa sul dispositivo e collegabile a un server personale facoltativo; pasti e spesa escono dal prodotto; il redesign grafico è l'ultima fase (F8). Il Project ChatGPT e le sue quattro chat sono stati eliminati.
+- **Supera** D-025 e D-027 (processo maker/reviewer e handoff obbligatorio) e, per il prodotto, le prescrizioni personali incompatibili con il piano: routine dell'autore come default, pasti/spesa, accesso al server obbligatorio, programma unico A/B/C di 8 settimane.
+- **Processo**: Claude Code sviluppa, verifica e documenta. Nessuna attesa di approvazioni, nessun handoff, nessuna scrittura su `review/engineering`, che resta come archivio (nessuna cancellazione né riscrittura). I finding aperti pertinenti sono portati nel piano con l'ID originale (`docs/F0_CONTEXT.md` §5) e non sono dichiarati "verificati indipendentemente".
+- **Backlog**: il piano, con lo stato per fase in `docs/ROADMAP.md`. Fine incremento = le sei voci del piano §10.2.
+- **Restano** protezione dei dati, sicurezza, autorizzazioni (commit/push secondo la sessione, deploy e APK solo con autorizzazione esplicita) e onestà sui test.
 
 ## D-047 — Comodità di piattaforma: scorciatoie Android, notifica di fine recupero, tasti rapidi · Implementata (1.22.0, 2026-11-23, tappa 8 del piano)
 - **Scorciatoie dall'icona** (Android, tenendo premuta l'icona): "Allenamento", "Pasto", "Pesata". Sono scorciatoie statiche (`res/xml/shortcuts.xml`, scritte da `build-inside.sh`) che aprono `fitweek://open/<azione>`; l'app le riceve dal plugin `App` già presente (`appUrlOpen`, `getLaunchUrl`) e `native.js` accetta solo quei tre indirizzi. Nessun permesso in più.

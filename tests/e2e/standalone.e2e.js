@@ -98,9 +98,9 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('riavvio senza rete: seduta in corso con le due serie', (await page.locator('#ex-a1 .set-row.done').count()) === 2, String(await page.locator('#ex-a1 .set-row.done').count()));
   await page.screenshot({ path: `${SHOTS}/v19-1-offline.png` });
 
-  // 5. Nel frattempo un altro dispositivo aggiunge un alimento in dispensa
+  // 5. Nel frattempo un altro dispositivo aggiunge una pesata di qualche giorno fa
   const remote = await server('/api/state');
-  remote.data.inventory.push({ id: 'e2e-remote', name: 'Ceci', qty: '2 scatole', expiry: '' });
+  remote.data.weights.push({ id: 'e2e-remote', date: new Date(Date.now() - 3 * 86400000).toLocaleDateString('sv'), weight: 77.7, waist: null, note: '' });
   await server('/api/state', 'PUT', { version: remote.version, data: remote.data });
   check('sul server la serie e la pesata offline non ci sono ancora', (await server('/api/v1/today')).active_session.sets.length === 1 && !(await server('/api/state')).data.weights.some((w) => w.weight === 88.7));
 
@@ -110,10 +110,10 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.waitForSelector('#sync[data-state=ok]', { timeout: 15000 });
   const after = await server('/api/state');
   check('ritorno online: serie inviata', (await server('/api/v1/today')).active_session.sets.length === 2);
-  check('ritorno online: pesata fusa con la modifica dell\'altro dispositivo', after.data.weights.some((w) => w.weight === 88.7) && after.data.inventory.some((x) => x.id === 'e2e-remote'), JSON.stringify(after.data.weights.slice(-1)));
-  await page.click('.bottom-nav [data-view=shopping]');
-  await page.click('[data-tab=pantry]');
-  await page.locator('#content', { hasText: 'Ceci' }).waitFor({ timeout: 5000 });
+  check('ritorno online: pesata fusa con la modifica dell\'altro dispositivo', after.data.weights.some((w) => w.weight === 88.7) && after.data.weights.some((x) => x.id === 'e2e-remote'), JSON.stringify(after.data.weights.slice(-1)));
+  await page.click('.bottom-nav [data-view=progress]');
+  await page.click('#content [data-tab=weight]');
+  await page.locator('#content', { hasText: '77,7' }).waitFor({ timeout: 5000 });
   check('la modifica remota compare nell\'app', true);
 
   // 6b. Server muto (es. fuori casa in 4G: nessun errore, solo attesa): dopo pochi secondi si può scegliere

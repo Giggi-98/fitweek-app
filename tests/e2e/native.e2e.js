@@ -13,7 +13,8 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
 const FAKE_CAPACITOR = () => {
   const listeners = {};
   window.__ln = { scheduled: [], cancelled: [], channels: [], listeners };
-  let pending = [];
+  // Una notifica di un promemoria di pasto programmata da una versione precedente (1.22): va tolta (D-049).
+  let pending = [{ id: 4242, title: 'Cena', body: '', channelId: 'promemoria', extra: { reminderId: 'legacy-dinner', date: '2099-01-01' }, schedule: { at: new Date(Date.now() + 3600e3), allowWhileIdle: true } }];
   window.Capacitor = {
     isNativePlatform: () => true,
     Plugins: {
@@ -58,30 +59,22 @@ const FAKE_CAPACITOR = () => {
   await page.waitForSelector('#shell:not(.hidden)');
   await page.waitForFunction(() => window.__ln.scheduled.length > 0, null, { timeout: 8000 });
   const ln = await page.evaluate(() => ({ ...window.__ln, scheduled: window.__ln.scheduled.map((n) => ({ ...n, at: new Date(n.schedule.at).getTime() })) }));
-  const reminders = (await api('/api/v1/reminders')).items.filter((r) => r.enabled);
+  const all = (await api('/api/v1/reminders')).items;
+  const reminders = all.filter((r) => r.enabled && r.kind !== 'meal' && r.kind !== 'shopping');
+  const retired = new Set(all.filter((r) => r.kind === 'meal' || r.kind === 'shopping').map((r) => r.id));
   const now = Date.now();
   check('canale notifiche creato', ln.channels.some((c) => c.id === 'promemoria' && c.importance === 5));
   check('notifiche programmate per 14 giorni', ln.scheduled.length >= reminders.length * 2 - 10 && ln.scheduled.length <= reminders.length * 2, `${ln.scheduled.length} per ${reminders.length} promemoria`);
   check('tutte nel futuro, id univoci, allowWhileIdle', ln.scheduled.every((n) => n.at > now && n.schedule.allowWhileIdle) && new Set(ln.scheduled.map((n) => n.id)).size === ln.scheduled.length);
   check('canale e testo corretti', ln.scheduled.every((n) => n.channelId === 'promemoria' && n.title && n.body));
+  check('nessuna notifica per i promemoria di pasti e spesa', retired.size > 0 && !ln.scheduled.some((n) => retired.has(n.extra.reminderId)));
+  check('la notifica di pasto programmata da una versione precedente è tolta', ln.cancelled.includes(4242) && !ln.scheduled.some((n) => n.id === 4242));
   check('classe native sul documento', await page.evaluate(() => document.documentElement.classList.contains('native')));
 
-  // Registrare un pasto di oggi toglie la sua notifica di oggi
   const today = (await api('/api/v1/today')).date;
-  const agenda = (await api('/api/v1/agenda')).items;
-  const futureMeal = agenda.find((i) => i.action === 'log_meal' && i.state === 'pending' && !i.due);
-  if (futureMeal) {
-    await api(`/api/v1/meal-logs/e2e-native`, 'PUT', { date: today, slot: futureMeal.slot, description: 'test' });
-    await page.evaluate(() => window.dispatchEvent(new Event('fitweek:changed')));
-    await page.waitForTimeout(800);
-    const still = await page.evaluate(([id, d]) => window.__ln.scheduled.some((n) => n.extra.reminderId === id && n.extra.date === d), [futureMeal.id, today]);
-    check('pasto registrato → notifica di oggi rimossa', !still);
-  } else {
-    check('pasto registrato → notifica di oggi rimossa (saltato: nessun pasto futuro oggi)', true);
-  }
 
   // Tocco su una notifica di oggi → popup giusto
-  const target = (await api('/api/v1/agenda')).items.find((i) => i.action === 'log_meal' || i.action === 'log_weight');
+  const target = (await api('/api/v1/agenda')).items.find((i) => i.action === 'log_weight');
   if (target) {
     await page.evaluate(([id, d]) => window.__ln.listeners.localNotificationActionPerformed({ notification: { extra: { reminderId: id, date: d } } }), [target.id, today]);
     await page.waitForSelector('#modal[open]', { timeout: 5000 });
@@ -184,6 +177,9 @@ const FAKE_CAPACITOR = () => {
   await page.evaluate(() => window.__ln.listeners['app:appUrlOpen']({ url: 'fitweek://open/training' }));
   await page.waitForTimeout(500);
   check('scorciatoia "Allenamento": si apre la palestra', (await page.evaluate(() => location.hash)) === '#training');
+  await page.evaluate(() => window.__ln.listeners['app:appUrlOpen']({ url: 'fitweek://open/meal' }));
+  await page.waitForTimeout(500);
+  check('scorciatoia "Pasto" di un\'app compilata prima della 1.23: apre Oggi, nessuna finestra', (await page.evaluate(() => location.hash)) === '#dashboard' && !(await page.locator('#modal[open]').count()));
   await page.evaluate(() => window.__ln.listeners['app:appUrlOpen']({ url: 'https://altro.example/open/weight' }));
   await page.waitForTimeout(300);
   check('un indirizzo che non è una scorciatoia non fa nulla', (await page.locator('#modal[open]').count()) === 0);
@@ -191,16 +187,16 @@ const FAKE_CAPACITOR = () => {
   // Tappa 8: tasti rapidi sul computer
   await wp.evaluate(() => (location.hash = '#dashboard'));
   await wp.keyboard.press('3');
-  check('tasto 3: Pasti', (await wp.evaluate(() => location.hash)) === '#meals');
+  check('tasto 3: Progressi', (await wp.evaluate(() => location.hash)) === '#progress');
+  await wp.evaluate(() => (location.hash = '#dashboard'));
   await wp.keyboard.press('Shift+?');
   await wp.waitForSelector('#modal[open]');
   check('tasto ?: elenco dei tasti', /Tasti rapidi/.test(await wp.textContent('#modal')));
   await wp.screenshot({ path: `${SHOTS}/v122-keys-1280.png` });
   await wp.click('#modal [data-m=close]');
   await wp.keyboard.press('n');
-  await wp.waitForSelector('#modal[open] .composer');
-  check('tasto N: nuovo pasto', true);
-  await wp.click('#modal [data-close]');
+  await wp.waitForTimeout(300);
+  check('tasto N (nuovo pasto fino alla 1.22): non fa più nulla', !(await wp.locator('#modal[open]').count()) && (await wp.evaluate(() => location.hash)) === '#dashboard');
   await wp.evaluate(() => (location.hash = '#progress'));
   await wp.click('#content [data-tab=weight]');
   await wp.click('#content details.free summary');

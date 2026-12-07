@@ -12,8 +12,6 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
 const PAGES = [
   ['dashboard', ['day', 'week']],
   ['training', [null]],
-  ['meals', ['diary', 'plan', 'templates']],
-  ['shopping', ['list', 'pantry', 'spend']],
   ['progress', ['weight', 'training', 'sleep', 'heart']],
   ['settings', ['general', 'reminders', 'data']],
 ];
@@ -28,9 +26,6 @@ async function seed(request) {
   }
   const s = await call('/api/state');
   s.data.weights = [90.1, 89.8, 89.9, 89.5, 89.4, 89.2].map((w, i) => ({ id: `w${i}`, date: day(-12 + i * 2), weight: w }));
-  s.data.groceries = [['Petto di pollo', 'Carne e pesce'], ['Yogurt greco', 'Latticini'], ['Banane', 'Frutta e verdura'], ['Gallette di riso', 'Dispensa']]
-    .map(([name, category], i) => ({ id: `g${i}`, name, qty: '1', category, checked: i === 2 }));
-  s.data.inventory = [{ id: 'i1', name: 'Riso basmati', qty: '500 g', amount: 500, unit: 'g' }, { id: 'i2', name: 'Tonno', qty: '3', amount: 3, unit: 'pz' }];
   await call('/api/state', 'PUT', s);
   for (let i = 1; i <= 5; i++) {
     await call(`/api/v1/sleep/${day(-i)}`, 'PUT', { bed_time: i % 2 ? '00:10' : '01:40', wake_time: '07:30' });
@@ -42,8 +37,6 @@ async function seed(request) {
     await call(`/api/v1/workout-sessions/${sid}/sets/${ex}/${idx}`, 'PUT', { kg, reps, rir: 2, completed: true, kind: 'normal' });
   }
   await call(`/api/v1/workout-sessions/${sid}`, 'PATCH', { status: 'done', ended_at: new Date().toISOString(), duration_min: 68 });
-  await call(`/api/v1/meal-logs/screens-lunch`, 'PUT', { date: today, slot: 'lunch', status: 'eaten', description: '', note: '',
-    items: [{ name: 'Pasta al pomodoro', category: 'primo', qty: 1, kcal: 420, protein_g: 14, nutrition_source: 'estimate' }, { name: 'Insalata', category: 'contorno', qty: 1 }] });
 }
 
 (async () => {
@@ -72,8 +65,10 @@ async function seed(request) {
       await page.waitForTimeout(400); // transizione tra le viste
       for (const tab of tabs) {
         const tabEl = page.locator(`#content [role=tab][data-tab=${tab}]`);
-        if (tab && !(await tabEl.isVisible())) continue; // su schermo largo alcune schede sono affiancate, non scelte
-        if (tab) await tabEl.click();
+        // su schermo largo alcune schede sono affiancate, non scelte: una sola schermata, con il nome della prima
+        const hidden = tab && !(await tabEl.isVisible());
+        if (hidden && tab !== tabs[0]) continue;
+        if (tab && !hidden) await tabEl.click();
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${view}/${tab} +${over}px`);

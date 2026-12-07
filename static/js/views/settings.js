@@ -1,7 +1,7 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, PROGRAM_WEEKS, SLOTS } from "../constants.js";
-import { app, dropRejectedState, loadAll, persistState, refreshDaily, rejectedState, retryRejectedState } from "../store.js";
+import { DAYS, PROGRAM_WEEKS, activeReminder } from "../constants.js";
+import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { TIME24, esc, num, storage, uid } from "../util.js";
@@ -12,17 +12,14 @@ import { prefs, setPrefs } from "../workout/timer.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
 import { serverUrl, standalone } from "../platform.js";
-import { canScan, isBarcode, lookup, portion, scan } from "../barcode.js";
 import { canReadHealth, connectHealth, healthStatus, importHealth, openHealthSettings, refreshHealthStatus } from "../watch.js";
 
 export const THEME_KEY = "fitweek.theme.v1";
 
 // Tipi di promemoria selezionabili → (kind, action)
 const REMINDER_TYPES = {
-  meal: ["meal", "log_meal", "Pasto (chiede cosa hai mangiato)"],
   weigh_in: ["weigh_in", "log_weight", "Pesata"],
   workout: ["workout", "start_workout", "Palestra"],
-  shopping: ["shopping", "open_shopping", "Spesa"],
   sleep: ["sleep", "none", "Sonno"],
   custom: ["custom", "none", "Altro"],
 };
@@ -30,7 +27,7 @@ const ui = { tab: "general" };
 const rem = { items: null, day: (new Date().getDay() + 6) % 7 };
 
 async function loadReminders() {
-  rem.items = (await request("/api/v1/reminders")).items;
+  rem.items = (await request("/api/v1/reminders")).items.filter(activeReminder); // pasti e spesa: D-049
 }
 
 function remindersPanel() {
@@ -59,7 +56,6 @@ function remindersPanel() {
       <form id="rem-new" class="stack"><div class="form-grid">
         <div class="field"><label for="rn-time">Orario</label><input id="rn-time" class="time24" name="time" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" required value="12:00"></div>
         <div class="field"><label for="rn-type">Tipo</label><select id="rn-type" name="type">${Object.entries(REMINDER_TYPES).map(([k, v]) => `<option value="${k}">${v[2]}</option>`).join("")}</select></div>
-        <div class="field"><label for="rn-slot">Pasto (se tipo Pasto)</label><select id="rn-slot" name="slot">${Object.entries(SLOTS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
         <div class="field"><label for="rn-title">Titolo</label><input id="rn-title" name="title" required maxlength="120" placeholder="es. Prepara la borsa della palestra"></div>
       </div><button class="btn primary" type="submit">Aggiungi</button></form>
     </details>`)}`,
@@ -169,59 +165,6 @@ function watchPanel() {
   );
 }
 
-// ---- proteine in polvere: valori per misurino, dall'etichetta o dal codice a barre -----------------
-let scanned = null; // prodotto trovato dal codice a barre (valori per 100 g), finché il modulo resta aperto
-const field = (id, name, label, value, attrs = "") =>
-  `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" value="${esc(value ?? "")}" ${attrs}></div>`;
-
-function powderPanel(powder) {
-  const dec = 'inputmode="decimal" autocomplete="off"';
-  return panel(
-    `${icon("beef")}Proteine in polvere`,
-    `<form id="powder-form" class="stack">
-      <p class="subtle">Valori per un misurino, copiati dall'etichetta. Servono per registrare lo shaker; quando prenderlo lo vedi in Oggi, toccando Proteine.</p>
-      <div class="field-row"><div class="field"><label for="pw-code">Codice a barre (facoltativo)</label><input id="pw-code" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="es. 8001234567890"></div>
-        ${canScan() ? `<button type="button" class="btn" data-powder="scan" aria-label="Leggi il codice a barre con la fotocamera">${icon("scan-barcode")}</button>` : ""}
-        <button type="button" class="btn" data-powder="find">Cerca</button></div>
-      ${field("pw-name", "name", "Nome", powder?.name, 'maxlength="80" required')}
-      <div class="form-grid three">
-        ${field("pw-scoop", "scoopG", "Misurino (g)", powder?.scoopG, dec)}
-        ${field("pw-protein", "proteinG", "Proteine (g)", powder?.proteinG, `${dec} required`)}
-        ${field("pw-kcal", "kcal", "Calorie (kcal)", powder?.kcal, dec)}
-      </div>
-      <input type="hidden" id="pw-source" name="source" value="${esc(powder?.source || "label")}">
-      <div class="button-row"><button class="btn primary" type="submit">Salva</button>${powder ? '<button type="button" class="btn ghost" data-powder="remove">Rimuovi</button>' : ""}</div>
-    </form>`,
-  );
-}
-
-const byId = (id) => document.getElementById(id);
-/** Riempie proteine e calorie del misurino dai valori per 100 g del prodotto trovato. */
-function fillFromScan() {
-  const grams = optTarget(byId("pw-scoop").value);
-  if (!scanned || !grams) return;
-  const v = portion(scanned, grams);
-  byId("pw-protein").value = v.protein ?? "";
-  byId("pw-kcal").value = v.kcal;
-  byId("pw-source").value = "off";
-}
-
-async function findPowder(code) {
-  if (!isBarcode(code)) return toast("Il codice a barre ha da 8 a 14 cifre");
-  try {
-    const out = await lookup(code.trim());
-    if (!out.enabled) return toast("La ricerca online è disattivata sul server: copia i valori dall'etichetta.");
-    if (!out.item) return toast("Prodotto non trovato su Open Food Facts: copia i valori dall'etichetta.");
-    scanned = out.item;
-    byId("pw-code").value = code;
-    byId("pw-name").value = `${scanned.name}${scanned.brand ? ` ${scanned.brand.split(",")[0].trim()}` : ""}`.slice(0, 80);
-    if (scanned.serving_g) byId("pw-scoop").value = scanned.serving_g;
-    fillFromScan();
-    toast(byId("pw-scoop").value ? "Valori da Open Food Facts: confrontali con l'etichetta, poi salva." : "Prodotto trovato: scrivi i grammi del misurino e calcolo i valori.");
-  } catch (e) {
-    toast(e.status === 0 ? "Per cercare un codice a barre serve la rete." : e.message);
-  }
-}
 
 async function saveReminder(id, base, changes) {
   const r = { ...base, ...changes };
@@ -286,7 +229,7 @@ function notSentPanel() {
   return panel(
     `${icon("hourglass")}Modifiche non inviate`,
     `<p class="subtle">Il server non le ha accettate. Restano su questo dispositivo finché non le riprovi o le scarti.</p>
-    <div class="stack">${state ? row("Pesate, spesa, dispensa, profilo o piano", `${when(state.at)} · dati non validi${state.field ? ` (${state.field})` : ""}`, "data-rejected-state") : ""}${ops
+    <div class="stack">${state ? row("Pesate, profilo o scheda", `${when(state.at)} · dati non validi${state.field ? ` (${state.field})` : ""}`, "data-rejected-state") : ""}${ops
       .map((op, i) => row(`${op.method} ${op.path.replace("/api/v1/", "")}`, `${when(op.at)} · ${op.message}`, `data-rejected-index="${i}" data-rejected-op`))
       .join("")}</div>`,
     "", "", "not-sent",
@@ -301,8 +244,8 @@ export function render() {
   const general = () =>
     `<div class="split wide-left">${panel(
       `${icon("user")}Profilo`,
-      `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div><div class="field"><label for="pf-b">Budget spesa (€ a settimana)</label><input id="pf-b" name="budget" type="number" min="0" max="100000" step="1" value="${esc(p.budget)}"></div><div class="field"><label for="pf-prot">Riferimento proteine (g al giorno)</label><input id="pf-prot" name="proteinTarget" inputmode="numeric" placeholder="nessuno" value="${esc(p.proteinTarget ?? "")}"></div><div class="field"><label for="pf-kcal">Riferimento calorie (kcal al giorno)</label><input id="pf-kcal" name="kcalTarget" inputmode="numeric" placeholder="nessuno" value="${esc(p.kcalTarget ?? "")}"></div></div><p class="subtle">I riferimenti li scegli tu: l'app non li calcola né li consiglia, mostra solo quanto manca nella giornata.</p><div class="field"><label for="pf-n">La tua routine</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
-    )}<div class="stack">${powderPanel(p.proteinPowder)}${panel(
+      `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
+    )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
       `<form id="program-form" class="stack"><div class="field-row"><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: PROGRAM_WEEKS }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div><button class="btn" type="submit">Aggiorna</button></div><p class="subtle">Avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}). Cambiarla qui sposta la data di inizio.</p></form>`,
       standalone ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
@@ -321,7 +264,7 @@ export function render() {
         : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
     )}${notSentPanel()}${sessionPanel()}${panel(
       `${icon("info")}Privacy`,
-      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker.</small></div></div><div class="summary-row"><i>${icon("utensils", "sm")}</i><div><strong>Ricerca prodotti</strong><small>Quando cerchi un alimento, il solo testo cercato va a Open Food Facts. Nient'altro esce dal server.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div></div><p class="subtle">Uso personale. Le indicazioni alimentari sono orientative, non prescrizioni mediche.</p>`,
+      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div></div>`,
     )}</div>`;
   const body = ui.tab === "reminders" ? remindersPanel() : ui.tab === "app" ? (canReadHealth() ? `<div class="stack">${androidPanel()}${watchPanel()}</div>` : androidPanel()) : ui.tab === "data" ? data() : general();
   return `${tabs([["general", "Generale", "user"], ["reminders", "Promemoria", "bell"], ["app", "App Android", "smartphone"], ["data", "Dati e accesso", "download"]], ui.tab, "Impostazioni", "tab", "settings-panel")}${tabpanel("settings-panel", "Impostazioni", ui.tab, body)}`;
@@ -359,18 +302,6 @@ export async function onClick(t) {
     const up = await checkForUpdate();
     toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `FitWeek ${up.version} è disponibile` : "L'app è aggiornata");
     return false; // il riquadro si ridisegna da solo quando cambia lo stato dell'aggiornamento
-  }
-  if (t.dataset.powder === "find") return await findPowder(byId("pw-code").value), false;
-  if (t.dataset.powder === "scan") {
-    const code = await scan().catch((e) => (toast(e.message), null));
-    if (code) await findPowder(code);
-    return false;
-  }
-  if (t.dataset.powder === "remove") {
-    app.state.profile.proteinPowder = null;
-    scanned = null;
-    if (await persistState()) toast("Polvere rimossa");
-    return true;
   }
   if (t.dataset.remDay) return (rem.day = num(t.dataset.remDay)), true;
   if (t.dataset.remDel) {
@@ -435,26 +366,13 @@ export async function onChange(t) {
   return true;
 }
 
-/** Modulo della polvere: i grammi del misurino ricalcolano i valori trovati dal codice a barre; un valore
- *  corretto a mano torna a essere "etichetta". */
-export function onInput(t) {
-  if (t.id === "pw-scoop") fillFromScan();
-  else if (t.id === "pw-protein" || t.id === "pw-kcal") byId("pw-source").value = "label";
-}
-
-/** Campo vuoto o zero = nessun riferimento. */
-const optTarget = (v) => {
-  const n = num(String(v ?? "").replace(",", "."), 0);
-  return n > 0 ? n : null;
-};
-
 export async function onSubmit(form, data) {
   if (form.dataset.remForm) return onChange(form.querySelector("input"));
   if (form.id === "rem-new") {
     if (!TIME24.test(data.time)) return toast("Orario non valido: usa il formato 24 ore, es. 18:30"), false;
     const [kind, action] = REMINDER_TYPES[data.type] || REMINDER_TYPES.custom;
     await saveReminder(`u-${uid().slice(0, 12)}`, {}, {
-      weekday: rem.day, time: data.time, kind, action, slot: kind === "meal" ? data.slot : null,
+      weekday: rem.day, time: data.time, kind, action, slot: null,
       title: data.title.trim(), enabled: true,
     });
     return true;
@@ -474,24 +392,13 @@ export async function onSubmit(form, data) {
     toast("Preferenze salvate");
     return true;
   }
-  if (form.id === "powder-form") {
-    const proteinG = optTarget(data.proteinG);
-    if (!data.name.trim() || proteinG == null) return toast("Servono il nome e le proteine per misurino"), false;
-    app.state.profile.proteinPowder = { name: data.name.trim(), scoopG: optTarget(data.scoopG), proteinG, kcal: optTarget(data.kcal), source: data.source === "off" ? "off" : "label" };
-    scanned = null;
-    if (await persistState()) toast("Polvere salvata");
-    return true;
-  }
   if (form.id === "profile-form") {
+    // Solo i campi del modulo: budget, riferimenti e polvere (dati legacy, D-049) restano come sono.
     Object.assign(app.state.profile, {
       name: data.name.trim(), age: num(data.age), height: num(data.height),
-      startingWeight: num(data.startingWeight), budget: num(data.budget), notes: data.notes || "",
-      proteinTarget: optTarget(data.proteinTarget), kcalTarget: optTarget(data.kcalTarget),
+      startingWeight: num(data.startingWeight), notes: data.notes || "",
     });
-    if (await persistState()) {
-      await refreshDaily().catch(() => {}); // i riferimenti compaiono subito in Oggi
-      toast("Profilo aggiornato");
-    }
+    if (await persistState()) toast("Profilo aggiornato");
     return true;
   }
   return false;

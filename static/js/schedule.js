@@ -40,7 +40,7 @@ export function buildSchedule(reminders, todayState = new Map(), now = new Date(
         id: notificationId(r.id, iso),
         at,
         title: r.title,
-        body: r.action === "log_meal" ? "Tocca per registrare cosa hai mangiato" : r.action === "log_weight" ? "Tocca per registrare il peso" : "Tocca per aprire FitWeek",
+        body: r.action === "log_weight" ? "Tocca per registrare il peso" : "Tocca per aprire FitWeek",
         extra: { reminderId: r.id, date: iso },
       });
     }

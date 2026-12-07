@@ -1,5 +1,37 @@
 # Roadmap
 
+## Piano di evoluzione (dal 2026-12-07, D-048)
+
+Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per incremento. Stati: **implementato**,
+**verificato automaticamente**, **provato sul dispositivo**, **rilasciato** (piano §11.4); ⬜ da fare · 🔄 in corso · ✅ fatto.
+
+| Fase | Risultato | Stato |
+|---|---|---|
+| F0 | Contesto, ritiro del processo con i reviewer, mappa dati, prova di storage | 🔄 tutto fatto tranne la scelta dello storage, che attende la prova dell'APK `experiments/storage-probe` su un telefono (`docs/F0_CONTEXT.md` §6) |
+| F1 | Solo allenamento: pasti/spesa fuori, onboarding generico, dati legacy protetti | 🔄 incremento 1 (1.23.0) implementato e verificato automaticamente; non rilasciato |
+| F2 | Archivio locale completo, primo avvio senza server, backup/restore, migrazione | ⬜ (dipende dalla scelta dello storage) |
+| F3 | Programmi generici, revisioni, calendario/rotazione | ⬜ |
+| F4 | Import/export programmi (`fitweek.program`), kit per la chat | ⬜ |
+| F5 | Allenamento potenziato | ⬜ |
+| F6 | Server facoltativo e sincronizzazione | ⬜ |
+| F7 | Preparazione alla distribuzione | ⬜ |
+| F8 | Progetto e implementazione grafica | ⬜ |
+
+### Incrementi
+
+| Data | Incremento | Stato | Verifiche eseguite |
+|---|---|---|---|
+| 2026-12-07 | F0: inventario e mappa dati (`docs/F0_CONTEXT.md`), D-048, fixture di migrazione (`tests/legacy_fixture.py`), APK di prova dello storage | implementato; prova sul telefono da fare | pytest della fixture (2/2); build dell'APK di prova con e senza plugin |
+| 2026-12-07 | F1.1 (1.23.0): pasti, spesa, shaker, codice a barre e promemoria alimentari fuori dal frontend; dati e API conservati (D-049) | implementato, verificato automaticamente; APK non ricompilato, non in produzione | `scripts/check.sh` (pytest 143, JS 139); `scripts/e2e.sh` 13 file tutti passati; schermate di Oggi e Impostazioni a 390 e 1280 px |
+
+Prossimi incrementi di F1: togliere `BarcodeScan` e la scorciatoia "Pasto" dalla build Android (con build verificata);
+endpoint e moduli alimentari del server sostituiti da un export legacy; seed generico senza la routine dell'autore;
+peso, sonno e orologio come scelte esplicite.
+
+---
+
+## Cronologia fino alla 1.22 (milestone M1–M8 e review indipendenti, superate da D-048)
+
 Adattata al codice reale (audit 2026-11-09). Rispetto alla proposta iniziale: la **schermata allenamento mobile** sale a M2 (massimo valore quotidiano) insieme alle fondamenta del frontend e al design system, perché il logger nuovo richiede comunque codice leggibile e token; light mode entra già in M2. Le milestone successive restano nell'ordine proposto.
 
 Stato: ⬜ da fare · 🔄 in corso · ✅ fatto · ⏸ in attesa di autorizzazione

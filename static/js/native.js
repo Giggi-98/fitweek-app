@@ -2,6 +2,7 @@
 // Il bridge Capacitor è iniettato dall'app nella pagina caricata dal server: nessuna dipendenza
 // nel codice web, nessun build step.
 import { request } from "./api.js";
+import { activeReminder } from "./constants.js";
 import { buildSchedule } from "./schedule.js";
 import { app } from "./store.js";
 import { closeModal, modalOpen, toast } from "./ui.js";
@@ -43,14 +44,15 @@ export function syncNotifications({ ask = false } = {}) {
     try {
       if (!(await ensurePermission(ask))) return;
       const ln = LN();
-      await ln.createChannel({ id: CHANNEL, name: "Promemoria", description: "Pasti, palestra, pesata, spesa", importance: 5, vibration: true, visibility: 1 });
+      await ln.createChannel({ id: CHANNEL, name: "Promemoria", description: "Palestra, pesata, sonno e altri promemoria", importance: 5, vibration: true, visibility: 1 });
       const [{ items }, agenda] = await Promise.all([request("/api/v1/reminders"), request("/api/v1/agenda")]);
       const now = new Date();
       // Senza rete l'agenda in memoria può essere di un altro giorno: il suo stato non vale per oggi.
       const todays = agenda.date === isoLocal(now) ? agenda.items : [];
       const state = new Map(todays.map((i) => [i.id, i.state]));
       const snoozed = new Map(todays.filter((i) => i.state === "snoozed").map((i) => [i.id, new Date(i.due_at)]));
-      const plan = buildSchedule(items, state, now, 14, snoozed);
+      // I promemoria di pasti e spesa (D-049) non si programmano più: quelli già sul telefono sono tolti qui sotto.
+      const plan = buildSchedule(items.filter(activeReminder), state, now, 14, snoozed);
       const pending = await ln.getPending();
       if (plan.length) {
         await ln.schedule({

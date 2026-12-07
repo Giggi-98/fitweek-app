@@ -1,7 +1,7 @@
 // Stato condiviso dell'app. Le viste leggono da `app` e chiamano le funzioni di scrittura qui.
 import { net, request } from "./api.js";
 import * as cache from "./cache.js";
-import { DAYS, GYM } from "./constants.js";
+import { DAYS, GYM, activeReminder } from "./constants.js";
 import { standalone } from "./platform.js";
 import { mondayOf } from "./stats.js";
 import { applyWrite, normalizeDb, readLocal, withPending } from "./local.js";
@@ -16,19 +16,15 @@ const STATE_REJECTED = "fitweek.stateRejected.v1"; // modifiche rifiutate dal se
 const SCHEDULE = Object.fromEntries(DAYS.map((d, i) => [i, GYM[d]]).filter(([, r]) => r));
 
 export const app = {
-  state: null, // blob v1: profile, routines, meals, groceries, inventory, weights…
+  state: null, // blob v1: profile, routines, weights… (meals, groceries, inventory: dati legacy, D-049)
   version: 0,
   today: null, // /api/v1/today
   sessions: [], // sedute recenti (API v1), più recenti prima
   agenda: [], // promemoria di oggi con stato (/api/v1/agenda)
   weekly: null, // /api/v1/weekly-summary
-  templates: [], // pasti abituali
-  foods: [], // catalogo piatti (mensa e casa)
-  dayLogs: [], // pasti registrati oggi (per aprirli dalla giornata e per il consiglio sulle proteine)
   sleep: { items: [], summary: null }, // ultime 60 notti (/api/v1/sleep)
   health: [], // passi e battito a riposo degli ultimi 60 giorni, dall'orologio (/api/v1/health-days)
   exNotes: {}, // note per esercizio: id → testo
-  spend: [], // spesa reale per settimana, più recenti prima
   view: "dashboard",
   render: () => {}, // impostata da main.js
   onUnauthorized: () => {}, // impostata da main.js
@@ -138,34 +134,26 @@ export async function loadAll() {
   if (statePending()) syncState();
 }
 
-/** Note per esercizio e spesa reale per settimana. */
+/** Note per esercizio. */
 export async function refreshExtras() {
-  const [notes, spend] = await Promise.all([request("/api/v1/exercise-notes"), request("/api/v1/grocery-spend")]);
+  const notes = await request("/api/v1/exercise-notes");
   app.exNotes = Object.fromEntries(notes.items.map((n) => [n.exercise_id, n.note]));
-  app.spend = spend.items;
 }
 
-/** Agenda di oggi, riepilogo settimanale e pasti abituali. */
+/** Agenda di oggi, riepilogo settimanale, sonno e dati dell'orologio. */
 export async function refreshDaily() {
   if (standalone) await pullMirror().catch(() => {}); // senza una copia valgono le vecchie risposte in memoria
-  const day = net.offlineSince == null ? app.today.date : isoDate();
-  const [agenda, weekly, templates, foods, sleep, health, logs, reminders] = await Promise.all([
+  const [agenda, weekly, sleep, health, reminders] = await Promise.all([
     request("/api/v1/agenda"),
     request("/api/v1/weekly-summary"),
-    request("/api/v1/meal-templates"),
-    request("/api/v1/foods"),
     request("/api/v1/sleep"),
     request("/api/v1/health-days"),
-    request(`/api/v1/meal-logs?from=${day}&to=${day}`),
     standalone ? request("/api/v1/reminders") : null, // nell'app serve per ricostruire l'agenda senza rete
   ]);
-  app.agenda = agenda.items;
+  app.agenda = agenda.items.filter(activeReminder);
   app.weekly = weekly;
-  app.templates = templates.items;
-  app.foods = foods.items;
   app.sleep = sleep;
   app.health = health.items;
-  app.dayLogs = logs.items;
   if (net.offlineSince != null) adoptOfflineDay(agenda, reminders);
 }
 
@@ -173,7 +161,7 @@ export async function refreshDaily() {
 function adoptOfflineDay(agenda, reminders) {
   const day = isoDate();
   app.today = localToday(app.today, app.state.profile.startDate, day, SCHEDULE);
-  if (agenda.date !== day && reminders) app.agenda = localAgenda(reminders.items, day, new Date().toTimeString().slice(0, 5));
+  if (agenda.date !== day && reminders) app.agenda = localAgenda(reminders.items.filter(activeReminder), day, new Date().toTimeString().slice(0, 5));
   if (app.weekly && app.weekly.week_start !== mondayOf(day)) app.weekly = null; // riepilogo di un'altra settimana
 }
 

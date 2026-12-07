@@ -78,17 +78,17 @@ const FAKE_KEYSTORE = () => {
   await Promise.all([web, phone].map((p) => p.locator('#content', { hasText: '23:40' }).waitFor({ timeout: 5000 })));
   check('notte scritta altrove: compare da sola su webapp e app', true, `${Date.now() - t0} ms`);
 
-  // 2. Un pasto registrato dal telefono compare sulla webapp, nel diario
-  await web.evaluate(() => (location.hash = '#meals'));
-  await web.waitForSelector('[data-tab]');
+  // 2. Una scrittura in coda sul telefono compare sulla webapp, in Progressi (il diario dei pasti non c'è più, D-049)
+  await web.evaluate(() => (location.hash = '#progress'));
+  await web.click('[data-tab=sleep]');
   const before = await web.textContent('#content');
   await phone.evaluate(async ({ today }) => {
     const { enqueue, commit } = await import('/static/js/workout/queue.js');
-    enqueue('PUT', '/api/v1/meal-logs/live-e2e', { date: today, slot: 'dinner', status: 'eaten', description: '', note: '', items: [{ name: 'Pasta al pomodoro live', category: 'primo', qty: 1 }] }, 'meal:live-e2e');
+    enqueue('PUT', `/api/v1/sleep/${today}`, { bed_time: '22:55', wake_time: '07:20' }, `sleep:${today}`);
     await commit();
   }, { today });
-  const meal = await web.locator('#content', { hasText: 'Pasta al pomodoro live' }).waitFor({ timeout: 6000 }).then(() => true, () => false);
-  check('pasto registrato sul telefono: compare nel diario della webapp senza ricaricare', meal && !before.includes('Pasta al pomodoro live'));
+  const night = await web.locator('#content', { hasText: '22:55' }).waitFor({ timeout: 6000 }).then(() => true, () => false);
+  check('notte registrata sul telefono: compare in Progressi sulla webapp senza ricaricare', night && !before.includes('22:55'));
 
   // 3. Un campo in compilazione non viene ridisegnato sotto le dita
   await web.evaluate(() => (location.hash = '#progress'));

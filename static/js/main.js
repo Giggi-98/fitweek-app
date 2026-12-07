@@ -10,17 +10,14 @@ import { keepAwake } from "./workout/awake.js";
 import { initWatch, sendState } from "./wear.js";
 import { pollLiveHeart } from "./watch.js";
 import { mountCharts } from "./chart.js";
-import { guessSlot, openReminder, openWeighIn, startReminders } from "./reminders.js";
-import { openComposer } from "./composer.js";
+import { openReminder, openWeighIn, startReminders } from "./reminders.js";
 import { initNative } from "./native.js";
 import { $, $$, fmtDate, normalizeTime } from "./util.js";
 import { icon } from "./icons.js";
 import { enter, transition } from "./motion.js";
 import * as dashboard from "./views/dashboard.js";
-import * as meals from "./views/meals.js";
 import * as progress from "./views/progress.js";
 import * as settings from "./views/settings.js";
-import * as shopping from "./views/shopping.js";
 import * as training from "./views/training.js";
 import { flush, pendingCount, startQueue } from "./workout/queue.js";
 import { signOut } from "./logout.js";
@@ -31,8 +28,6 @@ settings.applyTheme();
 const VIEWS = {
   dashboard: { title: "Oggi", mod: dashboard, eyebrow: () => fmtDate(app.today?.date || "") },
   training: { title: "Palestra", mod: training, eyebrow: () => `Settimana ${app.today?.program_week ?? ""} di 8` },
-  meals: { title: "Pasti", mod: meals },
-  shopping: { title: "Spesa e dispensa", mod: shopping, eyebrow: () => "Consegna il lunedì" },
   progress: { title: "Progressi", mod: progress },
   settings: { title: "Impostazioni", mod: settings },
 };
@@ -168,7 +163,7 @@ async function boot() {
 
 // ---- modifiche arrivate da un altro dispositivo (avvisi in tempo reale, live.js) ---------------------
 const WORKOUT_DOMAINS = new Set(["workout-sessions", "workout-heart"]);
-const EXTRA_DOMAINS = new Set(["exercise-notes", "grocery-spend"]);
+const EXTRA_DOMAINS = new Set(["exercise-notes"]);
 
 /** Rilegge solo i domini cambiati altrove, senza toccare le modifiche di questo dispositivo ancora in coda. */
 async function applyRemote(domains) {
@@ -208,20 +203,21 @@ function renderWhenIdle() {
 }
 
 // ---- scorciatoie: icona dell'app su Android (native.js) e tastiera sul computer --------------------
-/** Azioni rapide comuni: aprire la palestra, registrare un pasto, registrare il peso. */
+/** Azioni rapide comuni: aprire la palestra, registrare il peso. Una scorciatoia sconosciuta (anche "meal" delle
+ *  app compilate prima della 1.23, D-049) apre Oggi invece di registrare qualcos'altro. */
 function openShortcut(action) {
   if (!app.state) return;
   if (action === "training") location.hash = "#training";
-  else if (action === "meal") openComposer({ slot: guessSlot() });
   else if (action === "weight") openWeighIn();
+  else location.hash = "#dashboard";
 }
 
-const VIEW_KEYS = { 1: "dashboard", 2: "training", 3: "meals", 4: "shopping", 5: "progress", 6: "settings" };
+const VIEW_KEYS = { 1: "dashboard", 2: "training", 3: "progress", 4: "settings" };
 function openKeys() {
   const line = (k, text) => `<div class="summary-row"><i><kbd>${k}</kbd></i><div><strong>${text}</strong></div></div>`;
   openModal(
     `<h2 id="modal-title">Tasti rapidi</h2>
-    <div class="summary-list">${Object.entries(VIEW_KEYS).map(([k, v]) => line(k, VIEWS[v].title)).join("")}${line("N", "Nuovo pasto")}${line("P", "Pesata")}${line("?", "Questo elenco")}</div>
+    <div class="summary-list">${Object.entries(VIEW_KEYS).map(([k, v]) => line(k, VIEWS[v].title)).join("")}${line("P", "Pesata")}${line("?", "Questo elenco")}</div>
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => t.dataset.m === "close",
   );
@@ -230,7 +226,6 @@ document.addEventListener("keydown", (e) => {
   if (!app.state || e.ctrlKey || e.metaKey || e.altKey || modalOpen() || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const key = e.key.toLowerCase();
   if (VIEW_KEYS[key]) location.hash = `#${VIEW_KEYS[key]}`;
-  else if (key === "n") openShortcut("meal");
   else if (key === "p") openShortcut("weight");
   else if (e.key === "?") openKeys();
   else return;

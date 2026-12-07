@@ -1,5 +1,7 @@
 # Architettura
 
+> 1.23 (2026-12-07, D-049): le viste Pasti e Spesa, l'editor del pasto, shaker, proteine e codice a barre sono tolti dal frontend; le API e le tabelle alimentari restano attive come legacy. L'architettura verso l'app autonoma è in `docs/EVOLUTION_PLAN.md` §4 e `docs/F0_CONTEXT.md`.
+
 ## Attuale (1.10.5, verificata sul codice il 2026-11-13)
 
 Ogni componente, endpoint e tabella citato qui esiste nel repository. Ciò che non esiste ancora è solo nella sezione "Non implementato". Dettagli: `docs/API.md` (rotte), `docs/DATA_MODEL.md` (schema), `docs/SECURITY.md`, `docs/DEPLOYMENT.md`, `docs/DECISIONS.md` (perché).

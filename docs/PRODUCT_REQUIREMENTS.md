@@ -1,5 +1,7 @@
 # Requisiti di prodotto
 
+> **Superato in parte (2026-12-07, D-048/D-049).** La direzione del prodotto è `docs/EVOLUTION_PLAN.md`: app di allenamento autonoma, server facoltativo, nessuna funzione alimentare. Questo documento descrive il prodotto personale fino alla 1.22; le parti su pasti, spesa, dispensa e budget sono storiche. Verrà riscritto quando le fasi del piano lo toccano.
+
 ## Visione
 
 Un'unica app, sul proprio server, che risponde ogni giorno a: *cosa mi alleno oggi, cosa mangio, cosa devo comprare, come sto andando*. Deve far risparmiare tempo, non chiederne. Utente unico.
