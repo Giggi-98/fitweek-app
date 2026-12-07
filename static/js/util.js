@@ -10,6 +10,8 @@ export const num = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 };
+/** Numero facoltativo da un campo di testo: vuoto o non valido → null (non 0). */
+export const optNum = (v) => (String(v ?? "").trim() === "" ? null : num(v, null));
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const money = (n) =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(num(n));

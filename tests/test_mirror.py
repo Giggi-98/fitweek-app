@@ -1,5 +1,10 @@
 """Copia per l'app autonoma (`/api/v1/sync/snapshot`), pasto collegato al promemoria, polvere proteica nel
 profilo e modifiche vecchie che non sovrascrivono le più recenti anche su abituali, catalogo, promemoria e spesa."""
+import pytest
+
+# Funzioni legacy (pasti, promemoria della routine): partono dai dati di un'installazione esistente.
+pytestmark = pytest.mark.usefixtures("legacy_db")
+
 MON = "2026-11-09"
 OLD = "2026-11-09T10:00:00.000+01:00"
 NEW = "2026-11-09T12:00:00.000+01:00"

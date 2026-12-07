@@ -111,7 +111,7 @@ function romeMinuteAgo() {
 
   // 8. Backup: i dati dei pasti restano esportabili (dati legacy, non cancellati)
   const backup = await api('/api/backup');
-  check('backup v5 con i domini legacy e tutti i promemoria', backup.format === 'fitweek-backup-v5' && Array.isArray(backup.meal_logs) && backup.reminders.some((r) => r.id === 'e2e-meal') && backup.reminders.length > 30);
+  check('backup v5 con i domini legacy e il promemoria di pasto', backup.format === 'fitweek-backup-v5' && Array.isArray(backup.meal_logs) && backup.reminders.some((r) => r.id === 'e2e-meal'));
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();

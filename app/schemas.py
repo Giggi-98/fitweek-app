@@ -42,10 +42,11 @@ class ProteinPowder(Strict):
 
 class Profile(Strict):
     name: Text(100) = ""
-    age: float = Field(ge=0, le=120)
-    height: float = Field(ge=0, le=260)
-    startingWeight: float = Field(ge=0, le=500)
-    budget: float = Field(ge=0, le=100_000)
+    # Facoltativi dalla 1.23.2: un'installazione nuova non ha dati corporei né budget (legacy, D-049).
+    age: Optional[float] = Field(default=None, ge=0, le=120)
+    height: Optional[float] = Field(default=None, ge=0, le=260)
+    startingWeight: Optional[float] = Field(default=None, ge=0, le=500)
+    budget: Optional[float] = Field(default=None, ge=0, le=100_000)
     week: int = Field(ge=1, le=52)
     startDate: IsoDate
     gymDays: list[Text(20)] = Field(default_factory=list, max_length=7)

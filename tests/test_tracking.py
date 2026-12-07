@@ -1,6 +1,8 @@
 """Sonno, note per esercizio, spesa reale, riferimenti del profilo, ricerca prodotti (1.8)."""
 import urllib.error
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app import domain, foodsearch
@@ -58,6 +60,7 @@ def test_grocery_spend_is_stored_per_week(auth_client):
     assert len(auth_client.get("/api/v1/grocery-spend").json()["items"]) == 1
 
 
+@pytest.mark.usefixtures("legacy_db")  # parte dai dati di un'installazione esistente
 def test_profile_targets_are_optional_and_reported(auth_client):
     s = auth_client.get("/api/state").json()
     assert auth_client.get("/api/v1/weekly-summary").json()["targets"] == {"protein_g": None, "kcal": None}

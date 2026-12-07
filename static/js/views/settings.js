@@ -4,7 +4,7 @@ import { DAYS, PROGRAM_WEEKS, activeReminder } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { TIME24, esc, num, storage, uid } from "../util.js";
+import { TIME24, esc, num, optNum, storage, uid } from "../util.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
@@ -395,8 +395,8 @@ export async function onSubmit(form, data) {
   if (form.id === "profile-form") {
     // Solo i campi del modulo: budget, riferimenti e polvere (dati legacy, D-049) restano come sono.
     Object.assign(app.state.profile, {
-      name: data.name.trim(), age: num(data.age), height: num(data.height),
-      startingWeight: num(data.startingWeight), notes: data.notes || "",
+      name: data.name.trim(), age: optNum(data.age), height: optNum(data.height),
+      startingWeight: optNum(data.startingWeight), notes: data.notes || "",
     });
     if (await persistState()) toast("Profilo aggiornato");
     return true;

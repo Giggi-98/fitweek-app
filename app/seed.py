@@ -32,6 +32,25 @@ exercise('c5','Calf su rialzo con manubri','10–12',[5,5,5,5,5,5,6,6],'https://
 }
 
 def initial_state():
+    """Stato di un'installazione nuova (F1.3, D-050): profilo vuoto, nessun dato alimentare. La scheda resta quella
+    del PDF finché i programmi non diventano generici (F3)."""
+    return {
+        'profile':{'name':'','week':1,'startDate':date.today().isoformat(),'gymDays':[],'notes':''},
+        'routines':deepcopy(ROUTINES),
+        'workouts':[],
+        'weights':[],
+        'meals':{},
+        'groceries':[],
+        'inventory':[],
+        'habits':{},
+        'notes':[],
+        'appVersion':1
+    }
+
+
+def legacy_initial_state():
+    """Storico: lo stato con cui la 1.0 creava l'installazione dell'autore (profilo, routine, piano pasti, spesa).
+    Non è un valore predefinito: serve solo alle migrazioni di un DB precedente (`_m008`) e ai test su DB legacy."""
     return {
         'profile':{'name':'','age':28,'height':166,'startingWeight':90,'budget':50,'week':1,'startDate':date.today().isoformat(),'gymDays':['Lunedì','Mercoledì','Venerdì'],'notes':'Lavoro lun–gio 9–18, ven 9–17. Palestra 19:30–22:00, rientro 22:15–22:30. Pranzo al lavoro alle 13: primo + contorno; secondo sottovuoto per cena. Niente colazione obbligatoria.'},
         'routines':deepcopy(ROUTINES),

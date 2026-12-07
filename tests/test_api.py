@@ -1,5 +1,7 @@
 import copy
 
+import pytest
+
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -77,6 +79,7 @@ def test_foreign_origin_rejected(auth_client):
     assert r.status_code == 403
 
 
+@pytest.mark.usefixtures("legacy_db")  # parte dai dati di un'installazione esistente
 def test_invalid_types_rejected(auth_client):
     s = auth_client.get("/api/state").json()
     bad = copy.deepcopy(s)
@@ -103,6 +106,17 @@ def test_valid_workout_and_weight_accepted(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 200
 
 
+def test_new_install_profile_saves_with_empty_body_values(auth_client):
+    """Installazione nuova: età, altezza e peso iniziale si lasciano vuoti (null), non diventano 0."""
+    s = auth_client.get("/api/state").json()
+    assert "age" not in s["data"]["profile"]
+    s["data"]["profile"].update(name="Prova", age=None, height=None, startingWeight=181.5)
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    saved = auth_client.get("/api/state").json()["data"]["profile"]
+    assert (saved["age"], saved["startingWeight"]) == (None, 181.5)
+
+
+@pytest.mark.usefixtures("legacy_db")  # parte dai dati di un'installazione esistente
 def test_oversized_state_rejected(tmp_path):
     from .conftest import make_settings
     c = TestClient(create_app(make_settings(tmp_path, max_state_bytes=10_000)))

@@ -16,7 +16,7 @@ Struttura del JSON (da `seed.py` e `app.js`). Nessuna validazione server oltre l
 
 | Chiave | Tipo | Contenuto |
 |---|---|---|
-| `profile` | object | `name, age, height, startingWeight, budget, week (1–8), startDate (ISO), gymDays[], notes` |
+| `profile` | object | `name, age, height, startingWeight, budget, week (1–8), startDate (ISO), gymDays[], notes` (dalla 1.23.2 `age`, `height`, `startingWeight`, `budget` facoltativi, assenti in un'installazione nuova: D-050) |
 | `routines` | `{A\|B\|C: Exercise[]}` | `Exercise = {id, name, reps: "8–10", sets: int[8], video}` — `sets[i]` = serie previste in W(i+1) |
 | `workouts` | `Workout[]` | `{id, routine, week, date, duration\|null, notes, sets: [{exerciseId, set, kg, reps}]}` |
 | `weights` | `Reading[]` | `{id, date, weight, waist\|null, note}` |

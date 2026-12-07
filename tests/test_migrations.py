@@ -2,7 +2,7 @@ import json
 import sqlite3
 
 from app.migrations import MIGRATIONS, run_migrations
-from app.seed import initial_state
+from app.seed import legacy_initial_state as initial_state
 
 from .conftest import db_state
 
@@ -181,3 +181,28 @@ def test_migration_9_adds_deletion_marks_without_touching_logged_sets(tmp_path):
     c.execute("DELETE FROM workout_sessions WHERE id='s1'")
     assert c.execute("SELECT count(*) FROM set_tombstones").fetchone()[0] == 0, "spariscono con la seduta"
     c.close()
+
+
+def test_new_install_has_no_personal_or_food_defaults(tmp_path):
+    """F1.3 (D-050): un DB nuovo non riceve profilo, routine, pasti, spesa, promemoria né catalogo dell'autore."""
+    db = tmp_path / "n.sqlite"
+    run_migrations(db, tmp_path / "backups")
+    _, state = db_state(db)
+    assert state["profile"] == {"name": "", "week": 1, "startDate": state["profile"]["startDate"], "gymDays": [], "notes": ""}
+    assert state["meals"] == {} and state["groceries"] == [] and state["inventory"] == []
+    assert set(state["routines"]) == {"A", "B", "C"}  # la scheda del PDF resta finché i programmi non sono generici (F3)
+    c = sqlite3.connect(db)
+    counts = [c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("reminders", "meal_templates", "foods")]
+    temp_left = c.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='new_install'").fetchone()[0]
+    c.close()
+    assert counts == [0, 0, 0] and temp_left == 0
+
+
+def test_upgraded_install_keeps_getting_the_legacy_seeds(tmp_path):
+    db = tmp_path / "l.sqlite"
+    legacy_db(db)
+    run_migrations(db, tmp_path / "backups")
+    c = sqlite3.connect(db)
+    counts = [c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("reminders", "meal_templates", "foods")]
+    c.close()
+    assert all(n > 0 for n in counts)

@@ -44,3 +44,17 @@ def db_state(db_path: Path) -> tuple[int, dict]:
     version, blob = c.execute("SELECT version, json FROM app_state").fetchone()
     c.close()
     return version, json.loads(blob)
+
+
+@pytest.fixture
+def legacy_db(settings):
+    """Installazione esistente creata prima della 1.23.2: lo stato iniziale dell'autore è già nel DB, quindi le
+    migrazioni la trattano come un aggiornamento e seminano promemoria, pasti abituali e catalogo (D-050).
+    Da usare (con `usefixtures`, prima del client) nei test delle funzioni legacy che partono da quei dati."""
+    from app.seed import legacy_initial_state
+
+    c = sqlite3.connect(settings.db_path)
+    c.execute("CREATE TABLE app_state (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL, json TEXT NOT NULL)")
+    c.execute("INSERT INTO app_state VALUES (1, 1, ?)", (json.dumps(legacy_initial_state()),))
+    c.commit()
+    c.close()

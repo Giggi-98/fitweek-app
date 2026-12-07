@@ -1,9 +1,14 @@
 import sqlite3
 from datetime import date, datetime, timedelta
 
+import pytest
+
 from app import daily
 from app.migrations import default_reminders
 from app.workouts import TZ
+
+# Funzioni legacy (pasti, promemoria della routine): partono dai dati di un'installazione esistente.
+pytestmark = pytest.mark.usefixtures("legacy_db")
 
 MON = "2026-11-09"  # lunedì: giorno palestra A
 

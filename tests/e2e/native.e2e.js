@@ -57,7 +57,17 @@ const FAKE_CAPACITOR = () => {
   await page.fill('#pw', PW);
   await page.click('#login-form button');
   await page.waitForSelector('#shell:not(.hidden)');
-  await page.waitForFunction(() => window.__ln.scheduled.length > 0, null, { timeout: 8000 });
+  // Un'installazione nuova non ha promemoria (D-050): se ne creano alcuni, inclusi quelli di pasti e spesa (legacy).
+  for (let d = 0; d < 7; d++) {
+    await api(`/api/v1/reminders/e2e-w${d}`, 'PUT', { weekday: d, time: '08:00', kind: 'weigh_in', slot: null, title: 'Pesata', action: 'log_weight', enabled: true });
+    await api(`/api/v1/reminders/e2e-m${d}`, 'PUT', { weekday: d, time: '13:00', kind: 'meal', slot: 'lunch', title: 'Pranzo', action: 'log_meal', enabled: true });
+    if (d % 2 === 0) await api(`/api/v1/reminders/e2e-g${d}`, 'PUT', { weekday: d, time: '19:15', kind: 'workout', slot: null, title: 'Palestra', action: 'start_workout', enabled: true });
+  }
+  await api('/api/v1/reminders/e2e-shop', 'PUT', { weekday: 6, time: '18:00', kind: 'shopping', slot: null, title: 'Spesa', action: 'open_shopping', enabled: true });
+  await page.reload();
+  await page.waitForSelector('#shell:not(.hidden)');
+  // niente waitForFunction: la CSP blocca l'eval di Playwright
+  await page.evaluate(() => new Promise((ok, ko) => { const t0 = Date.now(); (function poll() { if (window.__ln.scheduled.length > 0) ok(); else if (Date.now() - t0 > 8000) ko(new Error('nessuna notifica programmata')); else setTimeout(poll, 100); })(); }));
   const ln = await page.evaluate(() => ({ ...window.__ln, scheduled: window.__ln.scheduled.map((n) => ({ ...n, at: new Date(n.schedule.at).getTime() })) }));
   const all = (await api('/api/v1/reminders')).items;
   const reminders = all.filter((r) => r.enabled && r.kind !== 'meal' && r.kind !== 'shopping');
@@ -112,7 +122,7 @@ const FAKE_CAPACITOR = () => {
     check('aggiornamento: il pannello mostra versione installata e disponibile', new RegExp(`Versione ${meta.version.replace(/\./g, '\\.')} disponibile`).test(await page.textContent('#android-panel')) && /Installata: 1\.0\.0/.test(await page.textContent('#android-panel')), (await page.textContent('#android-panel')).slice(0, 120));
     await page.screenshot({ path: `${SHOTS}/m6-native-settings.png` });
     await page.click('[data-native=update]');
-    await page.waitForFunction(() => window.__ln.installs?.length === 1);
+    await page.evaluate(() => new Promise((ok) => (function poll() { if (window.__ln.installs?.length === 1) ok(); else setTimeout(poll, 100); })()));
     const sent = await page.evaluate(() => window.__ln.installs[0]);
     check('aggiornamento: al plugin vanno l\'APK dello stesso canale e l\'impronta dichiarata dal server', sent.url === `${B}/api/v1/app/android/download?channel=next` && sent.sha256 === meta.sha256 && sent.authorization === '', JSON.stringify(sent));
     await page.locator('#toast', { hasText: 'conferma l\'installazione' }).waitFor();

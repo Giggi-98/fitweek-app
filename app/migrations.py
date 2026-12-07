@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from .db import backup_to, connect, transaction
-from .seed import initial_state
+from .seed import initial_state, legacy_initial_state
 
 log = logging.getLogger("fitweek.migrations")
 
@@ -231,6 +231,8 @@ def _m005_meals_and_reminders(c: sqlite3.Connection) -> None:
             PRIMARY KEY (reminder_id, date)
         )"""
     )
+    if _new_install(c):
+        return
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     if not c.execute("SELECT 1 FROM meal_templates LIMIT 1").fetchone():
         for pos, (tid, slot, name, kcal, prot, note) in enumerate(DEFAULT_MEAL_TEMPLATES):
@@ -302,6 +304,8 @@ def _m006_meal_items_and_foods(c: sqlite3.Connection) -> None:
     )
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_foods_name ON foods(lower(name)) WHERE deleted_at IS NULL")
     now = datetime.now().astimezone().isoformat(timespec="seconds")
+    if _new_install(c):
+        return
     if not c.execute("SELECT 1 FROM foods LIMIT 1").fetchone():
         for fid, cat, name, kcal, prot, note in DEFAULT_FOODS:
             c.execute("INSERT INTO foods (id, category, name, kcal, protein_g, nutrition_source, note, created_at,"
@@ -398,7 +402,7 @@ def _m008_sessions_and_quantities(c: sqlite3.Connection) -> None:
                 item.setdefault("amount", amt)
                 item.setdefault("unit", unit)
                 changed = True
-    seed_meals = initial_state()["meals"]
+    seed_meals = legacy_initial_state()["meals"]
     for day, d_obj in state.get("meals", {}).items():
         if isinstance(d_obj, dict) and "items" not in d_obj:
             d_obj["items"] = seed_meals.get(day, {}).get("items", [])
@@ -516,6 +520,13 @@ def _has_user_tables(c: sqlite3.Connection) -> bool:
     return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_state'").fetchone())
 
 
+def _new_install(c: sqlite3.Connection) -> bool:
+    """Vero mentre si crea un DB da zero (segno in una tabella TEMP, che non finisce nel file). Un'installazione nuova
+    non riceve i promemoria della routine dell'autore, i pasti abituali né il catalogo alimentare (D-050); chi
+    aggiorna un DB esistente li riceve come prima."""
+    return bool(c.execute("SELECT 1 FROM sqlite_temp_master WHERE name='new_install'").fetchone())
+
+
 def _prune(backup_dir: Path, keep: int) -> None:
     files = sorted(backup_dir.glob("pre-migration-*.sqlite"), key=lambda p: p.stat().st_mtime, reverse=True)
     for old in files[keep:]:
@@ -529,6 +540,8 @@ def run_migrations(db_path: Path, backup_dir: Path, keep_backups: int = 10) -> i
         c.execute("PRAGMA journal_mode=WAL")
         applied = _applied(c)
         pending = [m for m in MIGRATIONS if m[0] not in applied]
+        if not _has_user_tables(c):
+            c.execute("CREATE TEMP TABLE IF NOT EXISTS new_install (x)")
         if pending and _has_user_tables(c):
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             dest = backup_dir / f"pre-migration-{pending[0][0]:03d}-{stamp}.sqlite"

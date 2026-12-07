@@ -156,6 +156,14 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-050 — Installazione nuova senza i dati dell'autore · Implementata (1.23.2, 2026-12-08, terzo incremento di F1)
+
+Contesto: piano §3.3. Un DB creato da zero riceveva il profilo dell'autore (età, altezza, peso, orari di lavoro nelle note, budget), il suo piano pasti e la sua lista della spesa, i promemoria della sua routine (pranzo al lavoro, palestra alle 19:30 lun/mer/ven, cena "secondo del lavoro", spesa Esselunga), i pasti abituali e il catalogo della mensa.
+- **Nuova installazione** (`initial_state()` in `app/seed.py`): profilo con nome e note vuoti, senza età, altezza, peso iniziale né budget (campi diventati facoltativi in `Profile`, `null` se lasciati vuoti in Impostazioni), `gymDays` vuoto, nessun pasto, spesa o dispensa. Nessun promemoria, pasto abituale o alimento del catalogo.
+- **Come si riconosce**: `run_migrations` segna con una tabella `TEMP` (mai scritta nel file) un DB senza `app_state`; `_m005` e `_m006` non seminano in quel caso. Chi **aggiorna** un DB esistente riceve le stesse righe di prima: nessuna migrazione applicata cambia effetto, e l'installazione dell'autore (schema 14) non esegue più quelle migrazioni.
+- **Storico conservato**: lo stato iniziale dell'autore è `legacy_initial_state()`, usato solo da `_m008` (piatti dei giorni per un DB precedente) e dai test su DB legacy; i test delle funzioni alimentari e dei promemoria partono da un DB legacy con la fixture `legacy_db`.
+- **Ancora personale, fino a F3**: la scheda del PDF (unico programma che l'app sa eseguire), i giorni A/B/C lun/mer/ven e le 8 settimane (`constants.js`, `app/domain.py`), e l'indirizzo predefinito di `scripts/build-apk.sh`.
+
 ## D-049 — Pasti e spesa fuori dall'app: prima il frontend, dati e API conservati · Implementata (1.23.0, 2026-12-07, primo incremento di F1)
 Contesto: decisione dell'utente del 2026-12-07 (piano §3.1). Rimuovere il prodotto non è cancellare i dati.
 - **Tolto dal frontend**: viste Pasti e Spesa, editor del pasto, shaker e consiglio sulle proteine, codice a barre, riquadri calorie/proteine, avviso della dispensa, grafico delle calorie della settimana, pulsante "+ Pasto", tasto `N`, campi budget/riferimenti/polvere del profilo, voce Open Food Facts della privacy, tipi di promemoria Pasto e Spesa. Moduli eliminati, non nascosti.

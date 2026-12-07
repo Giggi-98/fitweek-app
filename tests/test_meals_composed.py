@@ -1,3 +1,8 @@
+import pytest
+
+# Funzioni legacy (pasti, promemoria della routine): partono dai dati di un'installazione esistente.
+pytestmark = pytest.mark.usefixtures("legacy_db")
+
 MON = "2026-11-09"
 
 TRAY = [

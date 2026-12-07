@@ -8,7 +8,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | Fase | Risultato | Stato |
 |---|---|---|
 | F0 | Contesto, ritiro del processo con i reviewer, mappa dati, prova di storage | 🔄 tutto fatto tranne la scelta dello storage, che attende la prova dell'APK `experiments/storage-probe` su un telefono (`docs/F0_CONTEXT.md` §6) |
-| F1 | Solo allenamento: pasti/spesa fuori, onboarding generico, dati legacy protetti | 🔄 incrementi 1–2 (1.23.0, 1.23.1) implementati e verificati automaticamente; non rilasciati |
+| F1 | Solo allenamento: pasti/spesa fuori, onboarding generico, dati legacy protetti | 🔄 incrementi 1–3 (1.23.0–1.23.2) implementati e verificati automaticamente; non rilasciati |
 | F2 | Archivio locale completo, primo avvio senza server, backup/restore, migrazione | ⬜ (dipende dalla scelta dello storage) |
 | F3 | Programmi generici, revisioni, calendario/rotazione | ⬜ |
 | F4 | Import/export programmi (`fitweek.program`), kit per la chat | ⬜ |
@@ -24,9 +24,10 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-07 | F0: inventario e mappa dati (`docs/F0_CONTEXT.md`), D-048, fixture di migrazione (`tests/legacy_fixture.py`), APK di prova dello storage | implementato; prova sul telefono da fare | pytest della fixture (2/2); build dell'APK di prova con e senza plugin |
 | 2026-12-07 | F1.1 (1.23.0): pasti, spesa, shaker, codice a barre e promemoria alimentari fuori dal frontend; dati e API conservati (D-049) | implementato, verificato automaticamente; APK non ricompilato, non in produzione | `scripts/check.sh` (pytest 143, JS 139); `scripts/e2e.sh` 13 file tutti passati; schermate di Oggi e Impostazioni a 390 e 1280 px |
 | 2026-12-08 | F1.2 (1.23.1): build Android senza plugin `BarcodeScan` (e `play-services-code-scanner`) e senza la scorciatoia "Pasto"; `APK_OUT` per compilare senza pubblicare | implementato, verificato automaticamente (build); non provato sul telefono, `mobile/dist` invariato | build `next` firmata in una cartella temporanea: riuscita, 5.083.026 byte (1.22: 5.428.566); nessuna classe `BarcodeScan`/code scanner nel dex; `shortcuts.xml` con solo `training` e `weight`; `scripts/check.sh` (pytest 143, JS 139) dopo aver corretto `test_edit_time`, che falliva tra le 00:00 e le 01:00 confrontando come testo una data UTC con una locale (fallisce prima della correzione, passa dopo) |
+| 2026-12-08 | F1.3 (1.23.2): installazione nuova senza i dati dell'autore: profilo vuoto (età, altezza, peso iniziale, budget facoltativi), nessun piano pasti, spesa, promemoria, pasto abituale o catalogo; chi aggiorna un DB esistente riceve le stesse righe di prima (D-050) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 146, JS 139): 2 test nuovi falliscono sul codice precedente e passano dopo, il terzo (aggiornamento invariato) passa prima e dopo; `scripts/e2e.sh` 13 file: `daily` (contava più di 30 promemoria seminati) e `native` (si aspettava le notifiche dei promemoria predefiniti) corretti per creare i propri dati e rilanciati da soli, passati; `ux` scaduto al primo caricamento nel giro completo, passato rilanciato da solo (24/24); gli altri 10 passati; schermata di Impostazioni con il profilo vuoto a 390 px |
 
-Prossimi incrementi di F1: seed generico senza la routine dell'autore; endpoint e moduli alimentari del server
-sostituiti da un export legacy; peso, sonno e orologio come scelte esplicite.
+Prossimi incrementi di F1: endpoint e moduli alimentari del server sostituiti da un export legacy; peso, sonno e
+orologio come scelte esplicite. Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).
 
 ---
 
