@@ -284,3 +284,21 @@ def test_saved_programs_are_kept_in_the_state_and_validated(auth_client):
     assert (s["data"]["programs"], s["data"]["programName"]) == ([saved], "Ipertrofia")
     s["data"]["programs"][0]["schedule"] = {"0": "C"}
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+PLAN = {"program": "Forza", "day": "Spinta", "exercises": [
+    {"id": "a1", "name": "Panca piana", "reps": "6–8", "sets": 4, "rest": 120, "muscle": "Petto"}]}
+
+
+def test_session_keeps_the_program_snapshot_through_backup_and_restore(auth_client):
+    """D-061: la seduta porta la fotografia del programma all'avvio; senza (app vecchie) resta null."""
+    body = {"id": SID, "routine": "A", "week": 1, "date": "2026-12-09", "plan": PLAN}
+    assert auth_client.post("/api/v1/workout-sessions", json=body).json()["plan"] == PLAN
+    backup = auth_client.get("/api/backup").json()
+    assert backup["workout_sessions"][0]["plan"] == PLAN
+    assert auth_client.post("/api/v1/restore", json=backup).status_code == 200
+    assert auth_client.get(f"/api/v1/workout-sessions/{SID}").json()["plan"] == PLAN
+    old = {"id": "old-app", "routine": "A", "week": 1, "date": "2026-12-09"}
+    assert auth_client.post("/api/v1/workout-sessions", json=old).json()["plan"] is None
+    bad = {**body, "id": "bad", "plan": {**PLAN, "exercises": [{**PLAN["exercises"][0], "sets": 99}]}}
+    assert auth_client.post("/api/v1/workout-sessions", json=bad).status_code == 422

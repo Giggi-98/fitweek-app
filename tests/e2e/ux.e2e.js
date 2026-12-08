@@ -357,6 +357,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await saved();
     const named = [(await api('/api/state')).data.dayNames, (await page.textContent('[data-pick-routine=A]')).trim(), /Inizia Spinta/.test(await page.textContent('[data-start]'))];
     check('Nome della giornata: salvato e mostrato al posto della lettera', same(named, [{ A: 'Spinta' }, 'Spinta', true]), JSON.stringify(named));
+    // D-061: avviando la seduta il server riceve la fotografia del programma (nome del programma e della giornata)
+    await page.click('[data-start]');
+    await saved();
+    const plan = (await api('/api/v1/today')).active_session?.plan;
+    const inUse = (await api('/api/state')).data.programName; // il programma in uso, rimasto dal passo "Più programmi"
+    check('Seduta avviata: fotografia del programma salvata', same(plan, { program: inUse, day: 'Spinta', exercises: [] }) && !!inUse, JSON.stringify([plan, inUse]));
     check('Installazione nuova: nessun dato dell\'autore in Palestra, giornate aggiunte e tolte', authorBits === 0 && /Nessun esercizio/.test(view) && same(days, ['A', 'B']) && same(after, ['A']), JSON.stringify([authorBits, days, after]));
   }
 

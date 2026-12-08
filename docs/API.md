@@ -49,7 +49,7 @@ Tutte richiedono login; le scritture verificano `Origin`. Errori di validazione:
 | PUT | `/api/v1/program-week` | `{week}` → sposta `profile.startDate` (lunedì) e incrementa la versione del blob |
 | GET | `/api/v1/workout-sessions?routine=&status=&limit=` | sedute non eliminate, più recenti prima, con `sets[]` |
 | GET | `/api/v1/workout-sessions/{id}` | 404 se assente/eliminata |
-| POST | `/api/v1/workout-sessions` | `{id, routine, week, date}`; idempotente (stesso id → stessa seduta), `status=in_progress`, `started_at` dal server |
+| POST | `/api/v1/workout-sessions` | `{id, routine, week, date, plan?}` (`plan` = fotografia del programma all'avvio, 1.25.3, D-061; restituita con la seduta e nel backup, `null` se assente); idempotente (stesso id → stessa seduta), `status=in_progress`, `started_at` dal server |
 | PATCH | `/api/v1/workout-sessions/{id}` | campi parziali: `status, routine, week, date, ended_at, duration_min, cardio_min, notes`; `status=done` calcola `ended_at`/durata se mancanti |
 | DELETE | `/api/v1/workout-sessions/{id}` | eliminazione logica (`deleted_at`) |
 | PUT | `/api/v1/workout-sessions/{id}/sets/{exercise_id}/{set_index}` | `{kg, reps, rir, completed}`; upsert sulla chiave naturale |

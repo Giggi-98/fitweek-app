@@ -17,7 +17,7 @@ from .seed import ROUTINES
 TZ = ZoneInfo("Europe/Rome")
 SESSION_COLS = (
     "id, routine, week, date, status, started_at, ended_at, duration_min, cardio_min, notes, source,"
-    " created_at, updated_at"
+    " created_at, updated_at, plan"
 )
 
 
@@ -65,6 +65,7 @@ def today() -> date:
 
 def _session_dict(row: sqlite3.Row, sets: list[dict], heart: dict | None) -> dict[str, Any]:
     d = dict(row)
+    d["plan"] = json.loads(d["plan"]) if d["plan"] else None
     d["sets"] = sets
     d["heart"] = heart
     return d
@@ -188,8 +189,9 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         with connect(settings.db_path) as c, transaction(c):
             c.execute(
                 "INSERT OR IGNORE INTO workout_sessions (id, routine, week, date, status, started_at,"
-                " created_at, updated_at) VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?)",
-                (body.id, body.routine, body.week, body.date, now, now, now),
+                " created_at, updated_at, plan) VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?, ?)",
+                (body.id, body.routine, body.week, body.date, now, now, now,
+                 json.dumps(body.plan.model_dump(), ensure_ascii=False) if body.plan else None),
             )
             return get_one(c, body.id)
 

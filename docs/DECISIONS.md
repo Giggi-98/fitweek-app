@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-061 — Fotografia del programma nella seduta · Implementata (1.25.3, 2026-12-09, nono incremento di F3)
+
+**Contesto**: le sedute portavano solo la lettera della giornata: rinominando la giornata, cambiando programma o togliendo un esercizio, lo storico mostrava i nomi di oggi (limite di D-060; piano §5.5).
+**Decisione**: avviando una seduta l'app manda `plan` = `{program, day, exercises[{id, name, reps, sets, rest, muscle}]}` (`sessionPlan` in `static/js/workout/program.js`, serie previste della settimana della seduta). Il server la salva nella colonna nuova `workout_sessions.plan` (migrazione 15, additiva, JSON nullable; backup automatico pre-migrazione come sempre), la restituisce con la seduta, nel backup e nel ripristino. Storico e riepilogo usano `sessionLabel` (nome della giornata della seduta, altrimenti quello di oggi) e, per un esercizio non più nel programma, il nome fissato nella seduta (`planExercise`). Le sedute già registrate hanno `plan` nullo e si leggono come prima.
+**Limiti**: la seduta in corso segue ancora il programma attuale (una modifica fatta durante la seduta vale subito); la fotografia non viene aggiornata dalle scelte "solo per oggi". Le app fino alla 1.25.2 non la mandano. La migrazione 15 vale anche per l'istanza in uso al prossimo deploy.
+**Verifica**: pytest (migrazione 15 su un DB allo schema 14 con seduta intatta e backup pre-migrazione; fotografia salvata, nel backup e nel ripristino; seduta senza fotografia; fotografia non valida rifiutata), JS (`sessionPlan`, `sessionLabel`, `planExercise`), e2e `ux` (fotografia salvata all'avvio).
+
 ## D-060 — Più programmi · Implementata (1.25.2, 2026-12-09, ottavo incremento di F3)
 
 **Contesto**: un solo programma: per cambiarlo bisognava riscriverlo, perdendo quello di prima.

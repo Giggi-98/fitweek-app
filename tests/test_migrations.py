@@ -216,3 +216,28 @@ def test_new_install_tracks_only_training_until_the_user_chooses(tmp_path):
     legacy_db(tmp_path / "l.sqlite")
     run_migrations(tmp_path / "l.sqlite", tmp_path / "b2")
     assert "features" not in db_state(tmp_path / "l.sqlite")[1]
+
+
+def test_migration_15_adds_the_session_plan_and_keeps_old_sessions(tmp_path):
+    """D-061: DB allo schema 14 con una seduta → lo schema 15 aggiunge solo la colonna `plan`, vuota per le vecchie."""
+    from app.migrations import _applied
+    from app.db import connect, transaction
+
+    db = tmp_path / "f.sqlite"
+    legacy_db(db)
+    with connect(db) as c:  # porta il DB allo schema 14, come l'istanza in uso oggi
+        _applied(c)
+        for version, name, fn in MIGRATIONS:
+            if version <= 14:
+                with transaction(c):
+                    fn(c)
+                    c.execute("INSERT INTO schema_migrations VALUES (?, ?, 'x')", (version, name))
+        c.execute("INSERT INTO workout_sessions (id, routine, week, date, status, created_at, updated_at)"
+                  " VALUES ('s1', 'A', 3, '2026-11-09', 'done', 't', 't')")
+    before = db_state(db)
+    assert run_migrations(db, tmp_path / "backups") == len(MIGRATIONS) == 15
+    assert db_state(db) == before
+    c = sqlite3.connect(db)
+    assert c.execute("SELECT id, routine, week, status, plan FROM workout_sessions").fetchall() == [("s1", "A", 3, "done", None)]
+    c.close()
+    assert len(list((tmp_path / "backups").glob("pre-migration-015-*.sqlite"))) == 1

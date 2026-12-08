@@ -490,6 +490,13 @@ def _m014_reminder_tombstones(c: sqlite3.Connection) -> None:
     )
 
 
+def _m015_session_plan(c: sqlite3.Connection) -> None:
+    """Fotografia del programma nella seduta (1.25.3, D-061): nome del programma e della giornata, esercizi e serie
+    previste all'avvio, in JSON. Nullable: le sedute già salvate restano com'erano e si leggono dal programma."""
+    if "plan" not in {row[1] for row in c.execute("PRAGMA table_info(workout_sessions)")}:
+        c.execute("ALTER TABLE workout_sessions ADD COLUMN plan TEXT")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -505,6 +512,7 @@ MIGRATIONS: list[Migration] = [
     (12, "watch_more", _m012_watch_more),
     (13, "heart_curve", _m013_heart_curve),
     (14, "reminder_tombstones", _m014_reminder_tombstones),
+    (15, "session_plan", _m015_session_plan),
 ]
 
 

@@ -38,7 +38,10 @@ for test in tests/e2e/${E2E_ONLY:-*}.e2e.js; do   # E2E_ONLY=native per un solo 
   # La creazione del container cambia le interfacce di rete dell'host: Chromium annulla i caricamenti in corso
   # (net::ERR_NETWORK_CHANGED) e la pagina resta sul caricamento. Si aspetta che la rete si assesti.
   sleep 3
-  NODE_PATH="$TOOLS/node_modules" node "$test" || failed=1
+  if ! NODE_PATH="$TOOLS/node_modules" node "$test"; then
+    failed=1
+    echo "== log del server (ultime richieste):"; docker logs --tail 60 "$NAME" 2>&1 | grep -E '"path"|static/js|Traceback|Error' | tail -40 || true
+  fi
 done
 echo "Screenshot: $E2E_SHOTS"
 exit $failed

@@ -218,11 +218,28 @@ IsoDateTime = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2
 SessionStatus = Literal["in_progress", "done", "skipped"]
 
 
+class PlanExercise(Strict):
+    id: Id
+    name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    reps: Text(20)
+    sets: int = Field(ge=0, le=20)  # serie previste nella settimana della seduta
+    rest: Optional[int] = Field(default=None, ge=15, le=600)
+    muscle: Text(30) = ""
+
+
+class SessionPlan(Strict):
+    """Fotografia del programma all'avvio della seduta (D-061): lo storico non cambia se il programma cambia."""
+    program: Text(60)
+    day: Text(40)
+    exercises: list[PlanExercise] = Field(max_length=60)
+
+
 class SessionCreate(Strict):
     id: Id
     routine: Key
     week: int = Field(ge=1, le=52)
     date: IsoDate
+    plan: Optional[SessionPlan] = None  # assente nelle app fino alla 1.25.2
 
 
 class SessionPatch(Strict):
@@ -327,6 +344,7 @@ class BackupSession(Strict):
     updated_at: Text(40)
     sets: list[BackupSet] = Field(default_factory=list, max_length=500)
     heart: Optional[WorkoutHeartPut] = None  # v5
+    plan: Optional[SessionPlan] = None  # dalla 1.25.3 (D-061)
 
 
 

@@ -251,6 +251,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     for s in sessions_in:
                         sets = s.pop("sets")
                         heart = s.pop("heart", None)
+                        s["plan"] = json.dumps(s["plan"], ensure_ascii=False) if s.get("plan") else None
                         cols = ", ".join(s)
                         c.execute(f"INSERT OR REPLACE INTO workout_sessions ({cols}) VALUES ({','.join('?' * len(s))})",
                                   tuple(s.values()))

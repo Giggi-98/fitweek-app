@@ -100,7 +100,8 @@ Tabelle reali: `app_state` (blob), `sessions` (login), `schema_migrations`, `wor
 ```sql
 workout_sessions(id TEXT PK, routine, week, date, status CHECK IN ('in_progress','done','skipped'),
                  started_at, ended_at, duration_min, cardio_min, notes, source ('app'|'v1-blob'|'v1-backup'),
-                 created_at, updated_at, deleted_at)
+                 created_at, updated_at, deleted_at,
+                 plan)  -- JSON, dalla migrazione 15 (1.25.3, D-061): {program, day, exercises[{id,name,reps,sets,rest,muscle}]}; NULL per le sedute precedenti
 set_logs(session_id → workout_sessions ON DELETE CASCADE, exercise_id, set_index, kg, reps, rir,
          completed, logged_at, PRIMARY KEY(session_id, exercise_id, set_index))
 ```

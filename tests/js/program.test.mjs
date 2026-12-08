@@ -90,3 +90,16 @@ test("più programmi: si passa dall'uno all'altro senza perdere esercizi né nom
   const dropped = dropProgram(fresh, saved.id);
   assert.deepEqual([dropped.programs, findExercise(dropped, "x1")?.name], [[], "Squat"]);
 });
+
+test("fotografia del programma nella seduta: nomi e serie dell'epoca restano (D-061)", async () => {
+  const { sessionPlan, planExercise } = await import("../../static/js/workout/program.js");
+  const { sessionLabel } = await import("../../static/js/constants.js");
+  const state = { programName: "Forza", dayNames: { A: "Spinta" }, routines: { A: [{ id: "a1", name: "Panca", reps: "6–8", sets: [3, 4, 5], video: "", rest: 120, muscle: "" }] } };
+  const plan = sessionPlan(state, "A", 2);
+  assert.deepEqual(plan, { program: "Forza", day: "Spinta", exercises: [{ id: "a1", name: "Panca", reps: "6–8", sets: 4, rest: 120, muscle: "Dorsali" }] });
+  const later = { ...state, dayNames: { A: "Gambe" }, routines: { A: [] } };
+  assert.equal(sessionLabel(later, { routine: "A", plan }), "Spinta");
+  assert.equal(sessionLabel(later, { routine: "A", plan: null }), "Gambe");
+  assert.equal(planExercise([{ plan: null }, { plan }], "a1").name, "Panca");
+  assert.equal(planExercise([{ plan }], "zz"), null);
+});

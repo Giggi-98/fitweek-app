@@ -1,5 +1,5 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
-import { CARDIO_MIN, cardioBpm, dayLabel, firstRoutine, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
+import { CARDIO_MIN, cardioBpm, dayLabel, firstRoutine, sessionLabel, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
@@ -14,7 +14,7 @@ import { openExerciseEditor, openExercisePage, openPicker, originalProgram, rest
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, restoreRoutine, routineChanges, sessionExercises } from "../workout/program.js";
+import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, restoreRoutine, routineChanges, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -266,7 +266,7 @@ function renderActive(session) {
   <section class="wk-header">
     ${ring(planned ? done / planned : 0, { size: 62, stroke: 7, label: String(done), sub: `/${planned}` })}
     <div class="ex-main">
-      <h2>${esc(dayLabel(app.state, session.routine))} · W${esc(session.week)}</h2>
+      <h2>${esc(sessionLabel(app.state, session))} · W${esc(session.week)}</h2>
       <div class="wk-meta"><span>${icon("clock")}<span id="wk-elapsed">${session.started_at ? elapsed(session.started_at) : "—"}</span></span><span>${icon("dumbbell")}${done}/${planned} serie</span>${liveHeartChip(session)}${nextEx ? `<span>${icon("arrow-right")}${esc(nextEx.name)}</span>` : `<span>${icon("trophy")}Esercizi completati</span>`}</div>
     </div>
   </section>
@@ -342,7 +342,7 @@ function summaryText(s) {
   const { done } = progressOf(s);
   const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(app.sessions, s, ex.id) })).filter((x) => x.sum);
   return [
-    `FitWeek · ${dayLabel(app.state, s.routine)} · W${s.week} · ${fmtDate(s.date)}`,
+    `FitWeek · ${sessionLabel(app.state, s)} · W${s.week} · ${fmtDate(s.date)}`,
     `${done} serie${s.duration_min != null ? ` · ${Math.round(s.duration_min)}′` : ""} · volume ${fmtNum(volume(s), 0)} kg`,
     ...rows.map(({ ex, sum }) => `${ex.name}: ${fmtSet(sum.top)}${sum.records.length ? " · record" : ""}`),
     s.heart ? `Battito medio ${s.heart.avg_bpm}, massimo ${s.heart.max_bpm} bpm` : "",
@@ -372,13 +372,13 @@ function renderSummary(summary) {
   const delta = (sum) => (sum.prev ? `${sum.volume >= sum.prev.volume ? "+" : "−"}${fmtNum(Math.abs(sum.volume - sum.prev.volume), 0)} kg` : "prima volta");
   return `<section class="hero finish">
     <div class="trophy">${icon("trophy")}</div>
-    <div><span class="eyebrow">Seduta completata · ${esc(fmtDate(s.date))}</span><h2>${esc(dayLabel(app.state, s.routine))} · W${esc(s.week)}</h2></div>
+    <div><span class="eyebrow">Seduta completata · ${esc(fmtDate(s.date))}</span><h2>${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</h2></div>
     <div class="metrics">
       <div class="metric"><div class="metric-label">Serie</div><div class="metric-value"><span data-count="${done}">${done}</span><small>/${planned}</small></div></div>
       <div class="metric"><div class="metric-label">Durata</div><div class="metric-value">${s.duration_min != null ? `<span data-count="${Math.round(s.duration_min)}">${esc(Math.round(s.duration_min))}</span><small>′</small>` : "—"}</div></div>
       <div class="metric"><div class="metric-label">Volume <span class="badge-calc">calc.</span></div><div class="metric-value"><span data-count="${Math.round(vol)}">${fmtNum(vol, 0)}</span><small> kg</small></div></div>
     </div>
-    <p class="subtle">${diff == null ? "Volume = Σ kg × ripetizioni delle serie di lavoro." : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultima seduta di ${esc(dayLabel(app.state, s.routine))}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
+    <p class="subtle">${diff == null ? "Volume = Σ kg × ripetizioni delle serie di lavoro." : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultima seduta di ${esc(sessionLabel(app.state, s))}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
     ${heartSummaryBlock(s)}
     ${records.length ? `<div class="record-note">${icon("trophy", "sm")}<span>${records.length === 1 ? "Record" : `${records.length} record`}: ${esc(records.map((x) => `${x.ex.name} (${x.sum.records.map((k) => RECORD_LABEL[k]).join(", ")})`).join(" · "))}</span></div>` : ""}
     ${rows.length ? `<div class="table-scroll"><table class="sum-table"><thead><tr><th>Esercizio</th><th>Serie migliore</th><th>Volume vs ultima <span class="badge-calc">calc.</span></th></tr></thead><tbody>${rows
@@ -442,9 +442,9 @@ const setPath = (s, ex, idx) => `${sessionPath(s)}/sets/${encodeURIComponent(ex)
 function startSession(routine, week, date = isoDate()) {
   const s = {
     id: uid(), routine, week, date, status: "in_progress", started_at: new Date().toISOString(),
-    ended_at: null, duration_min: null, cardio_min: null, notes: "", sets: [],
+    ended_at: null, duration_min: null, cardio_min: null, notes: "", sets: [], plan: sessionPlan(app.state, routine, week),
   };
-  enqueue("POST", "/api/v1/workout-sessions", { id: s.id, routine, week, date }, `create:${s.id}`);
+  enqueue("POST", "/api/v1/workout-sessions", { id: s.id, routine, week, date, plan: s.plan }, `create:${s.id}`);
   app.today.active_session = s;
   ui.routine = ui.week = null;
   stopRest();

@@ -4,6 +4,8 @@
 // Un esercizio tolto o sostituito finisce in `exerciseArchive`: lo storico delle sedute continua ad avere un
 // nome e l'esercizio si può riprendere quando se ne aggiunge uno.
 
+import { dayLabel } from "../constants.js";
+
 export const MUSCLES = ["Petto", "Dorsali", "Spalle", "Bicipiti", "Tricipiti", "Quadricipiti", "Femorali", "Glutei", "Polpacci", "Lombari", "Addome", "Altro"];
 // Gruppo principale degli esercizi della scheda, usato finché l'utente non ne sceglie uno nell'editor.
 // È una classificazione dell'app (il PDF non la riporta): serve solo al conteggio delle serie per gruppo.
@@ -147,3 +149,24 @@ export function dropProgram(state, id) {
   for (const ex of Object.values(gone.routines).flat()) out = archiveExercise(out, ex);
   return out;
 }
+
+// ---- fotografia del programma nella seduta (D-061) ----
+/** Cosa prevedeva il programma all'avvio della seduta: lo storico resta leggibile anche se il programma cambia. */
+export function sessionPlan(state, routine, week) {
+  return {
+    program: programNameOf(state).slice(0, 60),
+    day: dayLabel(state, routine).slice(0, 40),
+    exercises: (state.routines[routine] || []).slice(0, 60).map((e) => ({
+      id: e.id, name: e.name, reps: e.reps, sets: plannedSets(e, week), rest: e.rest ?? null, muscle: muscleOf(e).slice(0, 30),
+    })),
+  };
+}
+
+/** Un esercizio come l'ha fissato la seduta più recente che lo contiene (per gli esercizi non più nel programma). */
+export const planExercise = (sessions, id) => {
+  for (const s of sessions || []) {
+    const ex = s.plan?.exercises.find((e) => e.id === id);
+    if (ex) return ex;
+  }
+  return null;
+};

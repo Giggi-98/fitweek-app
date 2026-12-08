@@ -28,6 +28,8 @@ export const isAuthorProgram = (state) => state?.authorProgram !== false;
 export const routineInfo = (state, r) => (isAuthorProgram(state) ? ROUTINES[r] || null : null);
 /** Nome della giornata scelto dall'utente (D-059), altrimenti "Giorno A". */
 export const dayLabel = (state, r) => state?.dayNames?.[r] || `Giorno ${r}`;
+/** Nome della giornata di una seduta: quello fissato all'avvio (D-061), altrimenti quello di oggi nel programma. */
+export const sessionLabel = (state, s) => s?.plan?.day || dayLabel(state, s?.routine);
 export const firstRoutine = (state) => Object.keys(state?.routines || {})[0] || null;
 export const CARDIO_MIN = 10;
 // Riferimento del PDF, non obiettivo personalizzato.
