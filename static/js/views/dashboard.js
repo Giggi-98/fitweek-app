@@ -1,5 +1,5 @@
 // Oggi: cosa fare adesso (allenamento + linea del tempo live) e come sta andando la settimana.
-import { DAYS, DAYSHORT, GYM, ROUTINES, tracks } from "../constants.js";
+import { DAYS, DAYSHORT, ROUTINES, scheduleOf, tracks } from "../constants.js";
 import { icon } from "../icons.js";
 import { ring } from "../motion.js";
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
@@ -22,9 +22,10 @@ function greeting() {
 
 function nextGym() {
   const idx = (new Date().getDay() + 6) % 7;
+  const schedule = scheduleOf(app.state);
   for (let k = 1; k <= 7; k++) {
-    const d = DAYS[(idx + k) % 7];
-    if (GYM[d]) return `${d.toLowerCase()} · Giorno ${GYM[d]}`;
+    const d = (idx + k) % 7;
+    if (schedule[d]) return `${DAYS[d].toLowerCase()} · Giorno ${schedule[d]}`;
   }
   return "—";
 }
@@ -165,9 +166,10 @@ function week() {
   if (!w) return "";
   const t = w.totals;
   const today = isoDate();
+  const schedule = scheduleOf(app.state);
   const days = w.days
     .map((d, i) => {
-      const gym = GYM[DAYS[i]];
+      const gym = schedule[i];
       const did = d.workouts.length > 0;
       return `<span class="${d.date === today ? "today" : ""}">${DAYSHORT[i]}<i class="gym-dot ${did ? "done" : gym ? "planned" : ""}" title="${did ? "Allenamento fatto" : gym ? `Giorno ${gym}` : ""}">${did ? icon("check") : gym ? esc(gym) : ""}</i></span>`;
     })

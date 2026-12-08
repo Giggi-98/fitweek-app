@@ -117,6 +117,24 @@ def test_tracking_choices_are_saved_and_validated(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 422
 
 
+def test_chosen_gym_days_drive_today_and_must_name_existing_routines(auth_client):
+    """D-053: il calendario scelto decide la giornata di oggi; senza scelta vale quello dell'autore."""
+    from datetime import date
+    wd = str(date.today().weekday())
+    s = auth_client.get("/api/state").json()
+    assert "schedule" not in s["data"]
+    s["data"]["schedule"] = {wd: "C"}
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    assert auth_client.get("/api/v1/today").json()["routine"] == "C"
+    s = auth_client.get("/api/state").json()
+    s["data"]["schedule"] = {}
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    assert auth_client.get("/api/v1/today").json()["routine"] is None  # nessun giorno scelto: oggi è libero
+    for bad in ({wd: "Z"}, {"7": "A"}):
+        s["data"]["schedule"] = bad
+        assert auth_client.put("/api/state", json=s).status_code == 422, bad
+
+
 def test_new_install_profile_saves_with_empty_body_values(auth_client):
     """Installazione nuova: età, altezza e peso iniziale si lasciano vuoti (null), non diventano 0."""
     s = auth_client.get("/api/state").json()

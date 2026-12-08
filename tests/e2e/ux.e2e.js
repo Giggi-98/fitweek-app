@@ -210,6 +210,21 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const progressTabs = await page.locator('[data-tab][aria-controls=progress-panel]').evaluateAll((els) => els.map((e) => e.dataset.tab));
   check('Cosa segui: sonno e peso spenti tolgono riquadri e schede, l\'orologio resta', same(f, { weight: false, sleep: false, watch: true }) && tilesOff && same(progressTabs, ['training', 'heart']), JSON.stringify([f, progressTabs]));
 
+  // D-053: i giorni della palestra si scelgono in Impostazioni e decidono la giornata di oggi
+  const wd = String((new Date().getDay() + 6) % 7);
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  for (let i = 0; i < 7; i++) await page.selectOption(`#sch-${i}`, String(i) === wd ? 'C' : '');
+  await page.click('#schedule-form button[type=submit]');
+  await saved();
+  const sched = (await api('/api/state')).data.schedule;
+  const todayRoutine = (await api('/api/v1/today')).routine;
+  await page.click('.bottom-nav [data-view=training]');
+  await page.waitForSelector('[data-pick-routine=C]');
+  const chosenDay = await page.textContent('[data-pick-routine=C]');
+  check('Giorni della palestra: la scelta è salvata e oggi propone la giornata scelta', same(sched, { [wd]: 'C' }) && todayRoutine === 'C' && chosenDay.includes(['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'][wd]), JSON.stringify([sched, todayRoutine, chosenDay]));
+  await page.screenshot({ path: `${SHOTS}/ux-schedule.png` });
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   bestLoads, consistency, exerciseHistory, isRecord, isTransient, mondayOf, movingAverage, niceTicks,
 } from "../../static/js/stats.js";
+import { DEFAULT_SCHEDULE, routineDays, scheduleOf } from "../../static/js/constants.js";
 
 const set = (exercise_id, kg, reps, completed = true) => ({ exercise_id, set_index: 1, kg, reps, completed });
 const session = (id, date, week, routine, sets, status = "done") => ({ id, date, week, routine, status, sets });
@@ -103,4 +104,17 @@ test("cosa segue l'utente: senza scelta tutto attivo; promemoria di peso e sonno
   const off = { weight: false, sleep: false, watch: false };
   assert.deepEqual(["weigh_in", "sleep", "workout", "custom", "meal"].map((kind) => activeReminder({ kind }, off)), [false, false, true, true, false]);
   assert.deepEqual(["weigh_in", "sleep", "meal"].map((kind) => activeReminder({ kind })), [true, true, false]);
+});
+
+test("calendario: senza scelta vale quello dell'autore, una scelta (anche vuota) lo sostituisce (D-053)", () => {
+  assert.deepEqual(scheduleOf({}), DEFAULT_SCHEDULE);
+  assert.deepEqual(scheduleOf({ schedule: {} }), {});
+  assert.deepEqual(scheduleOf({ schedule: { 1: "A", 3: "A", 5: "B" } }), { 1: "A", 3: "A", 5: "B" });
+  assert.equal(routineDays({ 1: "A", 3: "A", 5: "B" }, "A"), "Mar · Gio");
+  assert.equal(routineDays({ 1: "A" }, "C"), "");
+});
+
+test("costanza: una riga per giorno della settimana, anche con la stessa giornata due volte", () => {
+  const c = consistency([], "2026-11-09", "2026-11-09", 1, { 1: "A", 3: "A" });
+  assert.deepEqual(c.cells.map((x) => [x.weekday, x.routine, x.date]), [[1, "A", "2026-11-10"], [3, "A", "2026-11-12"]]);
 });

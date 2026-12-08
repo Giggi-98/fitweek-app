@@ -3,7 +3,8 @@ from datetime import date, timedelta
 
 PROGRAM_WEEKS = 8
 # Giorno della settimana (lunedì=0) → giornata della scheda. Fonte: routine dell'utente (CLAUDE.md).
-SCHEDULE = {0: "A", 2: "B", 4: "C"}
+# Calendario dell'autore (lun A, mer B, ven C): vale finché l'utente non ne sceglie uno (`schedule` nel blob, D-053).
+DEFAULT_SCHEDULE = {0: "A", 2: "B", 4: "C"}
 
 
 def program_week(start: date, today: date, weeks: int = PROGRAM_WEEKS) -> int:
@@ -21,8 +22,14 @@ def start_date_for_week(week: int, today: date) -> date:
     return monday - timedelta(weeks=week - 1)
 
 
-def routine_for(day: date) -> str | None:
-    return SCHEDULE.get(day.weekday())
+def schedule_of(state: dict) -> dict[int, str]:
+    """Giorno della settimana (0 = lunedì) → giornata della scheda."""
+    chosen = state.get("schedule")
+    return DEFAULT_SCHEDULE if chosen is None else {int(k): v for k, v in chosen.items()}
+
+
+def routine_for(day: date, schedule: dict[int, str] = DEFAULT_SCHEDULE) -> str | None:
+    return schedule.get(day.weekday())
 
 
 def planned_sets(sets_by_week: list[int], week: int) -> int:

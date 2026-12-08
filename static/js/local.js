@@ -3,11 +3,10 @@
 // `applyWrite` riproduce ciò che il server farà di ogni scrittura, `readLocal` risponde alle letture quando il
 // server non è raggiungibile. Le regole sono le stesse di app/daily.py, app/tracking.py e app/domain.py: se
 // cambiano lì cambiano qui (tests/e2e/localfirst.e2e.js confronta le due risposte sugli stessi dati).
-import { DAYS, GYM } from "./constants.js";
+import { scheduleOf } from "./constants.js";
 import { addDays, mondayOf } from "./stats.js";
 import { programWeek } from "./sync.js";
 
-const SCHEDULE = Object.fromEntries(DAYS.map((d, i) => [i, GYM[d]]).filter(([, r]) => r));
 // `sleep_owned`: giorni delle notti scritte o eliminate dall'utente, che un'importazione dall'orologio non tocca.
 const TABLES = ["meal_logs", "meal_templates", "foods", "reminders", "reminder_acks", "sleep_logs", "sleep_owned", "exercise_notes", "grocery_spend", "health_days"];
 const STAGES = ["deep_min", "light_min", "rem_min", "awake_min"];
@@ -114,7 +113,7 @@ function weeklySummary(db, ctx, weekStart) {
   });
   const weights = ctx.state.weights.filter((w) => inWeek(w.date || "")).map((w) => w.weight);
   const logged = outDays.filter((x) => x.kcal_estimate != null);
-  const scheduled = Object.values(SCHEDULE).filter((r) => r in planned);
+  const scheduled = Object.values(scheduleOf(ctx.state)).filter((r) => r in planned);
   const avg = (key) => (logged.length ? round(logged.reduce((s, x) => s + x[key], 0) / logged.length) : null);
   const total = (key) => outDays.reduce((s, x) => s + x[key], 0);
   return {

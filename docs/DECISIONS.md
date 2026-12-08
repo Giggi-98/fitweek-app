@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-053 — Giorni della palestra scelti dall'utente · Implementata (1.24.0, 2026-12-08, primo incremento di F3)
+
+**Contesto**: il calendario lun A, mer B, ven C era scritto nel codice (`GYM` in `constants.js`, `SCHEDULE` in `app/domain.py`): un altro utente non poteva spostare i giorni, e nemmeno l'autore.
+**Decisione**: campo `schedule` nel blob, giorno della settimana (`"0"` = lunedì) → giornata della scheda, scelto in Impostazioni → Generale → Programma → "Giorni della palestra". Assente = calendario dell'autore (`DEFAULT_SCHEDULE`, uguale nei due lati), così le installazioni esistenti non cambiano; `{}` = nessun giorno fisso. Il server rifiuta (422) un calendario che nomina una giornata inesistente. `/api/v1/today`, il riepilogo settimanale (server e telefono), Oggi, Palestra e la tabella della costanza usano `scheduleOf(state)` / `domain.schedule_of(state)`. La stessa giornata può cadere in più giorni; la costanza ha una riga per giorno.
+**Limiti**: la rotazione libera, la pausa del programma e il numero di settimane (ancora 8) arrivano nei prossimi incrementi di F3. Con la stessa giornata due volte a settimana, una seduta fatta segna entrambe le celle della settimana nella costanza (la seduta non registra il giorno del calendario). Un'installazione nuova riceve ancora la scheda e il calendario dell'autore finché F3 non introduce i programmi generici.
+**Verifica**: pytest (calendario scelto in `/today`, calendario vuoto, giornate inesistenti e giorno fuori intervallo rifiutati), JS (`scheduleOf`, `routineDays`, costanza per giorno), e2e `ux` (scelta dal pannello e giornata di oggi).
+
 ## D-052 — Cosa segui: peso, sonno e orologio facoltativi · Implementata (1.23.4, 2026-12-08, quinto incremento di F1)
 
 **Contesto**: il piano (§F1) vuole un'app di allenamento usabile da altri; peso, sonno e dati dall'orologio sono utili ma non per tutti.

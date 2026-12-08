@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, OPTIONAL_TRACKING, PROGRAM_WEEKS, activeReminder, tracks } from "../constants.js";
+import { DAYS, OPTIONAL_TRACKING, PROGRAM_WEEKS, activeReminder, scheduleOf, tracks } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -236,6 +236,16 @@ function notSentPanel() {
   );
 }
 
+/** Giorni della palestra (D-053): per ogni giorno della settimana una giornata della scheda, oppure riposo. */
+function scheduleForm() {
+  const schedule = scheduleOf(app.state);
+  const routines = Object.keys(app.state.routines);
+  const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
+  const row = (day, i) =>
+    `<div class="field"><label for="sch-${i}">${esc(day)}</label><select id="sch-${i}" name="${i}">${opt("", schedule[i] || "", "Riposo")}${routines.map((r) => opt(r, schedule[i] || "", `Giorno ${r}`)).join("")}</select></div>`;
+  return `<form id="schedule-form" class="stack"><p class="eyebrow">Giorni della palestra</p><div class="form-grid two">${DAYS.map(row).join("")}</div><div class="field-row"><p class="subtle">Decide la giornata proposta ogni giorno in Oggi e in Palestra.</p><button class="btn" type="submit">Salva giorni</button></div></form>`;
+}
+
 export function render() {
   const p = app.state.profile;
   const pr = prefs();
@@ -247,7 +257,7 @@ export function render() {
       `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
     )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
-      `<form id="program-form" class="stack"><div class="field-row"><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: PROGRAM_WEEKS }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div><button class="btn" type="submit">Aggiorna</button></div><p class="subtle">Avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}). Cambiarla qui sposta la data di inizio.</p></form>`,
+      `<form id="program-form" class="stack"><div class="field-row"><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: PROGRAM_WEEKS }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div><button class="btn" type="submit">Aggiorna</button></div><p class="subtle">Avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}). Cambiarla qui sposta la data di inizio.</p></form>${scheduleForm()}`,
       standalone ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
     )}${panel(
       `${icon("timer")}Allenamento`,
@@ -393,6 +403,13 @@ export async function onSubmit(form, data) {
   if (form.id === "prefs-form") {
     setPrefs({ restSeconds: num(data.restSeconds, 90), kgStep: num(data.kgStep, 2.5), sound: data.sound === "on" });
     toast("Preferenze salvate");
+    return true;
+  }
+  if (form.id === "schedule-form") {
+    app.state.schedule = Object.fromEntries(Object.entries(data).filter(([, r]) => r));
+    await persistState();
+    toast("Giorni salvati");
+    await loadAll();
     return true;
   }
   if (form.id === "tracking-form") {

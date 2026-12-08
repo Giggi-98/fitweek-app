@@ -27,6 +27,8 @@ def test_routine_for():
     assert domain.routine_for(date(2026, 11, 11)) == "B"
     assert domain.routine_for(date(2026, 11, 13)) == "C"
     assert domain.routine_for(date(2026, 11, 14)) is None
+    assert domain.routine_for(date(2026, 11, 14), domain.schedule_of({"schedule": {"5": "B"}})) == "B"
+    assert domain.schedule_of({}) == domain.DEFAULT_SCHEDULE
 
 
 def test_planned_sets():

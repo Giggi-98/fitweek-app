@@ -140,6 +140,8 @@ class Features(Strict):
 class AppState(Strict):
     profile: Profile
     features: Optional[Features] = None
+    # Giorno della settimana ("0" = lunedì) → giornata; assente = calendario dell'autore (D-053).
+    schedule: Optional[dict[Literal["0", "1", "2", "3", "4", "5", "6"], Key]] = None
     routines: dict[Key, list[Exercise]] = Field(max_length=20)
     workouts: list[Workout] = Field(max_length=10_000)
     # Esercizi usati in passato e non più in una giornata (tolti, sostituiti, usati solo in una seduta):
@@ -152,6 +154,13 @@ class AppState(Strict):
     habits: dict[str, Any] = Field(default_factory=dict)
     notes: list[Any] = Field(default_factory=list)
     appVersion: int = 1
+
+    @model_validator(mode="after")
+    def _schedule_uses_existing_routines(self):
+        missing = sorted({r for r in (self.schedule or {}).values() if r not in self.routines})
+        if missing:
+            raise ValueError(f"Calendario con giornate inesistenti: {', '.join(missing)}")
+        return self
 
 
 class StatePut(Strict):

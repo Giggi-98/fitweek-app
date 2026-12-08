@@ -3,7 +3,7 @@ import { request } from "../api.js";
 import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "../store.js";
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { DAYS, GYM, PROGRAM_WEEKS, ROUTINES, tracks } from "../constants.js";
+import { DAYSHORT, PROGRAM_WEEKS, scheduleOf, tracks } from "../constants.js";
 import { consistency, exerciseHistory, mondayOf, movingAverage } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
@@ -16,7 +16,6 @@ import { addDays } from "../stats.js";
 import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
 
 const ui = { exercise: null, tab: "weight", list: "readings", loads: "trend" };
-const SCHEDULE = Object.fromEntries(DAYS.map((d, i) => [i, GYM[d]]).filter(([, r]) => r));
 
 const readings = () =>
   [...app.state.weights].filter((a) => num(a.weight) > 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -159,14 +158,15 @@ function heartTab() {
 
 function consistencyPanel() {
   const weeks = app.today.program_weeks || PROGRAM_WEEKS;
-  const c = consistency(app.sessions, app.state.profile.startDate, app.today.date, weeks, SCHEDULE);
+  const schedule = scheduleOf(app.state);
+  const c = consistency(app.sessions, app.state.profile.startDate, app.today.date, weeks, schedule);
   const LABEL = { done: "fatta", missed: "non fatta", today: "oggi", upcoming: "in programma" };
   const cell = (x) =>
     `<td class="${x.state}${x.week === app.today.program_week ? " current" : ""}" aria-label="Settimana ${x.week}, giorno ${esc(x.routine)}: ${LABEL[x.state]}" title="${esc(fmtDate(x.date))} · ${LABEL[x.state]}">${x.state === "done" ? icon("check", "sm") : ""}</td>`;
-  const routines = Object.values(SCHEDULE);
+  const rows = [...new Set(c.cells.map((x) => x.weekday))];
   return `<p class="cons-head"><strong>${c.done}</strong> ${c.done === 1 ? "seduta fatta" : "sedute fatte"} su ${c.due} in programma finora</p>
     <div class="table-scroll"><table class="cons"><thead><tr><th scope="col"><span class="sr-only">Giorno</span></th>${Array.from({ length: weeks }, (_, i) => `<th scope="col" class="${i + 1 === app.today.program_week ? "current" : ""}">W${i + 1}</th>`).join("")}</tr></thead>
-    <tbody>${routines.map((r) => `<tr><th scope="row">${esc(r)}<small>${esc(ROUTINES[r]?.day.slice(0, 3) || "")}</small></th>${c.cells.filter((x) => x.routine === r).map(cell).join("")}</tr>`).join("")}</tbody></table></div>
+    <tbody>${rows.map((d) => `<tr><th scope="row">${esc(schedule[d])}<small>${DAYSHORT[d]}</small></th>${c.cells.filter((x) => x.weekday === d).map(cell).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="subtle">Una seduta recuperata in un altro giorno vale per la sua settimana. Conta la continuità nel tempo, non la settimana perfetta.</p>`;
 }
 

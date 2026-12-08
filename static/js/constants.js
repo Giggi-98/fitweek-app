@@ -1,11 +1,17 @@
 export const DAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 export const DAYSHORT = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-// Deve coincidere con app/domain.py SCHEDULE.
-export const GYM = { Lunedì: "A", Mercoledì: "B", Venerdì: "C" };
+// Calendario dell'autore (lun A, mer B, ven C): vale finché l'utente non ne sceglie uno (`schedule` nel blob,
+// D-053). Deve coincidere con app/domain.py DEFAULT_SCHEDULE.
+export const DEFAULT_SCHEDULE = { 0: "A", 2: "B", 4: "C" };
+/** Giorno della settimana (0 = lunedì) → giornata della scheda. */
+export const scheduleOf = (state) =>
+  state?.schedule ? Object.fromEntries(Object.entries(state.schedule).map(([d, r]) => [Number(d), r])) : DEFAULT_SCHEDULE;
+/** Giorni in cui cade una giornata, abbreviati: "Lun · Gio" (vuoto se non è in calendario). */
+export const routineDays = (schedule, r) => Object.keys(schedule).filter((d) => schedule[d] === r).map((d) => DAYSHORT[d]).join(" · ");
 export const ROUTINES = {
-  A: { day: "Lunedì", focus: "Schiena · spalle · tricipiti · femorali", cardio: "Cyclette" },
-  B: { day: "Mercoledì", focus: "Petto · quadricipiti · bicipiti", cardio: "Tapis roulant inclinato" },
-  C: { day: "Venerdì", focus: "Spinta · trazione · gambe · polpacci", cardio: "Vogatore" },
+  A: { focus: "Schiena · spalle · tricipiti · femorali", cardio: "Cyclette" },
+  B: { focus: "Petto · quadricipiti · bicipiti", cardio: "Tapis roulant inclinato" },
+  C: { focus: "Spinta · trazione · gambe · polpacci", cardio: "Vogatore" },
 };
 export const CARDIO_MIN = 10;
 // Riferimento del PDF, non obiettivo personalizzato.

@@ -81,7 +81,7 @@ export function consistency(sessions, startDate, today, weeks, schedule) {
     for (const [weekday, routine] of Object.entries(schedule)) {
       const date = addDays(start, (week - 1) * 7 + Number(weekday));
       const state = done.has(`${week}:${routine}`) ? "done" : date < today ? "missed" : date === today ? "today" : "upcoming";
-      cells.push({ week, routine, date, state });
+      cells.push({ week, weekday: Number(weekday), routine, date, state });
     }
   }
   const due = cells.filter((c) => c.date <= today || c.state === "done");

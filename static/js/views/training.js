@@ -1,5 +1,5 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
-import { CARDIO_MIN, PROGRAM_WEEKS, ROUTINES, cardioBpm } from "../constants.js";
+import { CARDIO_MIN, PROGRAM_WEEKS, ROUTINES, cardioBpm, routineDays, scheduleOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
 import { standalone } from "../platform.js";
@@ -189,7 +189,7 @@ function renderStart() {
   ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>Giorno ${esc(routine)} già completato oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
   ${!t.routine && !ui.routine ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
-    ${choices(Object.keys(ROUTINES).map((r) => [r, `Giorno ${r}`, null, ROUTINES[r].day.slice(0, 3)]), routine, "Giornata", "pick-routine")}
+    ${choices(Object.keys(ROUTINES).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
     <div class="chips scroll week-chips" role="group" aria-label="Settimana">${Array.from({ length: PROGRAM_WEEKS }, (_, i) => i + 1)
       .map((w) => `<button class="chip ${w === week ? "active" : ""} ${w === t.program_week ? "current" : ""}" data-pick-week="${w}">W${w}</button>`)
       .join("")}</div>

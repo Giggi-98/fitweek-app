@@ -10,7 +10,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | F0 | Contesto, ritiro del processo con i reviewer, mappa dati, prova di storage | 🔄 tutto fatto tranne la scelta dello storage, che attende la prova dell'APK `experiments/storage-probe` su un telefono (`docs/F0_CONTEXT.md` §6) |
 | F1 | Solo allenamento: pasti/spesa fuori, onboarding generico, dati legacy protetti | 🔄 incrementi 1–6 (1.23.0–1.23.5) implementati e verificati automaticamente; non rilasciati |
 | F2 | Archivio locale completo, primo avvio senza server, backup/restore, migrazione | ⬜ (dipende dalla scelta dello storage) |
-| F3 | Programmi generici, revisioni, calendario/rotazione | ⬜ |
+| F3 | Programmi generici, revisioni, calendario/rotazione | 🔄 incremento 1 (1.24.0): giorni della palestra scelti dall'utente |
 | F4 | Import/export programmi (`fitweek.program`), kit per la chat | ⬜ |
 | F5 | Allenamento potenziato | ⬜ |
 | F6 | Server facoltativo e sincronizzazione | ⬜ |
@@ -28,6 +28,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-08 | F1.4 (1.23.3): server senza scritture alimentari (410 chiaro, anche sul blob se cambia una parte alimentare), ricerca Open Food Facts tolta (nessun servizio esterno), letture conservate per l'app 1.22 installata (D-051) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 136, JS 138; nuovi `tests/test_legacy.py`); `scripts/e2e.sh` 13 file: 11 passati nel giro completo, `localfirst` e `v18` corretti (confronto sul diario non più letto dal telefono; dati legacy caricati con un ripristino) e passati rilanciati da soli (15/15, 14/14) |
 | 2026-12-08 | F1.5 (1.23.4): "Cosa segui" in Impostazioni: peso, sonno e orologio facoltativi (un'installazione nuova segue solo l'allenamento, quelle esistenti restano com'erano), nessun dato cancellato (D-052) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 138, JS 139); `scripts/e2e.sh` 13 file: 12 passati nel giro completo (262 PASS), `ux` corretto (selettori del nuovo controllo) e passato 3 volte su 4 rilanciato da solo (25/25; un lancio in timeout in attesa della vista, già visto come instabilità) |
 | 2026-12-08 | F1.6 (1.23.5): la schermata di accesso dell'app non propone più l'indirizzo LAN dell'istanza dell'autore (esempio generico); un test impedisce di reintrodurlo nel frontend (piano §3.3). `scripts/build-apk.sh` lo tiene come predefinito di sviluppo | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 139: il test nuovo fallisce prima e passa dopo; JS 139); e2e `standalone` (18 PASS) |
+| 2026-12-08 | F3.1 (1.24.0): giorni della palestra scelti dall'utente in Impostazioni (`schedule` nel blob; assente = lun A, mer B, ven C), usati da server e telefono (D-053) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 140, JS 141); `scripts/e2e.sh` 13 file tutti passati (265 PASS, nuovo controllo in `ux`); `screens` rilanciato da solo dopo un ritocco a Progressi, passato |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

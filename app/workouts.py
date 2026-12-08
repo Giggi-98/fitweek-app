@@ -107,16 +107,16 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             raise HTTPException(status_code=404, detail="Seduta non trovata")
         return found[0]
 
-    def read_profile(c: sqlite3.Connection) -> dict:
-        return json.loads(c.execute("SELECT json FROM app_state WHERE id=1").fetchone()[0])["profile"]
+    def read_state(c: sqlite3.Connection) -> dict:
+        return json.loads(c.execute("SELECT json FROM app_state WHERE id=1").fetchone()[0])
 
     @r.get("/today")
     def get_today():
         d = today()
         with connect(settings.db_path) as c:
-            profile = read_profile(c)
-            week = domain.program_week(date.fromisoformat(profile["startDate"]), d)
-            routine = domain.routine_for(d)
+            state = read_state(c)
+            week = domain.program_week(date.fromisoformat(state["profile"]["startDate"]), d)
+            routine = domain.routine_for(d, domain.schedule_of(state))
             active = load_sessions(c, "AND status='in_progress'", (), 1)
             done_today = load_sessions(c, "AND date=? AND status='done'", (d.isoformat(),), 5)
         return {

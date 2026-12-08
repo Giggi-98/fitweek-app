@@ -123,7 +123,7 @@ def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
     for x in out_days:
         x["sleep"] = sleep_by_day.get(x["date"])
     logged_days = [x for x in out_days if x["kcal_estimate"] is not None]
-    scheduled = [r for r in domain.SCHEDULE.values() if r in planned_by_routine]
+    scheduled = [r for r in domain.schedule_of(blob).values() if r in planned_by_routine]
     return {
         "week_start": first,
         "program_week": pweek,
