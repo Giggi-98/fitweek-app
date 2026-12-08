@@ -183,9 +183,6 @@ export function localToday(cached, profile, todayIso, schedule) {
 /** Il giorno su cui si contano le settimane: in pausa quello della pausa. Come app/domain.py program_clock. */
 export const programClock = (profile, dayIso) => (profile.pausedSince && profile.pausedSince < dayIso ? profile.pausedSince : dayIso);
 
-/** Alla ripresa l'inizio si sposta avanti dei giorni di pausa: la settimana riparte da dove si era fermata. */
-export const resumedStart = (startIso, pausedIso, todayIso) =>
-  new Date(Date.parse(`${startIso}T12:00:00Z`) + Math.max(0, dayNumber(todayIso) - dayNumber(pausedIso)) * DAY_MS).toISOString().slice(0, 10);
 
 /** Agenda del giorno dai promemoria in memoria (tutti "da fare": lo stato vero arriva dal server). */
 export function localAgenda(reminders, todayIso, nowHM) {

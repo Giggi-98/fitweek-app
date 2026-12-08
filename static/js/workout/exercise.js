@@ -3,7 +3,7 @@
 // Le regole sono in program.js e calc.js; qui si salva lo stato e si disegna.
 import { request } from "../api.js";
 import { lineChart, mountCharts } from "../chart.js";
-import { weeksOf } from "../constants.js";
+import { isAuthorProgram, weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
@@ -19,6 +19,7 @@ let original = null; // scheda del PDF, giornata → esercizi
 /** La scheda del PDF (per mostrare le modifiche e ripristinare). Si carica una volta; null finché non arriva
  *  o se il server non è raggiungibile e non c'è una copia: in quel caso il ripristino non viene proposto. */
 export function originalProgram() {
+  if (!isAuthorProgram(app.state)) return null; // installazione nuova: nessuna scheda del PDF da confrontare (D-058)
   if (!original && !originalProgram.loading) {
     originalProgram.loading = request("/api/v1/program/original")
       .then((out) => ((original = out.routines), app.render()))

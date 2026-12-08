@@ -34,12 +34,12 @@ def sets_of(state, day, ex_id):
     return next(e["sets"] for e in state["routines"][day] if e["id"] == ex_id)
 
 
-def test_fresh_db_gets_seed_with_correct_progressions(tmp_path):
-    db = tmp_path / "f.sqlite"
-    run_migrations(db, tmp_path / "backups")
-    _, state = db_state(db)
+def test_pdf_program_keeps_the_correct_progressions_and_fresh_db_needs_no_backup(tmp_path):
+    state = initial_state()  # la scheda del PDF dell'autore (legacy_initial_state)
     assert sets_of(state, "B", "b6") == [3, 3, 3, 3, 4, 4, 4, 4]
     assert sets_of(state, "C", "c5") == [5, 5, 5, 5, 5, 5, 6, 6]
+    db = tmp_path / "f.sqlite"
+    run_migrations(db, tmp_path / "backups")
     assert not list((tmp_path / "backups").glob("*")), "nessun backup per un DB nuovo"
 
 
@@ -190,7 +190,8 @@ def test_new_install_has_no_personal_or_food_defaults(tmp_path):
     _, state = db_state(db)
     assert state["profile"] == {"name": "", "week": 1, "startDate": state["profile"]["startDate"], "gymDays": [], "notes": ""}
     assert state["meals"] == {} and state["groceries"] == [] and state["inventory"] == []
-    assert set(state["routines"]) == {"A", "B", "C"}  # la scheda del PDF resta finché i programmi non sono generici (F3)
+    # D-058: niente scheda dell'autore, una giornata vuota in rotazione libera
+    assert (state["routines"], state["authorProgram"], state["rotation"], state["schedule"]) == ({"A": []}, False, True, {})
     c = sqlite3.connect(db)
     counts = [c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("reminders", "meal_templates", "foods")]
     temp_left = c.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='new_install'").fetchone()[0]

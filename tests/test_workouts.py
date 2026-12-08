@@ -1,6 +1,8 @@
 import json
 import sqlite3
 
+import pytest
+
 from app.migrations import run_migrations
 
 from .test_migrations import legacy_db
@@ -169,6 +171,7 @@ def test_original_program_is_the_verified_pdf_table_and_needs_a_session(client, 
     assert client.get("/api/v1/program/original").status_code == 401
 
 
+@pytest.mark.usefixtures("legacy_db")  # modifica la scheda del PDF di un'installazione esistente
 def test_program_edits_and_exercise_archive_are_accepted_in_the_state(auth_client):
     state = auth_client.get("/api/state").json()
     data = state["data"]
@@ -185,6 +188,7 @@ def test_program_edits_and_exercise_archive_are_accepted_in_the_state(auth_clien
         assert auth_client.put("/api/state", json=broken).status_code == 422, bad
 
 
+@pytest.mark.usefixtures("legacy_db")  # rotazione sulla scheda A/B/C
 def test_rotation_proposes_the_routine_after_the_last_one_done(auth_client):
     """D-054: in rotazione la giornata di oggi non dipende dal giorno della settimana."""
     from datetime import date, timedelta
@@ -245,3 +249,12 @@ def test_choice_to_continue_after_the_end_is_saved(auth_client):
     s = auth_client.get("/api/state").json()
     s["data"]["profile"]["keepLastWeek"] = "forse"
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_new_install_starts_from_one_empty_day_and_can_add_days(auth_client):
+    """D-058: un'installazione nuova non ha la scheda dell'autore; oggi propone la sua prima giornata e se ne aggiungono altre."""
+    assert auth_client.get("/api/v1/today").json()["routine"] == "A"
+    s = auth_client.get("/api/state").json()
+    s["data"]["routines"]["B"] = [{"id": "x-squat", "name": "Squat", "reps": "5", "sets": [5] * 8, "video": "", "rest": 180, "muscle": "Gambe"}]
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    assert list(auth_client.get("/api/state").json()["data"]["routines"]) == ["A", "B"]

@@ -1,5 +1,5 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
-import { CARDIO_MIN, ROUTINES, cardioBpm, routineDays, scheduleOf, weeksOf } from "../constants.js";
+import { CARDIO_MIN, cardioBpm, firstRoutine, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
@@ -164,7 +164,7 @@ function renderStart() {
   const t = app.today;
   const routine = startRoutine();
   const week = ui.week || t.program_week;
-  const info = ROUTINES[routine];
+  const info = routineInfo(app.state, routine);
   const prev = lastDone(routine);
   const doneToday = t.done_today.find((s) => s.routine === routine);
   const exs = routineExercises(routine);
@@ -183,7 +183,7 @@ function renderStart() {
     <div class="facts">
       ${fact("list-checks", "Esercizi", exs.length)}
       ${fact("dumbbell", "Serie", total)}
-      ${fact("timer", "Cardio", `${CARDIO_MIN}′`)}
+      ${info?.cardio ? fact("timer", "Cardio", `${CARDIO_MIN}′`) : ""}
       ${fact("clock", "Ultima volta", prev ? esc(fmtDate(prev.date).split(" ").slice(1).join(" ")) : "—")}
     </div>
   </section>
@@ -192,7 +192,7 @@ function renderStart() {
   ${t.program_over ? programEndNote(t) : ""}
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
-    ${choices(Object.keys(ROUTINES).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
+    ${choices(Object.keys(app.state.routines).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
     <div class="chips scroll week-chips" role="group" aria-label="Settimana">${Array.from({ length: weeksOf(app.state) }, (_, i) => i + 1)
       .map((w) => `<button class="chip ${w === week ? "active" : ""} ${w === t.program_week ? "current" : ""}" data-pick-week="${w}">W${w}</button>`)
       .join("")}</div>
@@ -221,13 +221,13 @@ function programPanel(routine, week, exs, prev, info) {
     })
     .join("");
   return `<section class="panel" id="program-panel">
-    <div class="panel-head"><h3>${icon("notebook-pen")}Programma</h3><div class="panel-actions">${!ui.editing && !standalone ? `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">PDF ${icon("arrow-right", "sm")}</a>` : ""}<button type="button" class="btn small ${ui.editing ? "primary" : ""}" data-edit-program aria-pressed="${ui.editing}">${ui.editing ? "Fine" : `${icon("pencil", "sm")}Modifica`}</button></div></div>
+    <div class="panel-head"><h3>${icon("notebook-pen")}Programma</h3><div class="panel-actions">${!ui.editing && !standalone && isAuthorProgram(app.state) ? `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">PDF ${icon("arrow-right", "sm")}</a>` : ""}<button type="button" class="btn small ${ui.editing ? "primary" : ""}" data-edit-program aria-pressed="${ui.editing}">${ui.editing ? "Fine" : `${icon("pencil", "sm")}Modifica`}</button></div></div>
     ${diff?.modified ? `<p class="subtle">Scheda diversa da quella del PDF${diff.removed.length ? `: ${diff.removed.length === 1 ? "tolto" : "tolti"} ${esc(diff.removed.map((e) => e.name).join(", "))}` : ""}.</p>` : ""}
     <div class="ex-preview">
       ${lines || '<p class="subtle">Nessun esercizio in questa giornata.</p>'}
-      ${ui.editing ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
+      ${ui.editing || !info?.cardio ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
     </div>
-    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina il Giorno ${esc(routine)} dal PDF</button>` : ""}</div>` : ""}
+    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina il Giorno ${esc(routine)} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli il Giorno ${esc(routine)}</button>` : ""}</div>` : ""}
   </section>`;
 }
 
@@ -247,11 +247,18 @@ function setRow(session, ex, idx, prev, ed, bests) {
   </div>`;
 }
 
+/** Cardio di fine seduta: solo nella scheda del PDF dell'autore (D-058). */
+const cardioCard = (session, info) => `
+  <section class="ex-card ${session.cardio_min ? "done" : ""}">
+    <div class="ex-head"><span class="ex-num">${icon("timer", "sm")}</span><div class="ex-main"><h3 class="ex-name">${esc(info?.cardio || "Cardio")}</h3><div class="ex-meta">${CARDIO_MIN} minuti · riferimento PDF ${cardioBpm(session.week)} BPM</div><div class="ex-last">Le BPM della scheda non sono un obiettivo personalizzato.</div></div>
+    <button type="button" class="set-check" data-cardio aria-pressed="${session.cardio_min ? "true" : "false"}" aria-label="Cardio fatto">${icon("check")}</button></div>
+  </section>`;
+
 function renderActive(session) {
   const ed = edits(session.id);
   const exs = exercisesOf(session, ed);
   const { planned, done } = progressOf(session);
-  const info = ROUTINES[session.routine];
+  const info = routineInfo(app.state, session.routine);
   const nextEx = exs.find((ex) => !ed.closed[ex.id]);
   const skipped = (app.state.routines[session.routine] || []).filter((e) => ed.plan.skipped?.[e.id] && !exs.some((x) => x.id === e.id));
   const html = `
@@ -307,10 +314,7 @@ function renderActive(session) {
     .join("")}
   <div class="ex-session-actions"><button type="button" class="btn" data-add-today>${icon("plus", "sm")}Aggiungi esercizio a questa seduta</button>
     ${skipped.map((e) => `<button type="button" class="link-btn" data-unskip="${esc(e.id)}">Riprendi ${esc(e.name)} (saltato oggi)</button>`).join("")}</div>
-  <section class="ex-card ${session.cardio_min ? "done" : ""}">
-    <div class="ex-head"><span class="ex-num">${icon("timer", "sm")}</span><div class="ex-main"><h3 class="ex-name">${esc(info?.cardio || "Cardio")}</h3><div class="ex-meta">${CARDIO_MIN} minuti · riferimento PDF ${cardioBpm(session.week)} BPM</div><div class="ex-last">Le BPM della scheda non sono un obiettivo personalizzato.</div></div>
-    <button type="button" class="set-check" data-cardio aria-pressed="${session.cardio_min ? "true" : "false"}" aria-label="Cardio fatto">${icon("check")}</button></div>
-  </section>
+  ${info?.cardio ? cardioCard(session, info) : ""}
   </div>
   <section class="panel">
     <div class="field"><label for="wk-notes">Note della seduta</label><textarea id="wk-notes" data-session-notes rows="3" placeholder="Tecnica, fatica, fastidi…">${esc(session.notes || "")}</textarea></div>
@@ -409,7 +413,7 @@ export function watchState() {
 }
 
 /** Giornata e settimana che la schermata di avvio propone (scelta dell'utente, poi oggi, poi A). */
-const startRoutine = () => ui.routine || app.today?.routine || "A";
+const startRoutine = () => ui.routine || app.today?.routine || firstRoutine(app.state);
 
 /** "Inizia seduta" dall'orologio: la stessa seduta che propone la schermata di avvio della Palestra. */
 export function startFromWatch() {
@@ -735,7 +739,7 @@ function openPlates(total) {
 
 // ---- modifica della scheda (schermata di avvio) -------------------------------------------------
 function editProgram(t) {
-  const routine = ui.routine || app.today.routine || "A";
+  const routine = ui.routine || app.today.routine || firstRoutine(app.state);
   const list = app.state.routines[routine] || [];
   if (t.dataset.editEx) return openExerciseEditor(routine, list.find((e) => e.id === t.dataset.editEx)), false;
   if (t.dataset.moveEx) {
@@ -759,6 +763,28 @@ function editProgram(t) {
 }
 
 // ---- eventi (chiamati da main.js) --------------------------------------------------------
+// ---- giornate del programma (D-058): si aggiungono e, se vuote, si tolgono ----
+const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // il server accetta al massimo 20 giornate
+
+async function addDay() {
+  const key = [...DAY_KEYS].find((k) => !app.state.routines[k]);
+  if (!key) return toast("Hai già 20 giornate"), false;
+  app.state.routines[key] = [];
+  ui.routine = key;
+  await persistState();
+  return true;
+}
+
+async function removeDay(key) {
+  const { [key]: gone, ...rest } = app.state.routines;
+  if (gone?.length || !Object.keys(rest).length) return false; // solo una giornata vuota, e mai l'ultima
+  app.state.routines = rest;
+  if (app.state.schedule) app.state.schedule = Object.fromEntries(Object.entries(app.state.schedule).filter(([, r]) => r !== key));
+  ui.routine = firstRoutine(app.state);
+  await persistState();
+  return true;
+}
+
 // ---- fine del programma (D-057): la scelta è dell'utente, l'app non ripete l'ultima settimana in silenzio ----
 const EXTEND_WEEKS = 4;
 
@@ -781,9 +807,11 @@ async function chooseProgramEnd(choice) {
 }
 
 export async function onClick(t) {
+  if (t.matches("[data-add-day]")) return addDay();
+  if (t.matches("[data-remove-day]")) return removeDay(startRoutine());
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {
-    const routine = ui.routine || app.today.routine || "A";
+    const routine = ui.routine || app.today.routine || firstRoutine(app.state);
     startSession(routine, ui.week || app.today.program_week);
     return true;
   }
@@ -819,7 +847,7 @@ export async function onClick(t) {
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
   if (t.matches("[data-add-today]")) return addToday(), false;
   if (t.dataset.unskip) return changePlan((plan) => delete plan.skipped[t.dataset.unskip]), true;
-  if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, ui.routine || app.today.routine || "A"), false;
+  if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, ui.routine || app.today.routine || firstRoutine(app.state)), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
   if (t.dataset.editEx || t.dataset.moveEx || t.matches("[data-add-ex], [data-restore-routine]")) return editProgram(t);
   if (t.dataset.toggleEx) {

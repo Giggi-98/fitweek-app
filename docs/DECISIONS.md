@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-058 — Installazione nuova senza la scheda dell'autore · Implementata (1.25.0, 2026-12-08, sesto incremento di F3)
+
+**Contesto**: dopo D-050 un DB nuovo partiva ancora con la scheda A/B/C del PDF, il calendario lun/mer/ven, il cardio e i riferimenti BPM dell'autore.
+**Decisione**: `initial_state()` dà `routines: {"A": []}`, `authorProgram: false`, `rotation: true`, `schedule: {}`. Con `authorProgram === false` (`isAuthorProgram`, `routineInfo` in `constants.js`) l'app non mostra PDF, confronto e ripristino dal PDF, focus della giornata, cardio e BPM; le giornate vengono da `state.routines` (non più dalla costante `ROUTINES`) e in modifica si aggiunge una giornata (lettere A–T, massimo 20) o si toglie una giornata vuota (mai l'ultima; esce anche dal calendario). `authorProgram` assente = installazione esistente: nulla cambia per l'autore. `/api/v1/program/original` resta (è la scheda del PDF dell'istanza esistente).
+**Limiti**: nomi liberi delle giornate, più programmi, revisioni e catalogo esercizi sono i prossimi incrementi; si può avviare una seduta su una giornata vuota (e aggiungere esercizi in seduta). I test e2e partono come un'installazione esistente (`scripts/e2e-features.py` carica la scheda del PDF); `ux` prova anche quella nuova.
+**Verifica**: pytest (DB nuovo con una giornata vuota in rotazione, `/today` propone A, giornata aggiunta salvata; test della scheda del PDF spostati su `legacy_db`), e2e `ux` (nessun PDF/cardio/BPM, giornata aggiunta e tolta).
+
 ## D-057 — Fine del programma: la scelta è dell'utente · Implementata (1.24.4, 2026-12-08, quinto incremento di F3)
 
 **Contesto**: piano §5.3: alla fine del ciclo l'utente decide come continuare; l'app non applica per sempre l'ultima settimana senza dirlo.

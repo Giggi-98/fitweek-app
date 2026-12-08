@@ -22,6 +22,11 @@ export const ROUTINES = {
   B: { focus: "Petto · quadricipiti · bicipiti", cardio: "Tapis roulant inclinato" },
   C: { focus: "Spinta · trazione · gambe · polpacci", cardio: "Vogatore" },
 };
+/** La scheda del PDF dell'autore c'è (installazione esistente) o no (installazione nuova, D-058). */
+export const isAuthorProgram = (state) => state?.authorProgram !== false;
+/** Focus e cardio della giornata: esistono solo nella scheda dell'autore. */
+export const routineInfo = (state, r) => (isAuthorProgram(state) ? ROUTINES[r] || null : null);
+export const firstRoutine = (state) => Object.keys(state?.routines || {})[0] || null;
 export const CARDIO_MIN = 10;
 // Riferimento del PDF, non obiettivo personalizzato.
 export const cardioBpm = (week) => (week <= 4 ? "130–150" : "150–170");

@@ -1,11 +1,10 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, OPTIONAL_TRACKING, activeReminder, scheduleOf, tracks, weeksOf } from "../constants.js";
+import { DAYS, OPTIONAL_TRACKING, activeReminder, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { TIME24, esc, fmtDate, isoDate, num, optNum, storage, uid } from "../util.js";
-import { resumedStart } from "../sync.js";
+import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid } from "../util.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
@@ -263,7 +262,7 @@ export function render() {
     )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
       `<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${pauseRow(p)}${scheduleForm()}`,
-      standalone ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
+      standalone || !isAuthorProgram(app.state) ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
     )}${panel(
       `${icon("timer")}Allenamento`,
       `<form id="prefs-form" class="stack"><div class="form-grid two"><div class="field"><label for="rest">Recupero predefinito</label><select id="rest" name="restSeconds">${[60, 75, 90, 120, 150, 180].map((s) => opt(s, pr.restSeconds, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`)).join("")}</select></div><div class="field"><label for="kgstep">Incremento peso (+/−)</label><select id="kgstep" name="kgStep">${[0.5, 1, 1.25, 2, 2.5, 5].map((s) => opt(s, pr.kgStep, `${String(s).replace(".", ",")} kg`)).join("")}</select></div></div><label class="check"><input type="checkbox" name="sound" ${pr.sound ? "checked" : ""}> Suono a fine recupero (oltre alla vibrazione)</label><div class="field-row"><p class="subtle">Preferenze salvate su questo dispositivo.</p><button class="btn" type="submit">Salva preferenze</button></div></form>`,

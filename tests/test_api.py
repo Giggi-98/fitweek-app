@@ -117,6 +117,7 @@ def test_tracking_choices_are_saved_and_validated(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 422
 
 
+@pytest.mark.usefixtures("legacy_db")  # calendario dell'autore come predefinito: installazione esistente
 def test_chosen_gym_days_drive_today_and_must_name_existing_routines(auth_client):
     """D-053: il calendario scelto decide la giornata di oggi; senza scelta vale quello dell'autore."""
     from datetime import date

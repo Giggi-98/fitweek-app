@@ -1,6 +1,10 @@
 """Fixture di migrazione (piano di evoluzione, F0): l'archivio legacy sintetico entra in una installazione 1.22 e
 ne esce dal backup senza perdite. È la base su cui la migrazione di F2 dovrà dimostrare la stessa fedeltà."""
+import pytest
+
 from tests import legacy_fixture
+
+pytestmark = pytest.mark.usefixtures("legacy_db")  # l'archivio è quello di un'installazione 1.22, con la scheda A/B/C
 
 
 def _restore_and_export(auth_client):

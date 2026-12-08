@@ -32,13 +32,16 @@ exercise('c5','Calf su rialzo con manubri','10–12',[5,5,5,5,5,5,6,6],'https://
 }
 
 def initial_state():
-    """Stato di un'installazione nuova (F1.3, D-050): profilo vuoto, nessun dato alimentare. La scheda resta quella
-    del PDF finché i programmi non diventano generici (F3)."""
+    """Stato di un'installazione nuova (F1.3, D-050): profilo vuoto, nessun dato alimentare; dalla 1.25.0 (D-058)
+    nemmeno la scheda dell'autore: una giornata vuota da riempire, in rotazione libera."""
     return {
         'profile':{'name':'','week':1,'startDate':date.today().isoformat(),'gymDays':[],'notes':''},
         # Peso, sonno e orologio si attivano in Impostazioni → Cosa segui (D-052).
         'features':{'weight':False,'sleep':False,'watch':False},
-        'routines':deepcopy(ROUTINES),
+        'routines':{'A':[]},
+        'authorProgram':False,  # niente scheda del PDF, cardio e riferimenti dell'autore (D-058)
+        'rotation':True,
+        'schedule':{},
         'workouts':[],
         'weights':[],
         'meals':{},

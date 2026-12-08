@@ -300,6 +300,28 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const rst = await api('/api/v1/today');
   check('Fine del programma: continua, allunga e ricomincia fanno ciò che dicono', /di 1$/.test(eyebrow.trim()) && kept === true && same([ext.program_weeks, ext.program_over], [5, false]) && same([rst.program_week, rst.program_over], [1, false]), JSON.stringify([eyebrow, kept, ext.program_weeks, ext.program_over, rst.program_week, rst.program_over]));
 
+  // D-058: un'installazione nuova non ha la scheda dell'autore: niente PDF né cardio, una giornata vuota, se ne aggiungono altre
+  {
+    const st = await api('/api/state');
+    Object.assign(st.data, { routines: { A: [] }, authorProgram: false, rotation: true, schedule: {} });
+    await api('/api/state', 'PUT', st);
+    await page.reload();
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.click('.bottom-nav [data-view=training]');
+    await page.waitForSelector('[data-pick-routine=A]');
+    const view = await page.textContent('#content');
+    const authorBits = await page.locator('#content a[href="/api/original-pdf"]').count() + (/Cardio|BPM/.test(view) ? 1 : 0);
+    await page.click('[data-edit-program]');
+    await page.click('[data-add-day]');
+    await saved();
+    const days = Object.keys((await api('/api/state')).data.routines);
+    await page.screenshot({ path: `${SHOTS}/ux-new-install.png` });
+    await page.click('[data-remove-day]');
+    await saved();
+    const after = Object.keys((await api('/api/state')).data.routines);
+    check('Installazione nuova: nessun dato dell\'autore in Palestra, giornate aggiunte e tolte', authorBits === 0 && /Nessun esercizio/.test(view) && same(days, ['A', 'B']) && same(after, ['A']), JSON.stringify([authorBits, days, after]));
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

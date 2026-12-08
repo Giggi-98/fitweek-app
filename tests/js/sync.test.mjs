@@ -215,7 +215,8 @@ test("FW-REV-008: vale anche per gli esercizi della scheda", () => {
 });
 
 test("pausa del programma: settimane ferme senza rete, alla ripresa si riparte dalla stessa settimana (D-056)", async () => {
-  const { programClock, programWeek, resumedStart } = await import("../../static/js/sync.js");
+  const { programClock, programWeek } = await import("../../static/js/sync.js");
+  const { resumedStart } = await import("../../static/js/util.js");
   const profile = { startDate: "2026-11-02", pausedSince: "2026-11-20" };
   assert.equal(programClock(profile, "2026-12-08"), "2026-11-20");
   const t = localToday({ date: "2026-12-07", program_weeks: 8, done_today: [] }, profile, "2026-12-08", { 1: "A" });

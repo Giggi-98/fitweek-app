@@ -1,5 +1,5 @@
 // Oggi: cosa fare adesso (allenamento + linea del tempo live) e come sta andando la settimana.
-import { DAYS, DAYSHORT, ROUTINES, nextInRotation, scheduleOf, tracks } from "../constants.js";
+import { DAYS, DAYSHORT, nextInRotation, routineInfo, scheduleOf, tracks } from "../constants.js";
 import { icon } from "../icons.js";
 import { ring } from "../motion.js";
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
@@ -47,7 +47,7 @@ function hero() {
         <div class="today-text">
           <span class="eyebrow">${st.kind === "active" ? "Allenamento in corso" : `Oggi palestra${gymTime() ? ` · ${esc(gymTime())}` : ""}`}</span>
           <h2>Giorno ${esc(r)} · W${esc(st.week)}</h2>
-          <p>${esc(ROUTINES[r]?.focus || "")}</p>
+          <p>${esc(routineInfo(app.state, r)?.focus || "")}</p>
         </div>
       </div>
       <a class="btn primary xl today-cta ${st.kind === "planned" ? "glow" : ""}" href="#training">${icon(st.kind === "active" ? "arrow-right" : "play")}${st.kind === "active" ? "Riprendi l'allenamento" : "Inizia l'allenamento"}</a>
