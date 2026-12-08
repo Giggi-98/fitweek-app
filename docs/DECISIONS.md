@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-056 — Pausa del programma · Implementata (1.24.3, 2026-12-08, quarto incremento di F3)
+
+**Contesto**: piano §5.3: una vacanza o un infortunio non devono far avanzare le settimane (e i carichi previsti) solo perché è passato del tempo.
+**Decisione**: `profile.pausedSince` (data) nel blob, con "Metti in pausa" / "Riprendi il programma" in Impostazioni → Programma. Le settimane si contano su `program_clock` = il giorno della pausa (server `domain.program_clock`, telefono `programClock`): `/today` dà `paused`, nessuna giornata proposta (si può comunque scegliere e fare una seduta) e la settimana ferma; il riepilogo settimanale e la copia senza rete fanno lo stesso; impostare la settimana durante la pausa vale dal giorno della pausa. Alla ripresa `startDate` si sposta avanti dei giorni di pausa (`resumedStart`), così resta l'unica fonte della settimana e lo storico delle sedute non cambia.
+**Limiti**: una sola pausa alla volta, senza storico delle pause; la scelta guidata a fine ciclo è il prossimo incremento.
+**Verifica**: pytest (`program_clock`, `/today` in pausa, settimana impostata in pausa, data non valida rifiutata), JS (settimana ferma senza rete, ripresa dalla stessa settimana), e2e `ux` (pausa e ripresa dal pannello, avviso in Palestra).
+
 ## D-055 — Durata del programma scelta dall'utente, fine dichiarata · Implementata (1.24.2, 2026-12-08, terzo incremento di F3)
 
 **Contesto**: le 8 settimane della scheda dell'autore erano una costante (`PROGRAM_WEEKS`); finito il programma l'app ripeteva l'ultima settimana senza dirlo, cosa che il piano (§5.3) esclude.

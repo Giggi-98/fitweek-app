@@ -187,8 +187,9 @@ function renderStart() {
     </div>
   </section>
   ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>Giorno ${esc(routine)} già completato oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
+  ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
   ${t.program_over ? `<div class="inline-note">${icon("info")}<div>Il programma di ${t.program_weeks} settimane è finito: le sedute ripetono l'ultima settimana. Per ricominciare o allungarlo vai in Impostazioni → Programma.</div></div>` : ""}
-  ${!t.routine && !ui.routine ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
+  ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
     ${choices(Object.keys(ROUTINES).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
     <div class="chips scroll week-chips" role="group" aria-label="Settimana">${Array.from({ length: weeksOf(app.state) }, (_, i) => i + 1)

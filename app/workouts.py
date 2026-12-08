@@ -116,10 +116,13 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         with connect(settings.db_path) as c:
             state = read_state(c)
             start, weeks = date.fromisoformat(state["profile"]["startDate"]), domain.weeks_of(state)
-            week = domain.program_week(start, d, weeks)
+            clock, paused = domain.program_clock(state, d), bool(state["profile"].get("pausedSince"))
+            week = domain.program_week(start, clock, weeks)
             active = load_sessions(c, "AND status='in_progress'", (), 1)
             done_today = load_sessions(c, "AND date=? AND status='done'", (d.isoformat(),), 5)
-            if state.get("rotation"):  # D-054: la giornata non dipende dal giorno della settimana
+            if paused:  # D-056: in pausa non si propone nessuna giornata
+                routine = None
+            elif state.get("rotation"):  # D-054: la giornata non dipende dal giorno della settimana
                 last = c.execute("SELECT routine FROM workout_sessions WHERE status='done'"
                                  " ORDER BY date DESC, created_at DESC LIMIT 1").fetchone()
                 routine = done_today[0]["routine"] if done_today else domain.next_in_rotation(
@@ -132,7 +135,8 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             "routine": routine,
             "program_week": week,
             "program_weeks": weeks,
-            "program_over": domain.program_over(start, d, weeks),
+            "program_over": domain.program_over(start, clock, weeks),
+            "paused": paused,
             "active_session": active[0] if active else None,
             "done_today": done_today,
         }
@@ -145,11 +149,12 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
 
     @r.put("/program-week", dependencies=writes)
     def set_program_week(body: ProgramWeekPut):
-        """Imposta la settimana corrente spostando la data di inizio (unica fonte di verità)."""
-        start = domain.start_date_for_week(body.week, today())
+        """Imposta la settimana corrente spostando la data di inizio (unica fonte di verità); con il programma in
+        pausa la settimana è quella del giorno della pausa (D-056)."""
         with connect(settings.db_path) as c, transaction(c):
             version, blob = c.execute("SELECT version, json FROM app_state WHERE id=1").fetchone()
             state = json.loads(blob)
+            start = domain.start_date_for_week(body.week, domain.program_clock(state, today()))
             state["profile"]["startDate"] = start.isoformat()
             state["profile"]["week"] = body.week
             c.execute("UPDATE app_state SET version=?, json=? WHERE id=1",

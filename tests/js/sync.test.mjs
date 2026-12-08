@@ -76,8 +76,8 @@ test("settimana del programma come sul server", () => {
 test("oggi senza rete: un giorno nuovo ricalcola giornata e settimana, la seduta in corso resta", () => {
   const cached = { date: "2026-11-10", weekday: 1, routine: null, program_week: 1, program_weeks: 8, active_session: { id: "s1" }, done_today: [{ id: "x" }] };
   const schedule = { 0: "A", 2: "B", 4: "C" };
-  assert.equal(localToday(cached, "2026-11-09", "2026-11-10", schedule), cached);
-  const wed = localToday(cached, "2026-11-09", "2026-11-18", schedule);
+  assert.equal(localToday(cached, { startDate: "2026-11-09" }, "2026-11-10", schedule), cached);
+  const wed = localToday(cached, { startDate: "2026-11-09" }, "2026-11-18", schedule);
   assert.deepEqual([wed.date, wed.weekday, wed.routine, wed.program_week], ["2026-11-18", 2, "B", 2]);
   assert.deepEqual(wed.done_today, []);
   assert.equal(wed.active_session.id, "s1");
@@ -212,4 +212,15 @@ test("FW-REV-008: vale anche per gli esercizi della scheda", () => {
   const out = mergeState(base, { routines: { A: [ex("a1", "")] } }, { routines: { A: [ex("a1", ""), ex("a2", "https://x/2")] } }, conflicts);
   assert.deepEqual(out.routines.A.map((e) => e.id), ["a1", "a2"]);
   assert.deepEqual(conflicts, [{ section: "routines", what: "a2", kind: "kept" }]);
+});
+
+test("pausa del programma: settimane ferme senza rete, alla ripresa si riparte dalla stessa settimana (D-056)", async () => {
+  const { programClock, programWeek, resumedStart } = await import("../../static/js/sync.js");
+  const profile = { startDate: "2026-11-02", pausedSince: "2026-11-20" };
+  assert.equal(programClock(profile, "2026-12-08"), "2026-11-20");
+  const t = localToday({ date: "2026-12-07", program_weeks: 8, done_today: [] }, profile, "2026-12-08", { 1: "A" });
+  assert.deepEqual([t.paused, t.routine, t.program_week], [true, null, 3]);
+  const start = resumedStart(profile.startDate, profile.pausedSince, "2026-12-08");
+  assert.equal(start, "2026-11-20");
+  assert.equal(programWeek(start, "2026-12-08"), programWeek(profile.startDate, profile.pausedSince));
 });

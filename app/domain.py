@@ -20,6 +20,12 @@ def weeks_of(state: dict) -> int:
     return state.get("programWeeks") or PROGRAM_WEEKS
 
 
+def program_clock(state: dict, day: date) -> date:
+    """Il giorno su cui si contano le settimane: con il programma in pausa resta quello della pausa (D-056)."""
+    paused = state["profile"].get("pausedSince")
+    return min(day, date.fromisoformat(paused)) if paused else day
+
+
 def program_over(start: date, today: date, weeks: int) -> bool:
     """Il programma è finito: da qui in poi si ripete l'ultima settimana, e l'app lo dice (piano §5.3)."""
     return (today - start).days >= weeks * 7

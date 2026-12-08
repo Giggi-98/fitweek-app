@@ -159,14 +159,14 @@ export async function refreshDaily() {
 /** Senza rete la copia locale può essere di un altro giorno: data, giornata e agenda si ricalcolano qui. */
 function adoptOfflineDay(agenda, reminders) {
   const day = isoDate();
-  app.today = localToday(app.today, app.state.profile.startDate, day, dayPlan(app.state, app.sessions));
+  app.today = localToday(app.today, app.state.profile, day, dayPlan(app.state, app.sessions));
   if (agenda.date !== day && reminders) app.agenda = localAgenda(reminders.items.filter((r) => activeReminder(r, app.state.features)), day, new Date().toTimeString().slice(0, 5));
   if (app.weekly && app.weekly.week_start !== mondayOf(day)) app.weekly = null; // riepilogo di un'altra settimana
 }
 
 export async function refreshWorkouts() {
   const [today, sessions] = await Promise.all([request("/api/v1/today"), request(SESSIONS_PATH)]);
-  app.today = net.offlineSince == null ? today : localToday(today, app.state.profile.startDate, isoDate(), dayPlan(app.state, sessions.items));
+  app.today = net.offlineSince == null ? today : localToday(today, app.state.profile, isoDate(), dayPlan(app.state, sessions.items));
   app.sessions = sessions.items;
 }
 

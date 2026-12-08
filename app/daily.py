@@ -95,7 +95,7 @@ def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
         " (SELECT id FROM workout_sessions WHERE date BETWEEN ? AND ? AND deleted_at IS NULL AND status='done')"
         " GROUP BY session_id", (first, last)).fetchall())
     start = date.fromisoformat(blob["profile"]["startDate"])
-    pweek = domain.program_week(start, week_start, domain.weeks_of(blob))
+    pweek = domain.program_week(start, domain.program_clock(blob, week_start), domain.weeks_of(blob))
     routines = blob.get("routines", {})
     planned_by_routine = {r: sum(domain.planned_sets(ex["sets"], pweek) for ex in exs) for r, exs in routines.items()}
 

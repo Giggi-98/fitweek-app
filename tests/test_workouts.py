@@ -218,3 +218,19 @@ def test_chosen_program_length_and_its_end_are_reported(auth_client):
     for bad in (0, 53):
         s["data"]["programWeeks"] = bad
         assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_paused_program_keeps_its_week_and_proposes_no_day(auth_client):
+    """D-056: in pausa le settimane non avanzano, oggi non propone giornate; la settimana si imposta dal giorno della pausa."""
+    from datetime import date, timedelta
+    s = auth_client.get("/api/state").json()
+    s["data"]["profile"].update(startDate=(date.today() - timedelta(weeks=5)).isoformat(),
+                                pausedSince=(date.today() - timedelta(weeks=3)).isoformat())
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    t = auth_client.get("/api/v1/today").json()
+    assert (t["paused"], t["program_week"], t["routine"]) == (True, 3, None)
+    assert auth_client.put("/api/v1/program-week", json={"week": 1}).status_code == 200
+    assert auth_client.get("/api/v1/today").json()["program_week"] == 1
+    s = auth_client.get("/api/state").json()
+    s["data"]["profile"]["pausedSince"] = "2026-02-30"
+    assert auth_client.put("/api/state", json=s).status_code == 422

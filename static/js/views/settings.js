@@ -4,7 +4,8 @@ import { DAYS, OPTIONAL_TRACKING, activeReminder, scheduleOf, tracks, weeksOf } 
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { TIME24, esc, num, optNum, storage, uid } from "../util.js";
+import { TIME24, esc, fmtDate, isoDate, num, optNum, storage, uid } from "../util.js";
+import { resumedStart } from "../sync.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
@@ -236,6 +237,10 @@ function notSentPanel() {
   );
 }
 
+/** Pausa del programma (D-056): le settimane si fermano e alla ripresa ripartono da lì. */
+const pauseRow = (p) =>
+  `<div class="field-row"><p class="subtle">${p.pausedSince ? `In pausa dal ${esc(fmtDate(p.pausedSince))}: le settimane non avanzano.` : "Una pausa (vacanza, infortunio) ferma le settimane del programma."}</p><button class="btn" type="button" data-program-pause="${p.pausedSince ? "resume" : "pause"}">${p.pausedSince ? "Riprendi il programma" : "Metti in pausa"}</button></div>`;
+
 /** Giorni della palestra (D-053): per ogni giorno della settimana una giornata della scheda, oppure riposo. */
 function scheduleForm() {
   const schedule = scheduleOf(app.state);
@@ -257,7 +262,7 @@ export function render() {
       `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
     )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
-      `<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${scheduleForm()}`,
+      `<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${pauseRow(p)}${scheduleForm()}`,
       standalone ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
     )}${panel(
       `${icon("timer")}Allenamento`,
@@ -285,6 +290,18 @@ export function render() {
 
 export async function onClick(t) {
   if (t.dataset.tab) return (ui.tab = t.dataset.tab), true;
+  if (t.dataset.programPause) {
+    const p = app.state.profile;
+    if (t.dataset.programPause === "pause") p.pausedSince = isoDate();
+    else {
+      p.startDate = resumedStart(p.startDate, p.pausedSince, isoDate());
+      p.pausedSince = null;
+    }
+    await persistState();
+    await loadAll();
+    toast(p.pausedSince ? "Programma in pausa" : "Programma ripreso");
+    return true;
+  }
   if (t.dataset.rejectedOp) {
     const index = Number(t.dataset.rejectedIndex);
     if (t.dataset.rejectedOp === "retry") retryRejected(index);

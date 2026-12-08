@@ -164,17 +164,28 @@ export function programWeek(startIso, todayIso, weeks = 8) {
 /**
  * "Oggi" quando il server non risponde: se la copia in memoria è di un altro giorno, data, giornata della
  * scheda e settimana del programma vengono ricalcolate sul telefono. La seduta in corso resta.
+ * @param profile {startDate, pausedSince?}: con il programma in pausa le settimane restano ferme (D-056)
  * @param schedule {weekday(0=lun): "A"|"B"|"C"}
  */
-export function localToday(cached, startIso, todayIso, schedule) {
+export function localToday(cached, profile, todayIso, schedule) {
   if (cached.date === todayIso) return cached;
   const weekday = weekdayOf(todayIso);
+  const paused = Boolean(profile.pausedSince);
+  const clock = programClock(profile, todayIso);
+  const weeks = cached.program_weeks || 8;
   return {
-    ...cached, date: todayIso, weekday, routine: schedule[weekday] ?? null,
-    program_week: programWeek(startIso, todayIso, cached.program_weeks || 8),
-    program_over: dayNumber(todayIso) - dayNumber(startIso) >= (cached.program_weeks || 8) * 7, done_today: [],
+    ...cached, date: todayIso, weekday, routine: paused ? null : schedule[weekday] ?? null, paused,
+    program_week: programWeek(profile.startDate, clock, weeks),
+    program_over: dayNumber(clock) - dayNumber(profile.startDate) >= weeks * 7, done_today: [],
   };
 }
+
+/** Il giorno su cui si contano le settimane: in pausa quello della pausa. Come app/domain.py program_clock. */
+export const programClock = (profile, dayIso) => (profile.pausedSince && profile.pausedSince < dayIso ? profile.pausedSince : dayIso);
+
+/** Alla ripresa l'inizio si sposta avanti dei giorni di pausa: la settimana riparte da dove si era fermata. */
+export const resumedStart = (startIso, pausedIso, todayIso) =>
+  new Date(Date.parse(`${startIso}T12:00:00Z`) + Math.max(0, dayNumber(todayIso) - dayNumber(pausedIso)) * DAY_MS).toISOString().slice(0, 10);
 
 /** Agenda del giorno dai promemoria in memoria (tutti "da fare": lo stato vero arriva dal server). */
 export function localAgenda(reminders, todayIso, nowHM) {

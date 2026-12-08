@@ -5,7 +5,7 @@
 // cambiano lì cambiano qui (tests/e2e/localfirst.e2e.js confronta le due risposte sugli stessi dati).
 import { scheduleOf, weeksOf } from "./constants.js";
 import { addDays, mondayOf } from "./stats.js";
-import { programWeek } from "./sync.js";
+import { programClock, programWeek } from "./sync.js";
 
 // `sleep_owned`: giorni delle notti scritte o eliminate dall'utente, che un'importazione dall'orologio non tocca.
 const TABLES = ["meal_logs", "meal_templates", "foods", "reminders", "reminder_acks", "sleep_logs", "sleep_owned", "exercise_notes", "grocery_spend", "health_days"];
@@ -90,7 +90,7 @@ function weeklySummary(db, ctx, weekStart) {
   for (const r of db.reminders) if (r.enabled && r.action === "log_meal") expected[r.weekday] = (expected[r.weekday] || 0) + 1;
   const sessions = ctx.sessions.filter((s) => s.status === "done" && inWeek(s.date));
   const setsDone = (s) => s.sets.filter((x) => x.completed).length;
-  const week = programWeek(profile.startDate, weekStart, weeksOf(ctx.state));
+  const week = programWeek(profile.startDate, programClock(profile, weekStart), weeksOf(ctx.state));
   const planned = Object.fromEntries(
     Object.entries(ctx.state.routines).map(([r, exs]) => [r, exs.reduce((n, ex) => n + (ex.sets.length ? ex.sets[Math.min(week, ex.sets.length) - 1] : 0), 0)]),
   );

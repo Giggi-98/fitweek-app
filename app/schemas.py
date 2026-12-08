@@ -49,6 +49,7 @@ class Profile(Strict):
     budget: Optional[float] = Field(default=None, ge=0, le=100_000)
     week: int = Field(ge=1, le=52)
     startDate: IsoDate
+    pausedSince: Optional[IsoDate] = None  # programma in pausa da questo giorno (D-056)
     gymDays: list[Text(20)] = Field(default_factory=list, max_length=7)
     notes: Text(5000) = ""
     # Riferimenti giornalieri scelti dall'utente (mai calcolati né prescritti dall'app).

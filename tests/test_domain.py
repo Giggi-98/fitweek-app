@@ -51,3 +51,10 @@ def test_program_length_and_end():
     assert not domain.program_over(start, date(2026, 11, 29), 4)  # ultimo giorno della settimana 4
     assert domain.program_over(start, date(2026, 11, 30), 4)
     assert domain.program_week(start, date(2026, 12, 20), 4) == 4
+
+
+def test_program_clock_stops_during_a_pause():
+    assert domain.program_clock({"profile": {}}, date(2026, 12, 8)) == date(2026, 12, 8)
+    paused = {"profile": {"pausedSince": "2026-11-20"}}
+    assert domain.program_clock(paused, date(2026, 12, 8)) == date(2026, 11, 20)
+    assert domain.program_clock(paused, date(2026, 11, 16)) == date(2026, 11, 16)  # settimane prima della pausa

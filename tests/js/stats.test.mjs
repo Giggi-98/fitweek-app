@@ -136,6 +136,6 @@ test("durata del programma: senza scelta 8 settimane; senza rete la fine si rica
   assert.equal(weeksOf({}), 8);
   assert.equal(weeksOf({ programWeeks: 5 }), 5);
   const cached = { date: "2026-11-29", program_weeks: 4, program_week: 4, program_over: false, done_today: [] };
-  const t = localToday(cached, "2026-11-02", "2026-11-30", {});
+  const t = localToday(cached, { startDate: "2026-11-02" }, "2026-11-30", {});
   assert.deepEqual([t.program_week, t.program_over], [4, true]);
 });

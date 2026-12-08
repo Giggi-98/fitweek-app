@@ -251,6 +251,23 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const chips = await page.locator('.week-chips [data-pick-week]').count();
   check('Durata del programma: 4 settimane ovunque, settimana scelta mantenuta', same([t4.program_weeks, t4.program_week, t4.program_over, weekOptions], [4, 2, false, 4]) && chips === 4, JSON.stringify([t4.program_weeks, t4.program_week, weekOptions, chips]));
 
+  // D-056: pausa e ripresa del programma dal pannello; in pausa Palestra lo dice e la settimana resta quella
+  const toastSays = async (re) => { for (let i = 0; i < 200 && !re.test(await page.textContent('#toast')); i++) await page.waitForTimeout(50); };
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  await page.click('[data-program-pause=pause]');
+  await toastSays(/Programma in pausa/);
+  const p1 = await api('/api/v1/today');
+  await page.click('.bottom-nav [data-view=training]');
+  await page.waitForSelector('.week-chips [data-pick-week]');
+  const note = /Programma in pausa/.test(await page.textContent('#content'));
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  await page.click('[data-program-pause=resume]');
+  await toastSays(/Programma ripreso/);
+  const p2 = await api('/api/v1/today');
+  check('Pausa del programma: ferma e riprende dalla stessa settimana, Palestra lo dice', same([p1.paused, p1.routine, p1.program_week, p2.paused, p2.program_week], [true, null, 2, false, 2]) && note, JSON.stringify([p1.paused, p1.routine, p1.program_week, p2.paused, p2.program_week, note]));
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));
