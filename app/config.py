@@ -20,7 +20,6 @@ class Settings:
     downloads_dir: Path = BASE_DIR / "downloads"  # APK Android (bind mount di mobile/dist, sola lettura)
     # Origini dell'app Android autonoma (pagine incluse nell'APK): le sole ammesse via CORS e nelle scritture.
     app_origins: tuple[str, ...] = ("http://localhost", "https://localhost", "capacitor://localhost")
-    food_search_enabled: bool = False  # ricerca prodotti su Open Food Facts (D-018); attiva di default da env
 
     @property
     def backup_dir(self) -> Path:
@@ -40,7 +39,6 @@ def load_settings() -> Settings:
         cookie_secure=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
         db_path=Path(os.environ.get("DB_PATH", "/data/fitweek.sqlite")),
         downloads_dir=Path(os.environ.get("DOWNLOADS_DIR", str(BASE_DIR / "downloads"))),
-        food_search_enabled=os.environ.get("FOOD_SEARCH", "on").lower() != "off",
         app_origins=tuple(o.strip().rstrip("/") for o in os.environ.get(
             "APP_ORIGINS", "http://localhost,https://localhost,capacitor://localhost").split(",") if o.strip()),
     )

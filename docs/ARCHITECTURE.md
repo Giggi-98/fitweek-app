@@ -20,9 +20,9 @@ Ogni componente, endpoint e tabella citato qui esiste nel repository. Ciò che n
    middleware: header di sicurezza, CSP sulle pagine HTML, rinnovo del token, log JSON
    app/main.py       login/logout, sessioni, /api/state, backup/restore, download APK, file statici
    app/workouts.py   /api/v1: today, workout-sessions, serie, program-week
-   app/daily.py      /api/v1: meal-logs, meal-templates, foods, takeaway, reminders, agenda, weekly-summary
-   app/tracking.py   /api/v1: sleep, exercise-notes, grocery-spend
-   app/foodsearch.py /api/v1/food-search, /api/v1/food-barcode → Open Food Facts (unico servizio esterno, FOOD_SEARCH=off lo spegne)
+   app/daily.py      /api/v1: reminders, agenda, weekly-summary; meal-logs, meal-templates, foods, takeaway in sola lettura (legacy)
+   app/tracking.py   /api/v1: sleep, exercise-notes; grocery-spend in sola lettura (legacy)
+   app/legacy.py     410 per le scritture alimentari e la ricerca prodotti (D-051); nessun servizio esterno
    app/domain.py     regole pure (settimana del programma, giorno A/B/C, serie previste)
    app/schemas.py    modelli Pydantic · app/security.py sessioni, limite ai tentativi, Origin, CSP
    app/migrations.py migrazioni versionate con backup prima di ognuna · app/db.py connessione, transazioni, snapshot

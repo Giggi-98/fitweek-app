@@ -3,6 +3,7 @@ quali restano com'erano. Ogni dominio ha un dato "sentinella" scritto DOPO il ba
 ancora, il dominio è stato tenuto; se non c'è più, è stato sostituito con il contenuto del backup."""
 import pytest
 
+from .conftest import put_legacy
 from .test_workouts import SID, new_session
 
 DAY = "2026-11-10"
@@ -17,21 +18,21 @@ FORMATS = {"fitweek-backup-v1": [], "fitweek-backup-v2": [], "fitweek-backup-v3"
 STEPS = {"prima": 1111, "dopo": 4444}
 
 
-def write_all(c, tag: str) -> None:
+def write_all(c, db, tag: str) -> None:
     """Un dato riconoscibile (`tag`) in ogni dominio."""
     state = c.get("/api/state").json()
     state["data"]["profile"]["name"] = tag
     assert c.put("/api/state", json={"version": state["version"], "data": state["data"]}).status_code == 200
     c.put(f"/api/v1/workout-sessions/{SID}/sets/a1/1", json={"kg": 40, "reps": 10})
-    assert c.put(f"/api/v1/meal-templates/t-{tag}", json={"slot": "lunch", "name": tag}).status_code == 200
-    assert c.put(f"/api/v1/meal-logs/m-{tag}", json={"date": DAY, "slot": "lunch", "description": tag}).status_code == 200
+    put_legacy(db, "meal_templates", id=f"t-{tag}", name=tag)  # domini legacy: solo nel DB, l'API non li scrive più
+    put_legacy(db, "meal_logs", id=f"m-{tag}", date=DAY, slot="lunch", description=tag)
     assert c.put(f"/api/v1/reminders/r-{tag}", json={"weekday": 0, "time": "10:00", "kind": "custom", "action": "none",
                                                      "title": tag, "enabled": False}).status_code == 200
     assert c.put(f"/api/v1/reminders/r-{tag}/ack", json={"date": DAY, "status": "done"}).status_code == 200
-    assert c.put(f"/api/v1/foods/f-{tag}", json={"category": "altro", "name": tag}).status_code == 200
+    put_legacy(db, "foods", id=f"f-{tag}", name=tag)
     assert c.put(f"/api/v1/sleep/{DAY}", json={"bed_time": "00:10", "wake_time": "07:30", "note": tag}).status_code == 200
     assert c.put("/api/v1/exercise-notes/a1", json={"note": tag}).status_code == 200
-    assert c.put(f"/api/v1/grocery-spend/{WEEK}", json={"amount": 40, "note": tag}).status_code == 200
+    put_legacy(db, "grocery_spend", week_start=WEEK, amount=40, note=tag)
     assert c.put(f"/api/v1/health-days/{DAY}", json={"steps": STEPS[tag]}).status_code == 200
 
 
@@ -53,16 +54,16 @@ def tags(c) -> dict[str, bool]:
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
-def test_restore_replaces_only_the_domains_in_the_file_and_says_so(auth_client, fmt):
+def test_restore_replaces_only_the_domains_in_the_file_and_says_so(auth_client, settings, fmt):
     new_session(auth_client)
-    write_all(auth_client, "prima")
+    write_all(auth_client, settings.db_path, "prima")
     full = auth_client.get("/api/backup").json()
     present = FORMATS[fmt]
     backup = {k: full[k] for k in ("version", "data", "workout_sessions", *present)} | {"format": fmt}
     if fmt == "fitweek-backup-v1":
         del backup["workout_sessions"]  # nel v1 le sedute stavano dentro data.workouts (qui vuoto)
 
-    write_all(auth_client, "dopo")
+    write_all(auth_client, settings.db_path, "dopo")
     auth_client.post("/api/v1/workout-sessions", json={"id": "s-dopo", "routine": "B", "week": 1, "date": DAY})
     assert all(tags(auth_client).values()), "premessa: ogni dominio ora contiene il dato scritto dopo il backup"
 
@@ -76,10 +77,10 @@ def test_restore_replaces_only_the_domains_in_the_file_and_says_so(auth_client, 
     assert {d for d, still_new in after.items() if still_new} == set(out["kept"]), after
 
 
-def test_restore_field_presence_decides_not_the_format_label(auth_client):
+def test_restore_field_presence_decides_not_the_format_label(auth_client, settings):
     """Un file v4 a cui manca un campo (o lo ha a null) tiene quel dominio; un campo presente ma vuoto lo svuota."""
     new_session(auth_client)
-    write_all(auth_client, "prima")
+    write_all(auth_client, settings.db_path, "prima")
     backup = auth_client.get("/api/backup").json()
     del backup["sleep_logs"]
     backup["exercise_notes"] = None
@@ -97,7 +98,7 @@ def test_restore_reminder_acks_follow_reminders(auth_client, settings):
     import sqlite3
     count = lambda: sqlite3.connect(settings.db_path).execute("SELECT COUNT(*) FROM reminder_acks").fetchone()[0]  # noqa: E731
     new_session(auth_client)
-    write_all(auth_client, "prima")
+    write_all(auth_client, settings.db_path, "prima")
     backup = auth_client.get("/api/backup").json()
     assert count() == 1
     v2 = {k: backup[k] for k in ("version", "data", "workout_sessions")} | {"format": "fitweek-backup-v2"}
@@ -107,11 +108,11 @@ def test_restore_reminder_acks_follow_reminders(auth_client, settings):
     assert count() == 0, "promemoria sostituiti: le risposte, che il backup non contiene, vengono azzerate"
 
 
-def test_restore_rolls_back_completely_when_a_domain_fails(auth_client):
+def test_restore_rolls_back_completely_when_a_domain_fails(auth_client, settings):
     """Un file con due notti nella stessa data viola la chiave primaria a metà ripristino, dopo che blob e
     sedute sono già stati riscritti: la transazione annulla TUTTO e il server risponde 422, non 500."""
     new_session(auth_client)
-    write_all(auth_client, "prima")
+    write_all(auth_client, settings.db_path, "prima")
     backup = auth_client.get("/api/backup").json()
     backup["sleep_logs"] = [
         {"date": DAY, "bed_time": "23:00", "wake_time": "07:00", "source": "manual", "note": "prima"},

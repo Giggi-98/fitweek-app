@@ -11,7 +11,7 @@
 | Volume | **esterno** `fitweek_data` → `/data` (DB `/data/fitweek.sqlite`, uid 10001; backup pre-migrazione in `/data/backups`). Il vecchio `fitweek-app_fitweek_data` (stato al 2026-11-09, versione 4) è conservato come copia: rimuoverlo solo con autorizzazione |
 | Healthcheck | `GET http://127.0.0.1:8080/api/health` ogni 30 s (definito in compose) |
 | Restart | `unless-stopped` |
-| Config | `.env` (non versionato): `APP_PASSWORD`, `SESSION_SECRET`, `COOKIE_SECURE`, `DB_PATH`, `FOOD_SEARCH` (`on` predefinito; `off` spegne la ricerca su Open Food Facts), `APP_ORIGINS` (origini dell'app Android autonoma ammesse via CORS; il predefinito va bene) |
+| Config | `.env` (non versionato): `APP_PASSWORD`, `SESSION_SECRET`, `COOKIE_SECURE`, `DB_PATH`, `APP_ORIGINS` (origini dell'app Android autonoma ammesse via CORS; il predefinito va bene) |
 | TZ container | `Europe/Rome` |
 | Backup automatico | timer systemd `fitweek-backup.timer` ogni giorno alle 03:30 → `/opt/backups/fitweek/fitweek-auto-*.sqlite` (14 conservati) |
 

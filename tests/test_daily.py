@@ -7,6 +7,8 @@ from app import daily
 from app.migrations import default_reminders
 from app.workouts import TZ
 
+from .conftest import put_legacy
+
 # Funzioni legacy (pasti, promemoria della routine): partono dai dati di un'installazione esistente.
 pytestmark = pytest.mark.usefixtures("legacy_db")
 
@@ -22,13 +24,12 @@ def test_default_reminders_cover_routine(auth_client):
     assert any(i["action"] == "open_shopping" and i["weekday"] == 6 for i in items)
 
 
-def test_agenda_states_and_auto_completion(auth_client):
+def test_agenda_states_and_auto_completion(auth_client, settings):
     ag = auth_client.get(f"/api/v1/agenda?date={MON}").json()["items"]
     assert all(i["state"] == "pending" for i in ag)
     pre = next(i for i in ag if i["slot"] == "pre_workout")
-    # registrare il pasto completa il promemoria
-    assert auth_client.put("/api/v1/meal-logs/m1", json={"date": MON, "slot": "pre_workout", "description": "Banana",
-                                                          "template_id": "t-banana"}).status_code == 200
+    # un pasto registrato (da una versione precedente: legacy) completa il promemoria
+    put_legacy(settings.db_path, "meal_logs", id="m1", date=MON, slot="pre_workout", description="Banana")
     # la palestra si completa avviando la seduta
     auth_client.post("/api/v1/workout-sessions", json={"id": "s1", "routine": "A", "week": 1, "date": MON})
     ag = {i["id"]: i for i in auth_client.get(f"/api/v1/agenda?date={MON}").json()["items"]}
@@ -36,11 +37,11 @@ def test_agenda_states_and_auto_completion(auth_client):
     assert next(i for i in ag.values() if i["action"] == "start_workout")["state"] == "done"
 
 
-def test_skipped_meal_and_ack(auth_client):
+def test_skipped_meal_and_ack(auth_client, settings):
     ag = auth_client.get(f"/api/v1/agenda?date={MON}").json()["items"]
     lunch = next(i for i in ag if i["slot"] == "lunch")
     sleep = next(i for i in ag if i["kind"] == "sleep")
-    auth_client.put("/api/v1/meal-logs/m2", json={"date": MON, "slot": "lunch", "status": "skipped"})
+    put_legacy(settings.db_path, "meal_logs", id="m2", date=MON, slot="lunch", status="skipped")
     assert auth_client.put(f"/api/v1/reminders/{sleep['id']}/ack", json={"date": MON, "status": "dismissed"}).status_code == 200
     ag = {i["id"]: i for i in auth_client.get(f"/api/v1/agenda?date={MON}").json()["items"]}
     assert ag[lunch["id"]]["state"] == "skipped" and ag[sleep["id"]]["state"] == "skipped"
@@ -78,28 +79,10 @@ def test_reminder_crud_and_validation(auth_client):
     assert auth_client.delete("/api/v1/reminders/custom-1").status_code == 200
 
 
-def test_meal_log_estimates_from_template(auth_client):
-    auth_client.put("/api/v1/meal-logs/a", json={"date": MON, "slot": "lunch", "template_id": "t-mensa-primo",
-                                                 "description": "Primo + contorno"})
-    auth_client.put("/api/v1/meal-logs/b", json={"date": MON, "slot": "dinner", "description": "Secondo",
-                                                 "kcal": 320, "nutrition_source": "label"})
-    auth_client.put("/api/v1/meal-logs/c", json={"date": MON, "slot": "snack", "description": "Qualcosa"})
-    items = {m["id"]: m for m in auth_client.get(f"/api/v1/meal-logs?from={MON}&to={MON}").json()["items"]}
-    assert items["a"]["kcal"] == 550 and items["a"]["nutrition_source"] == "estimate"
-    assert items["b"]["nutrition_source"] == "label"
-    assert items["c"]["kcal"] is None and items["c"]["nutrition_source"] is None
-
-
-def test_meal_log_validation(auth_client):
-    assert auth_client.put("/api/v1/meal-logs/x", json={"date": MON, "slot": "brunch"}).status_code == 422
-    assert auth_client.put("/api/v1/meal-logs/x", json={"date": MON, "slot": "lunch", "kcal": -1}).status_code == 422
-    assert auth_client.put("/api/v1/meal-logs/bad%20id", json={"date": MON, "slot": "lunch"}).status_code == 422
-
-
-def test_weekly_summary(auth_client):
-    auth_client.put("/api/v1/meal-logs/a", json={"date": MON, "slot": "lunch", "template_id": "t-mensa-primo"})
-    auth_client.put("/api/v1/meal-logs/b", json={"date": MON, "slot": "dinner", "template_id": "t-secondo"})
-    auth_client.put("/api/v1/meal-logs/c", json={"date": MON, "slot": "snack", "description": "senza valori"})
+def test_weekly_summary(auth_client, settings):
+    put_legacy(settings.db_path, "meal_logs", id="a", date=MON, slot="lunch", kcal=550, protein_g=20, nutrition_source="estimate")
+    put_legacy(settings.db_path, "meal_logs", id="b", date=MON, slot="dinner", kcal=300, protein_g=23, nutrition_source="estimate")
+    put_legacy(settings.db_path, "meal_logs", id="c", date=MON, slot="snack", description="senza valori")
     auth_client.post("/api/v1/workout-sessions", json={"id": "s1", "routine": "A", "week": 1, "date": MON})
     auth_client.put("/api/v1/workout-sessions/s1/sets/a1/1", json={"kg": 40, "reps": 10})
     auth_client.patch("/api/v1/workout-sessions/s1", json={"status": "done"})
@@ -114,30 +97,21 @@ def test_weekly_summary(auth_client):
     assert "stime" in w["estimate_note"]
 
 
-def test_templates_crud(auth_client):
-    items = auth_client.get("/api/v1/meal-templates").json()["items"]
-    assert any(t["id"] == "t-banana" and t["nutrition_source"] == "estimate" for t in items)
-    assert auth_client.put("/api/v1/meal-templates/t-mio", json={"slot": "snack", "name": "Mandorle (30 g)", "kcal": 180,
-                                                                  "nutrition_source": "label"}).status_code == 200
-    assert auth_client.delete("/api/v1/meal-templates/t-mio").status_code == 200
-    assert all(t["id"] != "t-mio" for t in auth_client.get("/api/v1/meal-templates").json()["items"])
-
-
-def test_backup_v3_roundtrip_includes_meals_and_reminders(auth_client):
-    auth_client.put("/api/v1/meal-logs/a", json={"date": MON, "slot": "lunch", "template_id": "t-mensa-primo"})
+def test_backup_v3_roundtrip_includes_meals_and_reminders(auth_client, settings):
+    put_legacy(settings.db_path, "meal_logs", id="a", date=MON, slot="lunch")
     auth_client.put("/api/v1/reminders/r0-1300-meal", json={"weekday": 0, "time": "13:15", "kind": "meal",
                                                             "slot": "lunch", "title": "Pranzo", "action": "log_meal"})
     b = auth_client.get("/api/backup").json()
     assert b["format"] == "fitweek-backup-v5" and len(b["meal_logs"]) == 1 and b["reminders"]
-    auth_client.delete("/api/v1/meal-logs/a")
+    put_legacy(settings.db_path, "meal_logs", id="a", date=MON, slot="lunch", deleted_at=MON)
     assert auth_client.post("/api/v1/restore", json=b).status_code == 200
     assert len(auth_client.get(f"/api/v1/meal-logs?from={MON}&to={MON}").json()["items"]) == 1
     r = next(x for x in auth_client.get("/api/v1/reminders").json()["items"] if x["id"] == "r0-1300-meal")
     assert r["time"] == "13:15"
 
 
-def test_restore_v2_keeps_meal_tables(auth_client):
-    auth_client.put("/api/v1/meal-logs/a", json={"date": MON, "slot": "lunch"})
+def test_restore_v2_keeps_meal_tables(auth_client, settings):
+    put_legacy(settings.db_path, "meal_logs", id="a", date=MON, slot="lunch")
     b = auth_client.get("/api/backup").json()
     v2 = {k: b[k] for k in ("version", "data", "workout_sessions")} | {"format": "fitweek-backup-v2"}
     assert auth_client.post("/api/v1/restore", json=v2).status_code == 200

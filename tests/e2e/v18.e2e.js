@@ -56,9 +56,11 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.screenshot({ path: `${SHOTS}/v18-1-timeline.png` });
 
   // 2. Profilo: salvarlo non tocca budget, riferimenti e polvere proteica, che non sono più nel modulo (D-049)
-  const legacy = await api('/api/state');
+  // dati legacy: l'API non li scrive più (D-051), entrano da un backup come in un'installazione esistente
+  const legacy = await api('/api/backup');
   Object.assign(legacy.data.profile, { budget: 40, proteinTarget: 130, kcalTarget: 2100, proteinPowder: { name: 'Polvere', scoopG: 30, proteinG: 24, kcal: 120, source: 'label' } });
-  await api('/api/state', 'PUT', { version: legacy.version, data: legacy.data });
+  await api('/api/v1/restore', 'POST', legacy);
+  await api('/api/v1/reminders/e2e-past/ack', 'PUT', { date: today, status: 'done' }); // il ripristino azzera le conferme
   await page.reload();
   await page.waitForSelector('#shell:not(.hidden)');
   await page.click('.topbar [data-view=settings]');

@@ -168,6 +168,17 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.23.3 (2026-12-08) — alimentazione dismessa (D-051)
+
+| Metodo | Percorso | Dalla 1.23.3 |
+|---|---|---|
+| PUT, DELETE | `/api/v1/meal-logs/{id}`, `/api/v1/meal-templates/{id}`, `/api/v1/foods/{id}`, `/api/v1/grocery-spend/{settimana}` | **410** `{"detail": "Pasti e spesa non fanno più parte di FitWeek…"}`, nessuna modifica |
+| GET | `/api/v1/food-search`, `/api/v1/food-barcode/{codice}` | **410**; nessuna chiamata a Open Food Facts (`app/foodsearch.py` e `FOOD_SEARCH` tolti) |
+| PUT | `/api/state` | **410** se cambia `meals`, `groceries`, `inventory` o `profile.budget/proteinTarget/kcalTarget/proteinPowder` (confronto dopo la validazione di entrambi i lati); invariati → come prima |
+| GET | `/api/v1/meal-logs`, `/meal-templates`, `/foods`, `/takeaway`, `/grocery-spend`, agenda, riepilogo, `/sync/snapshot` | invariati: l'app 1.22 li chiede tutti all'avvio |
+
+Il backup continua a contenere i domini alimentari e il ripristino li recupera. Un client vecchio con pasti in coda li vede tra le "Modifiche non inviate" (4xx definitivo), non li perde in silenzio.
+
 ## API 1.10.5 (2026-11-13) — contratto del ripristino da backup JSON (FW-ARCH-001)
 
 `POST /api/v1/restore` non cambia comportamento: lo dichiara. La risposta ora contiene anche `replaced` e `kept` (chiavi dei domini), e l'app mostra lo stesso elenco **prima** della conferma (`static/js/backup.js`).

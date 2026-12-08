@@ -1,5 +1,5 @@
-"""API v1 per i dati "leggeri" della routine: sonno, note per esercizio, spesa reale settimanale, passi,
-battito a riposo, HRV e SpO2 letti dall'orologio.
+"""API v1 per i dati "leggeri" della routine: sonno, note per esercizio, passi,
+battito a riposo, HRV e SpO2 letti dall'orologio; spesa reale settimanale in sola lettura (legacy).
 
 Sono tutti inserimenti facoltativi e modificabili; lo storico non viene mai sovrascritto in blocco.
 Il sonno è indicizzato sul giorno del RISVEGLIO (la notte tra lunedì e martedì è di martedì).
@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from . import domain
 from .config import Settings
 from .db import connect, transaction
-from .schemas import ExerciseNotePut, GrocerySpendPut, HealthDayPut, IsoDate, SleepPut
+from .schemas import ExerciseNotePut, HealthDayPut, IsoDate, SleepPut
 from .security import check_origin
 from .workouts import STALE, edit_time, is_stale, today
 
@@ -124,33 +124,12 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             )
         return {"ok": True}
 
-    # ---- spesa reale per settimana (un totale, inserito quando arriva la consegna) ---------------
+    # ---- spesa reale per settimana: sola lettura (legacy, D-051) ------------------------------
     @r.get("/grocery-spend")
     def list_grocery_spend(limit: int = Query(default=12, ge=1, le=104)):
         with connect(settings.db_path) as c:
             rows = _rows(c, "SELECT week_start, amount, note FROM grocery_spend ORDER BY week_start DESC LIMIT ?", (limit,))
         return {"items": rows}
-
-    @r.put("/grocery-spend/{week_start}", dependencies=writes)
-    def put_grocery_spend(week_start: IsoDate, body: GrocerySpendPut, edited: str = Depends(edit_time)):
-        monday = date.fromisoformat(week_start)
-        monday -= timedelta(days=monday.weekday())  # qualsiasi giorno → lunedì della sua settimana
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "grocery_spend", "week_start", monday.isoformat()), edited):
-                return STALE
-            c.execute(
-                "INSERT INTO grocery_spend (week_start, amount, note, updated_at) VALUES (?, ?, ?, ?)"
-                " ON CONFLICT(week_start) DO UPDATE SET amount=excluded.amount, note=excluded.note,"
-                " updated_at=excluded.updated_at",
-                (monday.isoformat(), body.amount, body.note, edited),
-            )
-        return {"ok": True, "week_start": monday.isoformat()}
-
-    @r.delete("/grocery-spend/{week_start}", dependencies=writes)
-    def delete_grocery_spend(week_start: IsoDate):
-        with connect(settings.db_path) as c, transaction(c):
-            c.execute("DELETE FROM grocery_spend WHERE week_start=?", (week_start,))
-        return {"ok": True}
 
     # ---- passi e battito a riposo per giorno (dall'orologio, via Health Connect) ------------------
     @r.get("/health-days")

@@ -44,8 +44,8 @@ Quando accedi tramite un indirizzo `http://`:
 
 ## 3b. Cosa esce dal server e cosa resta sul telefono (1.12)
 
-- **Verso l'esterno**: solo Open Food Facts, e solo il testo cercato o le cifre del codice a barre. Nessun cookie, nessun dato dell'utente. `FOOD_SEARCH=off` spegne entrambe le chiamate.
-- **Scanner**: la fotocamera è gestita da Google Play Services. L'app non ha il permesso CAMERA e non riceve immagini, solo il codice letto.
+- **Verso l'esterno**: dalla 1.23.3 nessuna chiamata (la ricerca su Open Food Facts è stata tolta con le funzioni alimentari, D-051). Fino alla 1.23.2: solo il testo cercato o le cifre del codice a barre.
+- **Scanner**: tolto dall'APK con la 1.23.1.
 - **Copia sul telefono**: l'app autonoma tiene in `localStorage` anche le righe di diario, sonno, promemoria, catalogo e spese (fino a 60 giorni). Non è cifrata: la protegge il blocco schermo del telefono. All'uscita viene eliminata con il resto della copia locale.
 
 ## 4. Protezione dei token e delle sessioni

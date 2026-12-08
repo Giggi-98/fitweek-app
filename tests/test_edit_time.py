@@ -41,17 +41,6 @@ def test_future_or_invalid_edit_time_counts_as_now(auth_client):
     assert sets(auth_client)[0]["kg"] == 41
 
 
-def test_old_meal_edit_and_delete_do_not_overwrite_newer(auth_client):
-    meal = {"date": "2026-11-09", "slot": "lunch", "description": "Pasta"}
-    assert auth_client.put("/api/v1/meal-logs/m1", json=meal).status_code == 200
-    assert auth_client.put("/api/v1/meal-logs/m1", json={**meal, "description": "Riso"}, headers=OLD).json()["stale"] is True
-    assert auth_client.delete("/api/v1/meal-logs/m1", headers=OLD).json()["stale"] is True
-    items = auth_client.get("/api/v1/meal-logs?from=2026-11-09&to=2026-11-09").json()["items"]
-    assert [m["description"] for m in items] == ["Pasta"]
-    assert auth_client.delete("/api/v1/meal-logs/m1").json() == {"ok": True}
-    assert auth_client.get("/api/v1/meal-logs?from=2026-11-09&to=2026-11-09").json()["items"] == []
-
-
 def test_old_sleep_and_note_edits_do_not_overwrite_newer(auth_client):
     night = "/api/v1/sleep/2026-11-10"
     auth_client.put(night, json={"bed_time": "00:10", "wake_time": "07:30"})
@@ -152,11 +141,8 @@ def test_earlier_edit_in_same_second_does_not_overwrite_set(auth_client):
     assert [s["kg"] for s in sets(auth_client)] == [50]
 
 
-def test_earlier_edit_in_same_second_does_not_overwrite_meal_sleep_note(auth_client):
+def test_earlier_edit_in_same_second_does_not_overwrite_sleep_note(auth_client):
     at_100, at_900 = _same_second(100, 900)
-    meal = {"date": "2026-11-09", "slot": "lunch", "description": "Pasta"}
-    auth_client.put("/api/v1/meal-logs/m1", json=meal, headers=at_900)
-    assert auth_client.put("/api/v1/meal-logs/m1", json={**meal, "description": "Riso"}, headers=at_100).json()["stale"] is True
     night = "/api/v1/sleep/2026-11-10"
     auth_client.put(night, json={"bed_time": "00:10", "wake_time": "07:30"}, headers=at_900)
     assert auth_client.put(night, json={"bed_time": "02:00", "wake_time": "07:30"}, headers=at_100).json()["stale"] is True

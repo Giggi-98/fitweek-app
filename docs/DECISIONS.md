@@ -156,6 +156,15 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-051 — Server: scritture alimentari rifiutate, letture conservate, nessun servizio esterno · Implementata (1.23.3, 2026-12-08, quarto incremento di F1)
+
+Contesto: piano §3.1 ("non mantenere nascosti moduli alimentari completi") e §9.5 ("rifiuto chiaro delle scritture incompatibili" dei client vecchi). L'app 1.22 installata sul telefono chiede all'avvio, in un solo `Promise.all`, abituali, catalogo, diario e spese: se una di queste letture fallisse non si aprirebbe più, nemmeno per proporre l'aggiornamento.
+- **Rifiutate con 410** (`app/legacy.py`): PUT/DELETE di pasti, abituali, catalogo e spese; ricerca prodotti e codice a barre. Messaggio unico che dice che la modifica non è stata salvata e che i dati restano nel backup. Per la coda di un client vecchio è un 4xx definitivo: l'operazione resta visibile tra le "Modifiche non inviate".
+- **Blob**: `PUT /api/state` risponde 410 se cambia pasti, spesa, dispensa o i campi alimentari del profilo; il confronto avviene dopo aver validato con lo stesso modello lo stato salvato, così i valori predefiniti aggiunti dalla validazione non bloccano una pesata salvata da un client vecchio.
+- **Conservato**: tabelle, campi del blob, letture (GET), agenda e riepilogo con i pasti (devono restare uguali tra `app/daily.py` e `static/js/local.js`), copia `/sync/snapshot`, backup e ripristino, che restano il modo di recuperare i dati alimentari.
+- **Tolto**: `app/foodsearch.py` e l'impostazione `FOOD_SEARCH` (il server non chiama più servizi esterni); calcolo dei totali e apprendimento del catalogo (server e `local.js`); scritture alimentari della copia locale (un'operazione vecchia in coda non entra più nella copia).
+- **Dopo**: le letture e i calcoli alimentari dell'agenda si tolgono quando nessun client 1.22 è più in uso, insieme a un export legacy separato dal backup del nuovo archivio locale (F2).
+
 ## D-050 — Installazione nuova senza i dati dell'autore · Implementata (1.23.2, 2026-12-08, terzo incremento di F1)
 
 Contesto: piano §3.3. Un DB creato da zero riceveva il profilo dell'autore (età, altezza, peso, orari di lavoro nelle note, budget), il suo piano pasti e la sua lista della spesa, i promemoria della sua routine (pranzo al lavoro, palestra alle 19:30 lun/mer/ven, cena "secondo del lavoro", spesa Esselunga), i pasti abituali e il catalogo della mensa.

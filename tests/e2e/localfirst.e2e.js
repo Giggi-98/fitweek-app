@@ -55,16 +55,19 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   // legacy (l'API e la copia locale li gestiscono ancora finché F2 non li sposta, D-049), sonno di ieri, pesata, una
   // seduta conclusa.
   const { date: today, weekday, program_week: week } = await server('/api/v1/today');
+  // Pasti legacy: l'API non li scrive più (D-051), entrano solo da un backup, come in un'installazione esistente.
+  const meal = (id, slot, extra) => ({ id, date: today, slot, status: 'eaten', description: '', template_id: null, kcal: null, protein_g: null, nutrition_source: null, note: '', logged_at: `${today}T10:00:00+01:00`, items: [], ...extra });
+  await server('/api/v1/restore', 'POST', { ...(await server('/api/backup')), meal_logs: [
+    meal('e2e-snack-log', 'snack', { description: '1.5× Yogurt greco + Miele', kcal: 206.5, protein_g: 15.5, nutrition_source: 'estimate', items: [
+      { name: 'Yogurt greco', category: 'altro', qty: 1.5, kcal: 97, protein_g: 10.3, nutrition_source: 'label', takeaway: false },
+      { name: 'Miele', category: 'altro', qty: 1, kcal: 61, protein_g: null, nutrition_source: 'estimate', takeaway: false }] }),
+    meal('e2e-novalues', 'other', { description: 'Caffè al bar' })] });
   for (const r of (await server('/api/v1/reminders')).items) await server(`/api/v1/reminders/${r.id}`, 'PUT', { weekday: r.weekday, time: r.time, kind: r.kind, slot: r.slot, title: r.title, action: r.action, enabled: false });
   const weigh = { weekday, time: '00:01', kind: 'weigh_in', slot: null, title: 'Pesata di prova', action: 'log_weight', enabled: true };
   await server('/api/v1/reminders/e2e-weigh', 'PUT', weigh);
   await server('/api/v1/reminders/e2e-snack', 'PUT', { ...weigh, time: '00:02', kind: 'meal', slot: 'snack', title: 'Spuntino di prova', action: 'log_meal' });
   await server('/api/v1/reminders/e2e-bed', 'PUT', { ...weigh, time: '00:03', kind: 'sleep', title: 'A letto', action: 'none' });
   await server('/api/v1/reminders/e2e-bed/ack', 'PUT', { date: today, status: 'dismissed' });
-  await server('/api/v1/meal-logs/e2e-snack-log', 'PUT', { date: today, slot: 'snack', items: [
-    { name: 'Yogurt greco', category: 'altro', qty: 1.5, kcal: 97, protein_g: 10.3, nutrition_source: 'label', takeaway: false },
-    { name: 'Miele', category: 'altro', qty: 1, kcal: 61, protein_g: null, nutrition_source: 'estimate', takeaway: false }] });
-  await server('/api/v1/meal-logs/e2e-novalues', 'PUT', { date: today, slot: 'other', description: 'Caffè al bar' });
   const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
   await server(`/api/v1/sleep/${yesterday}`, 'PUT', { bed_time: '00:40', wake_time: '07:25' });
   await server(`/api/v1/health-days/${today}`, 'PUT', { steps: 6500, resting_hr: 62 });
@@ -82,16 +85,14 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
     const { request } = await import('/static/js/api.js');
     const { readLocal, normalizeDb } = await import('/static/js/local.js');
     const fresh = (path) => request(path, { fresh: true });
-    const [snap, state, sessions, agenda, weekly, sleep, health, logsToday] = await Promise.all([
-      fresh('/api/v1/sync/snapshot'), fresh('/api/state'), fresh('/api/v1/workout-sessions?limit=200'), fresh('/api/v1/agenda'), fresh('/api/v1/weekly-summary'), fresh('/api/v1/sleep'), fresh('/api/v1/health-days'),
-      fresh(`/api/v1/meal-logs?from=${new Date().toLocaleDateString('sv')}&to=${new Date().toLocaleDateString('sv')}`)]);
+    const [snap, state, sessions, agenda, weekly, sleep, health] = await Promise.all([
+      fresh('/api/v1/sync/snapshot'), fresh('/api/state'), fresh('/api/v1/workout-sessions?limit=200'), fresh('/api/v1/agenda'), fresh('/api/v1/weekly-summary'), fresh('/api/v1/sleep'), fresh('/api/v1/health-days')]);
     const local = (path) => readLocal(path, normalizeDb(snap), { state: state.data, sessions: sessions.items, now: new Date() });
     const noDue = (a) => ({ ...a, items: a.items.map(({ due_at, ...i }) => i) }); // il server lo scrive con il fuso, il telefono in ora locale
-    const day = new Date().toLocaleDateString('sv');
     return { agenda: [noDue(agenda), noDue(local('/api/v1/agenda'))], weekly: [weekly, local('/api/v1/weekly-summary')], sleep: [sleep, local('/api/v1/sleep')],
-      health: [health, local('/api/v1/health-days')], logs: [logsToday, local(`/api/v1/meal-logs?from=${day}&to=${day}`)] };
+      health: [health, local('/api/v1/health-days')] };
   });
-  for (const [name, label] of [['agenda', 'agenda di oggi'], ['weekly', 'riepilogo settimanale'], ['sleep', 'sonno e medie'], ['health', 'passi e battito a riposo'], ['logs', 'diario del giorno']]) {
+  for (const [name, label] of [['agenda', 'agenda di oggi'], ['weekly', 'riepilogo settimanale'], ['sleep', 'sonno e medie'], ['health', 'passi e battito a riposo']]) {
     const [fromServer, fromPhone] = parity[name].map(canon);
     check(`telefono = server: ${label}`, fromServer === fromPhone, fromServer === fromPhone ? '' : `server ${fromServer.slice(0, 400)} ≠ telefono ${fromPhone.slice(0, 400)}`);
   }

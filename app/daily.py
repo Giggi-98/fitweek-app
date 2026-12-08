@@ -1,10 +1,10 @@
-"""API v1 per la giornata: pasti abituali, diario pasti, promemoria/agenda, riepilogo settimanale.
+"""API v1 per la giornata: promemoria/agenda, riepilogo settimanale; pasti abituali, diario e catalogo in sola
+lettura (legacy, D-051).
 
 Le calorie sono sempre "teoriche": somma dei valori stimati o dichiarati dei pasti registrati.
 Ogni risposta riporta quanti pasti non hanno valori, così l'interfaccia non spaccia una
 somma parziale per completa.
 """
-import hashlib
 import json
 import sqlite3
 from datetime import date, datetime, timedelta
@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from . import domain
 from .config import Settings
 from .db import connect, transaction
-from .schemas import FoodPut, IsoDate, MealItem, MealLogPut, MealTemplatePut, ReminderAck, ReminderPut
+from .schemas import IsoDate, ReminderAck, ReminderPut
 from .security import check_origin
 from .tracking import sleep_rows, sleep_summary
 from .workouts import STALE, TZ, edit_time, is_stale, now_iso, today
@@ -30,39 +30,6 @@ def _rows(c: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict]:
 
 def _blob(c: sqlite3.Connection) -> dict:
     return json.loads(c.execute("SELECT json FROM app_state WHERE id=1").fetchone()[0])
-
-
-def meal_totals(items: list[MealItem]) -> tuple[float | None, float | None, str | None]:
-    """Somma (qty × porzione) delle voci con valori, ESCLUSE quelle portate a casa (si contano quando
-    vengono mangiate, es. a cena). Fonte: 'estimate' se almeno una voce è stimata."""
-    known = [i for i in items if i.kcal is not None and not i.takeaway]
-    if not known:
-        return None, None, None
-    kcal = round(sum(i.kcal * i.qty for i in known), 1)
-    protein = round(sum((i.protein_g or 0) * i.qty for i in known), 1)
-    sources = {i.nutrition_source or "estimate" for i in known}
-    if "estimate" in sources:
-        source = "estimate"
-    elif sources == {"label"}:
-        source = "label"
-    else:
-        source = "off" if sources <= {"label", "off"} else "manual"
-    return kcal, protein, source
-
-
-def _learn_foods(c: sqlite3.Connection, items: list[MealItem], now: str) -> None:
-    """Ogni piatto usato entra nel catalogo (se nuovo) e ne aumenta l'uso: i menu della mensa si ripetono."""
-    for i in items:
-        row = c.execute("SELECT id FROM foods WHERE lower(name)=lower(?) AND deleted_at IS NULL", (i.name,)).fetchone()
-        if row:
-            c.execute("UPDATE foods SET use_count=use_count+1, last_used=? WHERE id=?", (now, row[0]))
-        else:
-            slug = "".join(ch for ch in i.name.lower() if ch.isalnum())[:40]
-            fid = f"u-{slug}-{hashlib.sha1(i.name.lower().encode()).hexdigest()[:6]}"
-            c.execute("INSERT OR IGNORE INTO foods (id, category, name, kcal, protein_g, nutrition_source, use_count,"
-                      " last_used, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
-                      (fid, i.category, i.name, i.kcal, i.protein_g,
-                       (i.nutrition_source or "manual") if i.kcal is not None else None, now, now, now))
 
 
 def parse_items(row: dict) -> dict:
@@ -186,40 +153,14 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
     r = APIRouter(prefix="/api/v1", dependencies=[Depends(require_session)])
     writes = [Depends(check_origin)]
 
-    # ---- pasti abituali --------------------------------------------------------------------
+    # ---- alimentazione: sola lettura (legacy, D-049/D-051) ---------------------------------
+    # Le letture restano perché l'app 1.22 installata le chiede tutte all'avvio: senza, non si aprirebbe.
+    # Le scritture rispondono 410 (app/legacy.py).
     @r.get("/meal-templates")
     def list_templates():
         with connect(settings.db_path) as c:
             return {"items": _rows(c, "SELECT * FROM meal_templates WHERE deleted_at IS NULL ORDER BY position, name")}
 
-    @r.put("/meal-templates/{tid}", dependencies=writes)
-    def put_template(tid: str, body: MealTemplatePut, edited: str = Depends(edit_time)):
-        _check_id(tid)
-        now = edited
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "meal_templates", tid), edited):
-                return STALE
-            c.execute(
-                "INSERT INTO meal_templates (id, slot, name, kcal, protein_g, nutrition_source, nutrition_note,"
-                " position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT(id) DO UPDATE SET slot=excluded.slot, name=excluded.name, kcal=excluded.kcal,"
-                " protein_g=excluded.protein_g, nutrition_source=excluded.nutrition_source,"
-                " nutrition_note=excluded.nutrition_note, position=excluded.position, updated_at=excluded.updated_at,"
-                " deleted_at=NULL",
-                (tid, body.slot, body.name, body.kcal, body.protein_g, _source(body.kcal, body.nutrition_source),
-                 body.nutrition_note, body.position, now, now),
-            )
-        return {"ok": True}
-
-    @r.delete("/meal-templates/{tid}", dependencies=writes)
-    def delete_template(tid: str, edited: str = Depends(edit_time)):
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "meal_templates", tid), edited):
-                return STALE
-            c.execute("UPDATE meal_templates SET deleted_at=?, updated_at=? WHERE id=?", (edited, edited, tid))
-        return {"ok": True}
-
-    # ---- diario pasti ----------------------------------------------------------------------
     @r.get("/meal-logs")
     def list_meal_logs(date_from: IsoDate = Query(alias="from"), date_to: IsoDate = Query(alias="to")):
         with connect(settings.db_path) as c:
@@ -227,80 +168,11 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                             " ORDER BY date, logged_at", (date_from, date_to))
             return {"items": [parse_items(r) for r in rows]}
 
-    @r.put("/meal-logs/{mid}", dependencies=writes)
-    def put_meal_log(mid: str, body: MealLogPut, edited: str = Depends(edit_time)):
-        _check_id(mid)
-        now = edited
-        kcal, protein, source = body.kcal, body.protein_g, body.nutrition_source
-        description = body.description
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "meal_logs", mid), edited):
-                return STALE
-            if body.items:
-                # Pasto composto: i totali derivano SEMPRE dalle voci (ricalcolati a ogni modifica).
-                kcal, protein, source = meal_totals(body.items)
-                if not description:
-                    label = lambda i: (f"{i.qty:g}× " if i.qty != 1 else "") + i.name  # noqa: E731
-                    eaten = [label(i) for i in body.items if not i.takeaway]
-                    home = [label(i) for i in body.items if i.takeaway]
-                    description = (" + ".join(eaten) + (f" · a casa: {', '.join(home)}" if home else ""))[:300]
-                _learn_foods(c, body.items, now)
-            elif body.template_id and kcal is None:
-                t = c.execute("SELECT kcal, protein_g, nutrition_source FROM meal_templates WHERE id=?",
-                              (body.template_id,)).fetchone()
-                if t:
-                    kcal, protein, source = t
-            if body.status == "skipped":
-                kcal = protein = source = None
-            items_json = json.dumps([i.model_dump() for i in body.items], ensure_ascii=False) if body.items else None
-            c.execute(
-                "INSERT INTO meal_logs (id, date, slot, status, description, template_id, kcal, protein_g,"
-                " nutrition_source, note, logged_at, updated_at, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT(id) DO UPDATE SET date=excluded.date, slot=excluded.slot, status=excluded.status,"
-                " description=excluded.description, template_id=excluded.template_id, kcal=excluded.kcal,"
-                " protein_g=excluded.protein_g, nutrition_source=excluded.nutrition_source, note=excluded.note,"
-                " updated_at=excluded.updated_at, items=excluded.items, deleted_at=NULL",
-                (mid, body.date, body.slot, body.status, description, body.template_id, kcal, protein,
-                 _source(kcal, source), body.note, now, now, items_json),
-            )
-        return {"ok": True, "kcal": kcal, "protein_g": protein, "description": description}
-
-    # ---- catalogo piatti -------------------------------------------------------------------
     @r.get("/foods")
     def list_foods():
         with connect(settings.db_path) as c:
             return {"items": _rows(c, "SELECT * FROM foods WHERE deleted_at IS NULL"
                                       " ORDER BY category, use_count DESC, name")}
-
-    @r.put("/foods/{fid}", dependencies=writes)
-    def put_food(fid: str, body: FoodPut, edited: str = Depends(edit_time)):
-        _check_id(fid)
-        now = edited
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "foods", fid), edited):
-                return STALE
-            clash = c.execute("SELECT id FROM foods WHERE lower(name)=lower(?) AND id<>? AND deleted_at IS NULL",
-                              (body.name, fid)).fetchone()
-            if clash:
-                raise HTTPException(status_code=409, detail="Esiste già un piatto con questo nome")
-            c.execute(
-                "INSERT INTO foods (id, category, name, kcal, protein_g, nutrition_source, note, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,"
-                " name=excluded.name, kcal=excluded.kcal, protein_g=excluded.protein_g,"
-                " nutrition_source=excluded.nutrition_source, note=excluded.note, updated_at=excluded.updated_at,"
-                " deleted_at=NULL",
-                (fid, body.category, body.name, body.kcal, body.protein_g, _source(body.kcal, body.nutrition_source),
-                 body.note, now, now),
-            )
-        return {"ok": True}
-
-    @r.delete("/foods/{fid}", dependencies=writes)
-    def delete_food(fid: str, edited: str = Depends(edit_time)):
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "foods", fid), edited):
-                return STALE
-            c.execute("UPDATE foods SET deleted_at=?, updated_at=? WHERE id=?", (edited, edited, fid))
-        return {"ok": True}
 
     @r.get("/takeaway")
     def takeaway(day: IsoDate | None = Query(default=None, alias="date")):
@@ -310,14 +182,6 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             rows = _rows(c, "SELECT items FROM meal_logs WHERE date=? AND deleted_at IS NULL AND items IS NOT NULL", (d,))
         found = [i for r in rows for i in json.loads(r["items"]) if i.get("takeaway")]
         return {"date": d, "items": found}
-
-    @r.delete("/meal-logs/{mid}", dependencies=writes)
-    def delete_meal_log(mid: str, edited: str = Depends(edit_time)):
-        with connect(settings.db_path) as c, transaction(c):
-            if is_stale(_saved_at(c, "meal_logs", mid), edited):
-                return STALE
-            c.execute("UPDATE meal_logs SET deleted_at=?, updated_at=? WHERE id=?", (edited, edited, mid))
-        return {"ok": True}
 
     # ---- promemoria e agenda ---------------------------------------------------------------
     @r.get("/reminders")
@@ -404,9 +268,3 @@ def _check_id(value: str) -> None:
     if not (1 <= len(value) <= 64) or not value.replace("-", "").replace("_", "").isalnum():
         raise HTTPException(status_code=422, detail="Identificativo non valido")
 
-
-def _source(kcal, source):
-    """Un valore senza fonte dichiarata è trattato come stima: mai presentato come misura."""
-    if kcal is None:
-        return None
-    return source or "estimate"

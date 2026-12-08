@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyWrite, mealTotals, normalizeDb, readLocal, withPending } from "../../static/js/local.js";
+import { applyWrite, normalizeDb, readLocal, withPending } from "../../static/js/local.js";
 
 const MON = "2026-11-09"; // lunedì: giornata A
 const reminder = (id, time, extra) => ({ id, weekday: 0, time, kind: "meal", slot: null, title: id, action: "none", enabled: true, ...extra });
@@ -23,30 +23,17 @@ const ctx = (over = {}) => ({
 const put = (db, path, body, at = `${MON}T12:00:00.000Z`) => applyWrite(db, { method: "PUT", path, body, at });
 const del = (db, path) => applyWrite(db, { method: "DELETE", path, at: `${MON}T12:30:00.000Z` });
 const agenda = (db, c = ctx()) => Object.fromEntries(readLocal(`/api/v1/agenda?date=${MON}`, db, c).items.map((i) => [i.id, i]));
-const item = (name, kcal, extra = {}) => ({ name, category: "altro", qty: 1, kcal, protein_g: null, nutrition_source: "manual", takeaway: false, ...extra });
+// Pasti come arrivano dalla copia del server (legacy, D-051): il telefono non li scrive più.
+const meal = (id, date, slot, extra = {}) => ({ id, date, slot, status: "eaten", description: "", kcal: null, protein_g: null, logged_at: `${date}T12:00:00`, items: [], ...extra });
+const withMeals = (db, ...meals) => ({ ...db, meal_logs: meals });
 
-test("pasto composto offline: totali senza le voci portate a casa, descrizione, catalogo che impara", () => {
-  const db = put(base(), "/api/v1/meal-logs/m1", { date: MON, slot: "lunch", items: [
-    item("Pasta", 330, { protein_g: 11, nutrition_source: "estimate" }), item("Pollo", 220, { protein_g: 30, takeaway: true }), item("Mela", 80, { qty: 2 }),
-  ] });
-  const [meal] = readLocal(`/api/v1/meal-logs?from=${MON}&to=${MON}`, db, ctx()).items;
-  assert.equal(meal.kcal, 490);
-  assert.equal(meal.protein_g, 11);
-  assert.equal(meal.nutrition_source, "estimate");
-  assert.equal(meal.description, "Pasta + 2× Mela · a casa: Pollo");
-  assert.deepEqual(readLocal(`/api/v1/takeaway?date=${MON}`, db, ctx()).items.map((i) => i.name), ["Pollo"]);
-  const foods = readLocal("/api/v1/foods", db, ctx()).items;
-  assert.equal(foods.find((f) => f.name === "Pasta").use_count, 3);
-  assert.deepEqual(foods.filter((f) => f.name !== "Pasta").map((f) => [f.name, f.kcal, f.nutrition_source]), [["Mela", 80, "manual"], ["Pollo", 220, "manual"]]);
-});
-
-test("fonte dei totali: stima se una voce è stimata, etichetta solo se tutte, altrimenti la meno certa", () => {
-  const src = (...sources) => mealTotals(sources.map((s) => item("x", 100, { nutrition_source: s }))).nutrition_source;
-  assert.equal(src("label", "label"), "label");
-  assert.equal(src("label", "off"), "off");
-  assert.equal(src("label", "manual"), "manual");
-  assert.equal(src("label", "estimate"), "estimate");
-  assert.deepEqual(mealTotals([item("senza valori", null)]), { kcal: null, protein_g: null, nutrition_source: null });
+test("pasti, abituali, catalogo e spese non si scrivono più sulla copia: il server le rifiuta (410)", () => {
+  const db = withMeals(base(), meal("m0", MON, "lunch"));
+  for (const path of ["/api/v1/meal-logs/m1", "/api/v1/meal-templates/t1", "/api/v1/foods/f1", `/api/v1/grocery-spend/${MON}`]) {
+    assert.equal(put(db, path, { date: MON, slot: "lunch", name: "x", amount: 1 }), db);
+  }
+  assert.equal(del(db, "/api/v1/meal-logs/m0"), db);
+  assert.equal(readLocal(`/api/v1/meal-logs?from=${MON}&to=${MON}`, db, ctx()), undefined); // nessuna lettura locale
 });
 
 test("agenda locale: pasto, pasto saltato, conferme, posticipo, pesata e seduta chiudono il promemoria", () => {
@@ -55,15 +42,14 @@ test("agenda locale: pasto, pasto saltato, conferme, posticipo, pesata e seduta 
   assert.equal(agenda(db)["r-lunch"].due, true); // 13:00 è passato alle 14:00
   assert.equal(agenda(db)["r-gym"].due, false);
 
-  db = put(db, "/api/v1/meal-logs/m1", { date: MON, slot: "lunch", description: "Riso" });
-  db = put(db, "/api/v1/meal-logs/m2", { date: MON, slot: "dinner", status: "skipped" });
+  db = withMeals(db, meal("m1", MON, "lunch", { description: "Riso" }), meal("m2", MON, "dinner", { status: "skipped" }));
   db = put(db, "/api/v1/reminders/r-bed/ack", { date: MON, status: "dismissed" });
   let a = agenda(db);
   assert.deepEqual([a["r-lunch"].state, a["r-lunch"].detail, a["r-lunch"].meal_id], ["done", "Riso", "m1"]);
   assert.deepEqual([a["r-dinner"].state, a["r-dinner"].meal_id], ["skipped", "m2"]);
   assert.equal(a["r-bed"].state, "skipped");
 
-  db = del(db, "/api/v1/meal-logs/m1");
+  db = withMeals(db, meal("m2", MON, "dinner", { status: "skipped" }));
   assert.equal(agenda(db)["r-lunch"].state, "pending");
   db = put(db, "/api/v1/reminders/r-lunch/ack", { date: MON, status: "snoozed", snooze_minutes: 30 }, new Date(`${MON}T14:00:00`).toISOString());
   assert.deepEqual([agenda(db)["r-lunch"].state, agenda(db)["r-lunch"].due, agenda(db)["r-lunch"].due_at], ["snoozed", false, `${MON}T14:30`]);
@@ -73,10 +59,8 @@ test("agenda locale: pasto, pasto saltato, conferme, posticipo, pesata e seduta 
 });
 
 test("riepilogo locale: pasti, proteine, sedute e serie previste della settimana del programma", () => {
-  let db = put(base(), "/api/v1/meal-logs/m1", { date: MON, slot: "lunch", items: [item("Pasta", 330, { protein_g: 11 })] });
-  db = put(db, "/api/v1/meal-logs/m2", { date: MON, slot: "pre_workout", description: "Banana", template_id: "t-banana" });
-  db = put(db, "/api/v1/meal-logs/m3", { date: MON, slot: "other", description: "Caffè" });
-  db = put(db, "/api/v1/meal-logs/m4", { date: "2026-11-10", slot: "lunch", items: [item("Riso", 434)] });
+  let db = withMeals(base(), meal("m1", MON, "lunch", { kcal: 330, protein_g: 11 }), meal("m2", MON, "pre_workout", { kcal: 105, protein_g: 1 }),
+    meal("m3", MON, "other"), meal("m4", "2026-11-10", "lunch", { kcal: 434, protein_g: 0 }));
   db = put(db, `/api/v1/sleep/${MON}`, { bed_time: "23:30", wake_time: "07:00" });
   db = put(db, "/api/v1/sleep/2026-11-10", { bed_time: "00:30", wake_time: "07:30" });
   const sessions = [{ date: MON, status: "done", routine: "A", sets: [{ completed: 1 }, { completed: 1 }, { completed: 0 }] }, { date: "2026-11-11", status: "in_progress", routine: "B", sets: [] }];
@@ -94,40 +78,33 @@ test("riepilogo locale: pasti, proteine, sedute e serie previste della settimana
   assert.deepEqual(w.targets, { protein_g: 130, kcal: null });
 });
 
-test("abituali, catalogo, promemoria, note e spesa: scrivere ed eliminare offline si vede nelle letture", () => {
+test("promemoria e note: scrivere ed eliminare offline si vede nelle letture", () => {
   let db = base();
-  db = put(db, "/api/v1/meal-templates/t-yog", { slot: "snack", name: "Yogurt", kcal: 120, protein_g: 17, nutrition_source: "label", position: 1 });
-  db = put(db, "/api/v1/foods/f-skyr", { category: "altro", name: "Skyr", kcal: 100, protein_g: 17 });
   db = put(db, "/api/v1/reminders/r-new", { weekday: 0, time: "17:00", kind: "custom", title: "Acqua", action: "none", enabled: true });
   db = put(db, "/api/v1/reminders/r-lunch", { ...db.reminders[0], time: "13:30" });
   db = put(db, "/api/v1/exercise-notes/a1", { note: " sedile 4 " });
-  db = put(db, "/api/v1/grocery-spend/2026-11-11", { amount: 41.5 }); // qualsiasi giorno → lunedì della settimana
   const c = ctx();
-  assert.deepEqual(readLocal("/api/v1/meal-templates", db, c).items.map((t) => t.name), ["Banana", "Yogurt"]);
-  assert.equal(readLocal("/api/v1/foods", db, c).items.find((f) => f.id === "f-skyr").nutrition_source, "estimate");
   assert.deepEqual(readLocal("/api/v1/reminders", db, c).items.filter((r) => r.weekday === 0 && r.enabled).map((r) => `${r.time} ${r.id}`),
     ["13:30 r-lunch", "17:00 r-new", "19:15 r-gym", "22:30 r-dinner", "23:30 r-bed"]);
   assert.deepEqual(readLocal("/api/v1/exercise-notes", db, c).items.map((n) => n.note), ["sedile 4"]);
-  assert.deepEqual(readLocal("/api/v1/grocery-spend", db, c).items, [{ note: "", amount: 41.5, week_start: MON }]);
 
   db = put(db, "/api/v1/reminders/r-new/ack", { date: MON, status: "done" });
-  for (const path of ["/api/v1/meal-templates/t-yog", "/api/v1/foods/f-skyr", "/api/v1/reminders/r-new", `/api/v1/grocery-spend/${MON}`]) db = del(db, path);
-  assert.deepEqual(readLocal("/api/v1/meal-templates", db, c).items.map((t) => t.id), ["t-banana"]);
-  assert.equal(readLocal("/api/v1/foods", db, c).items.some((f) => f.id === "f-skyr"), false);
+  db = del(db, "/api/v1/reminders/r-new");
   assert.equal(db.reminders.some((r) => r.id === "r-new"), false);
   assert.deepEqual(db.reminder_acks, []); // le conferme del promemoria eliminato spariscono con lui
-  assert.deepEqual(readLocal("/api/v1/grocery-spend", db, c).items, []);
 });
 
 test("la coda si riapplica in ordine sulla copia del server; percorsi di altri domini non la toccano", () => {
   const ops = [
-    { method: "PUT", path: "/api/v1/meal-logs/m1", body: { date: MON, slot: "lunch", description: "Riso" }, at: `${MON}T12:00:00.000Z` },
+    { method: "PUT", path: "/api/v1/reminders/r-x", body: { weekday: 0, time: "09:00", kind: "custom", title: "X" }, at: `${MON}T12:00:00.000Z` },
     { method: "PUT", path: "/api/v1/workout-sessions/s1/sets/a1/1", body: { kg: 40 }, at: `${MON}T12:01:00.000Z` },
-    { method: "DELETE", path: "/api/v1/meal-logs/m1", at: `${MON}T12:02:00.000Z` },
-    { method: "PUT", path: "/api/v1/meal-logs/m2", body: { date: MON, slot: "dinner", description: "Pollo" }, at: `${MON}T12:03:00.000Z` },
+    { method: "DELETE", path: "/api/v1/reminders/r-x", at: `${MON}T12:02:00.000Z` },
+    { method: "PUT", path: "/api/v1/reminders/r-y", body: { weekday: 0, time: "10:00", kind: "custom", title: "Y" }, at: `${MON}T12:03:00.000Z` },
+    { method: "PUT", path: "/api/v1/meal-logs/m2", body: { date: MON, slot: "dinner", description: "Pollo" }, at: `${MON}T12:04:00.000Z` },
   ];
   const db = withPending({ reminders: base().reminders }, ops);
-  assert.deepEqual(db.meal_logs.map((m) => m.id), ["m2"]);
+  assert.deepEqual(db.reminders.filter((r) => r.id.length === 3).map((r) => r.id), ["r-y"]);
+  assert.deepEqual(db.meal_logs, []); // un vecchio pasto in coda non entra nella copia
   assert.equal(readLocal("/api/v1/today", db, ctx()), undefined); // non ricostruibile qui: vale la vecchia risposta
 });
 

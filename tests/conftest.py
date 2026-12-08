@@ -58,3 +58,22 @@ def legacy_db(settings):
     c.execute("INSERT INTO app_state VALUES (1, 1, ?)", (json.dumps(legacy_initial_state()),))
     c.commit()
     c.close()
+
+
+_LEGACY_ROW = {  # colonne obbligatorie e valori come li avrebbe lasciati una versione precedente
+    "meal_templates": {"slot": "lunch", "nutrition_note": "", "position": 0, "created_at": "2026-11-01T12:00:00+01:00"},
+    "meal_logs": {"status": "eaten", "description": "", "note": "", "logged_at": "2026-11-01T12:00:00+01:00"},
+    "foods": {"category": "altro", "note": "", "use_count": 0, "created_at": "2026-11-01T12:00:00+01:00"},
+    "grocery_spend": {"note": ""},
+}
+
+
+def put_legacy(db_path: Path, table: str, **row) -> None:
+    """Riga di un dominio alimentare scritta direttamente nel DB: dalla 1.23.3 l'API non le scrive più (D-051)."""
+    row = _LEGACY_ROW[table] | {"updated_at": "2026-11-01T12:00:00+01:00"} | row
+    if isinstance(row.get("items"), list):
+        row["items"] = json.dumps(row["items"], ensure_ascii=False)
+    c = sqlite3.connect(db_path)
+    c.execute(f"INSERT OR REPLACE INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
+    c.commit()
+    c.close()

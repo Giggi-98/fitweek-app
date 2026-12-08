@@ -32,26 +32,8 @@ function round(value, digits = 0) {
 export const normalizeDb = (db = {}) => ({ ...db, ...Object.fromEntries(TABLES.map((t) => [t, db[t] || []])) });
 
 // ---- regole di calcolo (come il server) -------------------------------------------------------
-/** Totali di un pasto composto: escluse le voci portate a casa; fonte "estimate" se almeno una è stimata. */
-export function mealTotals(items) {
-  const known = items.filter((i) => i.kcal != null && !i.takeaway);
-  if (!known.length) return { kcal: null, protein_g: null, nutrition_source: null };
-  const sources = new Set(known.map((i) => i.nutrition_source || "estimate"));
-  const only = (...allowed) => [...sources].every((s) => allowed.includes(s));
-  return {
-    kcal: round(known.reduce((s, i) => s + i.kcal * i.qty, 0), 1),
-    protein_g: round(known.reduce((s, i) => s + (i.protein_g || 0) * i.qty, 0), 1),
-    nutrition_source: sources.has("estimate") ? "estimate" : only("label") ? "label" : only("label", "off") ? "off" : "manual",
-  };
-}
-
-const itemLabel = (i) => (i.qty !== 1 ? `${i.qty}× ` : "") + i.name;
-function describe(items) {
-  const eaten = items.filter((i) => !i.takeaway).map(itemLabel);
-  const home = items.filter((i) => i.takeaway).map(itemLabel);
-  return (eaten.join(" + ") + (home.length ? ` · a casa: ${home.join(", ")}` : "")).slice(0, 300);
-}
-
+// Pasti e spese (legacy, D-051): la copia li legge per l'agenda e il riepilogo, ma non li scrive più: il server
+// rifiuta quelle scritture (410), e una vecchia operazione in coda resta tra le "Modifiche non inviate".
 export const sleepMinutes = (bed, wake) => (minutes(wake) - minutes(bed) + 1440) % 1440;
 function averageClock(times) {
   if (!times.length) return null;
@@ -168,22 +150,10 @@ export function readLocal(path, db, ctx) {
   const q = (name) => url.searchParams.get(name);
   const today = isoOf(ctx.now);
   switch (url.pathname) {
-    case "/api/v1/meal-logs":
-      return { items: db.meal_logs.filter((m) => m.date >= q("from") && m.date <= q("to")).sort(by("date", "logged_at")) };
-    case "/api/v1/meal-templates":
-      return { items: [...db.meal_templates].sort(by((a, b) => a.position - b.position, "name")) };
-    case "/api/v1/foods":
-      return { items: [...db.foods].sort(by("category", (a, b) => (b.use_count || 0) - (a.use_count || 0), "name")) };
     case "/api/v1/reminders":
       return { items: [...db.reminders].sort(by((a, b) => a.weekday - b.weekday, "time", "id")) };
     case "/api/v1/exercise-notes":
       return { items: db.exercise_notes.filter((n) => n.note) };
-    case "/api/v1/grocery-spend":
-      return { items: [...db.grocery_spend].sort((a, b) => b.week_start.localeCompare(a.week_start)).slice(0, Number(q("limit")) || 12) };
-    case "/api/v1/takeaway": {
-      const date = q("date") || today;
-      return { date, items: db.meal_logs.filter((m) => m.date === date).flatMap((m) => m.items || []).filter((i) => i.takeaway) };
-    }
     case "/api/v1/sleep": {
       const last = q("to") || today;
       const items = sleepRows(db, q("from") || addDays(last, -59), last);
@@ -212,38 +182,6 @@ function upsert(list, key, row) {
   return old ? list.map((x) => (x === old ? { ...old, ...row } : x)) : [...list, row];
 }
 
-function learnFoods(foods, items, at) {
-  let out = foods;
-  for (const i of items) {
-    const known = out.find((f) => f.name.toLowerCase() === i.name.toLowerCase());
-    out = known
-      ? out.map((f) => (f === known ? { ...f, use_count: (f.use_count || 0) + 1, last_used: at } : f))
-      // l'id definitivo lo assegna il server: questo vale finché la copia non viene riallineata
-      : [...out, { id: `local-${i.name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40)}`, category: i.category || "altro", name: i.name,
-          kcal: i.kcal ?? null, protein_g: i.protein_g ?? null, nutrition_source: i.kcal != null ? i.nutrition_source || "manual" : null, note: "", use_count: 1, last_used: at }];
-  }
-  return out;
-}
-
-function putMeal(db, id, body, at) {
-  const items = (body.status === "skipped" ? [] : body.items || []).map((i) => ({ category: "altro", qty: 1, kcal: null, protein_g: null, nutrition_source: null, food_id: null, takeaway: false, ...i }));
-  let values = { kcal: body.kcal ?? null, protein_g: body.protein_g ?? null, nutrition_source: body.nutrition_source ?? null };
-  let description = body.description || "";
-  if (items.length) {
-    values = mealTotals(items);
-    description ||= describe(items);
-  } else if (body.template_id && values.kcal == null) {
-    const t = db.meal_templates.find((x) => x.id === body.template_id);
-    if (t) values = { kcal: t.kcal, protein_g: t.protein_g, nutrition_source: t.nutrition_source };
-  }
-  if (body.status === "skipped") values = { kcal: null, protein_g: null, nutrition_source: null };
-  if (values.kcal != null) values.nutrition_source ||= "estimate";
-  const old = db.meal_logs.find((m) => m.id === id);
-  const row = { id, date: body.date, slot: body.slot, status: body.status || "eaten", description, template_id: body.template_id ?? null, ...values,
-    note: body.note || "", logged_at: old?.logged_at || at, updated_at: at, items, deleted_at: null };
-  return { ...db, meal_logs: upsert(db.meal_logs, "id", row), foods: learnFoods(db.foods, items, at) };
-}
-
 /**
  * Applica alla copia una scrittura della coda, come farà il server quando la riceverà.
  * @param op {method, path, body, at} @returns la nuova copia (la stessa, se il percorso non riguarda queste tabelle)
@@ -260,12 +198,6 @@ export function applyWrite(db, { method, path, body = {}, at }) {
     return { ...db, reminder_acks: [...db.reminder_acks.filter((a) => !(a.reminder_id === id && a.date === body.date)), { reminder_id: id, date: body.date, status: body.status, snooze_until: until, at }] };
   }
   switch (domain) {
-    case "meal-logs":
-      return del ? { ...db, meal_logs: without(db.meal_logs, "id", id) } : putMeal(db, id, body, at);
-    case "meal-templates":
-      return { ...db, meal_templates: del ? without(db.meal_templates, "id", id) : upsert(db.meal_templates, "id", { nutrition_note: "", position: 0, ...body, id, nutrition_source: body.kcal == null ? null : body.nutrition_source || "estimate", updated_at: at }) };
-    case "foods":
-      return { ...db, foods: del ? without(db.foods, "id", id) : upsert(db.foods, "id", { note: "", ...body, id, nutrition_source: body.kcal == null ? null : body.nutrition_source || "estimate", updated_at: at }) };
     case "reminders":
       return del
         ? { ...db, reminders: without(db.reminders, "id", id), reminder_acks: without(db.reminder_acks, "reminder_id", id) }
@@ -281,10 +213,6 @@ export function applyWrite(db, { method, path, body = {}, at }) {
       return del ? db : { ...db, health_days: upsert(db.health_days, "date", { steps: null, resting_hr: null, hrv_ms: null, spo2: null, ...body, date: id }) };
     case "exercise-notes":
       return del ? db : { ...db, exercise_notes: upsert(db.exercise_notes, "exercise_id", { exercise_id: id, note: (body.note || "").trim(), updated_at: at }) };
-    case "grocery-spend": {
-      const week = mondayOf(id);
-      return { ...db, grocery_spend: del ? without(db.grocery_spend, "week_start", id) : upsert(db.grocery_spend, "week_start", { note: "", ...body, week_start: week }) };
-    }
     default:
       return db;
   }

@@ -26,7 +26,7 @@ from .security import (
     password_matches,
     request_token,
 )
-from . import daily, events, foodsearch, mirror, tracking
+from . import daily, events, legacy, mirror, tracking
 from .workouts import build_router, heart_curve_json, load_sessions, now_iso
 
 log = logging.getLogger("fitweek.http")
@@ -184,13 +184,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if len(blob.encode("utf-8")) > settings.max_state_bytes:
             raise HTTPException(status_code=413, detail="Dati troppo grandi")
         with connect(settings.db_path) as c, transaction(c):
-            current = c.execute("SELECT version FROM app_state WHERE id=1").fetchone()[0]
+            current, current_json = c.execute("SELECT version, json FROM app_state WHERE id=1").fetchone()
             if body.version != current:
                 raise HTTPException(
                     status_code=409,
                     detail="Dati modificati da un altro dispositivo.",
                     headers={"X-Current-Version": str(current)},
                 )
+            legacy.reject_legacy_changes(json.loads(blob), json.loads(current_json))
             c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (current + 1, blob))
         return {"ok": True, "version": current + 1}
 
@@ -354,7 +355,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(build_router(settings, require_session))
     app.include_router(daily.build_router(settings, require_session))
     app.include_router(tracking.build_router(settings, require_session))
-    app.include_router(foodsearch.build_router(settings, require_session))
+    app.include_router(legacy.build_router(require_session))
     app.include_router(mirror.build_router(settings, require_session))
     app.include_router(events.build_router(hub, require_session, lambda r: sessions.verify(request_token(r))[0] is not None))
 

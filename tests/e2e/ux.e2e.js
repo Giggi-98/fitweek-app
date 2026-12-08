@@ -171,7 +171,8 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   // ---- FW-ARCH-001: la conferma del ripristino dice cosa viene sostituito e cosa resta
   const full = await api('/api/backup');
   const legacy = { format: 'fitweek-backup-v2', version: full.version, data: full.data, workout_sessions: full.workout_sessions };
-  await api('/api/v1/meal-logs/e2e-keep', 'PUT', { date: full.data.profile.programStart || '2026-11-10', slot: 'lunch', description: 'Resta dopo il ripristino' });
+  // un pasto legacy (l'API non li scrive più, D-051): entra da un backup, come in un'installazione esistente
+  await api('/api/v1/restore', 'POST', { ...full, meal_logs: [{ id: 'e2e-keep', date: '2026-11-10', slot: 'lunch', status: 'eaten', description: 'Resta dopo il ripristino', note: '', logged_at: '2026-11-10T12:00:00+01:00', items: [] }] });
   const mealsBefore = (await api('/api/backup')).meal_logs.length;
   const restoreWith = async (obj, accept) => {
     await page.click('.topbar [data-view=settings]');
