@@ -309,7 +309,7 @@ document.addEventListener("submit", async (e) => {
   if (form.id === "login-form") {
     try {
       if (standalone) {
-        if (!validServerUrl(data.server)) throw new Error("Indirizzo del server non valido (es. http://192.168.222.200:8088)");
+        if (!validServerUrl(data.server)) throw new Error("Indirizzo del server non valido (es. http://192.168.1.10:8088)");
         setServerUrl(data.server);
       }
       const out = await request("/api/login", { method: "POST", body: { password: data.password, ...(standalone ? { client: "app" } : {}) } });

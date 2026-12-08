@@ -1,4 +1,5 @@
 import copy
+from pathlib import Path
 
 import pytest
 
@@ -220,3 +221,10 @@ def test_backup_is_one_consistent_snapshot_under_concurrent_writes(auth_client, 
     assert exported["workout_sessions"] == [], "la seduta scritta a metà non appartiene a questa fotografia"
     later = auth_client.get("/api/backup").json()
     assert later["version"] == before + 1 and [s["id"] for s in later["workout_sessions"]] == ["mid-export"]
+
+
+def test_frontend_does_not_suggest_the_author_lan_address():
+    """Piano §3.3: nessun indirizzo dell'istanza dell'autore in ciò che vede un utente nuovo."""
+    static = Path(__file__).resolve().parent.parent / "static"
+    hits = [p.name for p in static.rglob("*") if p.suffix in {".js", ".html", ".css"} and "192.168.222.200" in p.read_text(encoding="utf-8")]
+    assert hits == []
