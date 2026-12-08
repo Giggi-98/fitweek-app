@@ -36,6 +36,8 @@ def initial_state():
     del PDF finché i programmi non diventano generici (F3)."""
     return {
         'profile':{'name':'','week':1,'startDate':date.today().isoformat(),'gymDays':[],'notes':''},
+        # Peso, sonno e orologio si attivano in Impostazioni → Cosa segui (D-052).
+        'features':{'weight':False,'sleep':False,'watch':False},
         'routines':deepcopy(ROUTINES),
         'workouts':[],
         'weights':[],

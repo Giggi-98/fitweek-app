@@ -51,8 +51,9 @@ export function syncNotifications({ ask = false } = {}) {
       const todays = agenda.date === isoLocal(now) ? agenda.items : [];
       const state = new Map(todays.map((i) => [i.id, i.state]));
       const snoozed = new Map(todays.filter((i) => i.state === "snoozed").map((i) => [i.id, new Date(i.due_at)]));
-      // I promemoria di pasti e spesa (D-049) non si programmano più: quelli già sul telefono sono tolti qui sotto.
-      const plan = buildSchedule(items.filter(activeReminder), state, now, 14, snoozed);
+      // I promemoria di pasti e spesa (D-049) e quelli di ciò che l'utente non segue (D-052) non si programmano:
+      // quelli già sul telefono sono tolti qui sotto.
+      const plan = buildSchedule(items.filter((r) => activeReminder(r, app.state.features)), state, now, 14, snoozed);
       const pending = await ln.getPending();
       if (plan.length) {
         await ln.schedule({

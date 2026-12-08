@@ -3,7 +3,7 @@ import { request } from "../api.js";
 import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "../store.js";
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { DAYS, GYM, PROGRAM_WEEKS, ROUTINES } from "../constants.js";
+import { DAYS, GYM, PROGRAM_WEEKS, ROUTINES, tracks } from "../constants.js";
 import { consistency, exerciseHistory, mondayOf, movingAverage } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
@@ -274,9 +274,14 @@ const trainingTab = () =>
     "", "", "ex-panel",
   )}</div>`;
 
+// Schede di ciò che l'utente segue (D-052); l'allenamento c'è sempre.
+const TABS = [["weight", "Peso", "scale", "weight"], ["training", "Allenamento", "dumbbell", null], ["sleep", "Sonno", "moon", "sleep"], ["heart", "Orologio", "watch", "watch"]];
+
 export function render() {
+  const shown = TABS.filter(([, , , f]) => !f || tracks(app.state.features, f)).map(([k, l, i]) => [k, l, i]);
+  if (!shown.some(([k]) => k === ui.tab)) ui.tab = shown[0][0];
   const body = ui.tab === "training" ? trainingTab() : ui.tab === "sleep" ? sleepTab() : ui.tab === "heart" ? heartTab() : weightTab();
-  return `${tabs([["weight", "Peso", "scale"], ["training", "Allenamento", "dumbbell"], ["sleep", "Sonno", "moon"], ["heart", "Orologio", "watch"]], ui.tab, "Progressi", "tab", "progress-panel")}${tabpanel("progress-panel", "Progressi", ui.tab, body)}`;
+  return `${tabs(shown, ui.tab, "Progressi", "tab", "progress-panel")}${tabpanel("progress-panel", "Progressi", ui.tab, body)}`;
 }
 
 // ---- modifica successiva -------------------------------------------------------------------

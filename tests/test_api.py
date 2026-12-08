@@ -106,6 +106,16 @@ def test_valid_workout_and_weight_accepted(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 200
 
 
+def test_tracking_choices_are_saved_and_validated(auth_client):
+    s = auth_client.get("/api/state").json()
+    s["data"]["features"] = {"weight": True, "sleep": False, "watch": False}
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["features"] == {"weight": True, "sleep": False, "watch": False}
+    s["data"]["features"]["steps"] = True
+    assert auth_client.put("/api/state", json=s).status_code == 422
+
+
 def test_new_install_profile_saves_with_empty_body_values(auth_client):
     """Installazione nuova: età, altezza e peso iniziale si lasciano vuoti (null), non diventano 0."""
     s = auth_client.get("/api/state").json()

@@ -150,7 +150,7 @@ export async function refreshDaily() {
     request("/api/v1/health-days"),
     standalone ? request("/api/v1/reminders") : null, // nell'app serve per ricostruire l'agenda senza rete
   ]);
-  app.agenda = agenda.items.filter(activeReminder);
+  app.agenda = agenda.items.filter((r) => activeReminder(r, app.state.features));
   app.weekly = weekly;
   app.sleep = sleep;
   app.health = health.items;
@@ -161,7 +161,7 @@ export async function refreshDaily() {
 function adoptOfflineDay(agenda, reminders) {
   const day = isoDate();
   app.today = localToday(app.today, app.state.profile.startDate, day, SCHEDULE);
-  if (agenda.date !== day && reminders) app.agenda = localAgenda(reminders.items.filter(activeReminder), day, new Date().toTimeString().slice(0, 5));
+  if (agenda.date !== day && reminders) app.agenda = localAgenda(reminders.items.filter((r) => activeReminder(r, app.state.features)), day, new Date().toTimeString().slice(0, 5));
   if (app.weekly && app.weekly.week_start !== mondayOf(day)) app.weekly = null; // riepilogo di un'altra settimana
 }
 

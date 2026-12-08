@@ -16,4 +16,13 @@ export const todayName = () => DAYS[(new Date().getDay() + 6) % 7];
 // Promemoria di funzioni uscite dal prodotto (pasti e spesa, D-049): restano nei dati, ma l'app non li mostra,
 // non apre più i loro flussi e non li programma come notifiche.
 const RETIRED_REMINDER_KINDS = new Set(["meal", "shopping"]);
-export const activeReminder = (r) => !RETIRED_REMINDER_KINDS.has(r.kind);
+
+// Cosa l'utente sceglie di seguire oltre all'allenamento (piano §3.2, D-052). Senza scelta salvata (installazioni
+// precedenti alla 1.23.4) vale tutto attivo, come prima; un'installazione nuova parte con tutto spento.
+export const OPTIONAL_TRACKING = [["weight", "Peso corporeo"], ["sleep", "Sonno"], ["watch", "Orologio (Health Connect)"]];
+export const tracks = (features, name) => features?.[name] !== false;
+const KIND_FEATURE = { weigh_in: "weight", sleep: "sleep" };
+
+/** Promemoria da mostrare e programmare: non dismesso e della cosa che l'utente segue. */
+export const activeReminder = (r, features) =>
+  !RETIRED_REMINDER_KINDS.has(r.kind) && (!KIND_FEATURE[r.kind] || tracks(features, KIND_FEATURE[r.kind]));

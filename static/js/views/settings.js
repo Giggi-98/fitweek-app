@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, PROGRAM_WEEKS, activeReminder } from "../constants.js";
+import { DAYS, OPTIONAL_TRACKING, PROGRAM_WEEKS, activeReminder, tracks } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -27,7 +27,7 @@ const ui = { tab: "general" };
 const rem = { items: null, day: (new Date().getDay() + 6) % 7 };
 
 async function loadReminders() {
-  rem.items = (await request("/api/v1/reminders")).items.filter(activeReminder); // pasti e spesa: D-049
+  rem.items = (await request("/api/v1/reminders")).items.filter((r) => activeReminder(r, app.state.features)); // D-049, D-052
 }
 
 function remindersPanel() {
@@ -55,7 +55,7 @@ function remindersPanel() {
     <details class="free"><summary>${icon("plus", "sm")}Aggiungi promemoria a ${esc(DAYS[rem.day].toLowerCase())}</summary>
       <form id="rem-new" class="stack"><div class="form-grid">
         <div class="field"><label for="rn-time">Orario</label><input id="rn-time" class="time24" name="time" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" required value="12:00"></div>
-        <div class="field"><label for="rn-type">Tipo</label><select id="rn-type" name="type">${Object.entries(REMINDER_TYPES).map(([k, v]) => `<option value="${k}">${v[2]}</option>`).join("")}</select></div>
+        <div class="field"><label for="rn-type">Tipo</label><select id="rn-type" name="type">${Object.entries(REMINDER_TYPES).filter(([, v]) => activeReminder({ kind: v[0] }, app.state.features)).map(([k, v]) => `<option value="${k}">${v[2]}</option>`).join("")}</select></div>
         <div class="field"><label for="rn-title">Titolo</label><input id="rn-title" name="title" required maxlength="120" placeholder="es. Prepara la borsa della palestra"></div>
       </div><button class="btn primary" type="submit">Aggiungi</button></form>
     </details>`)}`,
@@ -253,6 +253,9 @@ export function render() {
       `${icon("timer")}Allenamento`,
       `<form id="prefs-form" class="stack"><div class="form-grid two"><div class="field"><label for="rest">Recupero predefinito</label><select id="rest" name="restSeconds">${[60, 75, 90, 120, 150, 180].map((s) => opt(s, pr.restSeconds, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`)).join("")}</select></div><div class="field"><label for="kgstep">Incremento peso (+/−)</label><select id="kgstep" name="kgStep">${[0.5, 1, 1.25, 2, 2.5, 5].map((s) => opt(s, pr.kgStep, `${String(s).replace(".", ",")} kg`)).join("")}</select></div></div><label class="check"><input type="checkbox" name="sound" ${pr.sound ? "checked" : ""}> Suono a fine recupero (oltre alla vibrazione)</label><div class="field-row"><p class="subtle">Preferenze salvate su questo dispositivo.</p><button class="btn" type="submit">Salva preferenze</button></div></form>`,
     )}${panel(
+      `${icon("list-checks")}Cosa segui`,
+      `<form id="tracking-form" class="stack"><p class="subtle">L'allenamento c'è sempre. Il resto compare in Oggi, Progressi e promemoria solo se lo scegli; i dati già registrati restano.</p>${OPTIONAL_TRACKING.map(([k, label]) => `<label class="check"><input type="checkbox" name="${k}" ${tracks(app.state.features, k) ? "checked" : ""}> ${esc(label)}</label>`).join("")}<div class="field-row"><span></span><button class="btn" type="submit">Salva</button></div></form>`,
+    )}${panel(
       `${icon("sun-moon")}Aspetto`,
       choices([["auto", "Automatico", "sun-moon"], ["light", "Chiaro", "sun"], ["dark", "Scuro", "moon"]], theme, "Tema", "theme-set"),
     )}</div></div>`;
@@ -390,6 +393,14 @@ export async function onSubmit(form, data) {
   if (form.id === "prefs-form") {
     setPrefs({ restSeconds: num(data.restSeconds, 90), kgStep: num(data.kgStep, 2.5), sound: data.sound === "on" });
     toast("Preferenze salvate");
+    return true;
+  }
+  if (form.id === "tracking-form") {
+    app.state.features = Object.fromEntries(OPTIONAL_TRACKING.map(([k]) => [k, data[k] === "on"]));
+    if (await persistState()) {
+      toast("Scelte salvate");
+      await loadAll(); // agenda, promemoria e notifiche si rifiltrano con le nuove scelte
+    }
     return true;
   }
   if (form.id === "profile-form") {

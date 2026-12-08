@@ -4,6 +4,7 @@
 // succede nulla.
 import { app, localCopy, persistState } from "./store.js";
 import { standalone } from "./platform.js";
+import { tracks } from "./constants.js";
 import { commit, enqueue } from "./workout/queue.js";
 import { storage, uid } from "./util.js";
 import { watchSamples } from "./wear.js";
@@ -14,7 +15,7 @@ const MIN_GAP_MS = 15 * 60_000; // all'apertura e al ritorno sull'app, non più 
 const LIVE_MS = 60_000; // durante una seduta il battito si rilegge ogni minuto (con l'app aperta)
 const plugin = () => globalThis.Capacitor?.Plugins?.HealthConnect || null;
 
-export const canReadHealth = () => standalone && Boolean(plugin());
+export const canReadHealth = () => standalone && tracks(app.state?.features, "watch") && Boolean(plugin());
 /** availability: available | update_required | unavailable | unknown;
  *  granted: sleep, steps, heart_rate, resting_heart_rate, hrv, spo2, weight */
 export const healthStatus = { availability: "unknown", granted: [], last: storage.get(LAST_KEY, null), imported: null, error: null };

@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-052 — Cosa segui: peso, sonno e orologio facoltativi · Implementata (1.23.4, 2026-12-08, quinto incremento di F1)
+
+**Contesto**: il piano (§F1) vuole un'app di allenamento usabile da altri; peso, sonno e dati dall'orologio sono utili ma non per tutti.
+**Decisione**: campo `features: {weight, sleep, watch}` nel blob (`app/schemas.py`), scelto in Impostazioni → Generale → "Cosa segui". Campo assente = tutto attivo (installazioni esistenti invariate); un'installazione nuova parte con tutto spento (`initial_state()`). Una voce spenta toglie riquadri di Oggi, schede di Progressi, tipi e promemoria relativi (`activeReminder(r, features)`), scorciatoia del peso e lettura da Health Connect (`canReadHealth`). **Nessun dato viene cancellato**: i promemoria restano salvati, i dati restano nel backup e ricompaiono riattivando.
+**Alternative scartate**: interruttori per singolo promemoria (già esistenti, non bastano a togliere le viste); cancellare i dati allo spegnimento (viola la regola 1).
+**Verifica**: pytest e JS (`tracks`, `activeReminder`, valore predefinito e validazione), e2e `ux` (spegnimento dal pannello). `scripts/e2e.sh` attiva le tre voci sul server di prova per gli altri file.
+
 ## D-051 — Server: scritture alimentari rifiutate, letture conservate, nessun servizio esterno · Implementata (1.23.3, 2026-12-08, quarto incremento di F1)
 
 Contesto: piano §3.1 ("non mantenere nascosti moduli alimentari completi") e §9.5 ("rifiuto chiaro delle scritture incompatibili" dei client vecchi). L'app 1.22 installata sul telefono chiede all'avvio, in un solo `Promise.all`, abituali, catalogo, diario e spese: se una di queste letture fallisse non si aprirebbe più, nemmeno per proporre l'aggiornamento.

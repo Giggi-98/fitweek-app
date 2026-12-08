@@ -1,5 +1,5 @@
 // Oggi: cosa fare adesso (allenamento + linea del tempo live) e come sta andando la settimana.
-import { DAYS, DAYSHORT, GYM, ROUTINES } from "../constants.js";
+import { DAYS, DAYSHORT, GYM, ROUTINES, tracks } from "../constants.js";
 import { icon } from "../icons.js";
 import { ring } from "../motion.js";
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
@@ -77,17 +77,19 @@ function tiles() {
   const avgPrev = prev.length ? prev.reduce((s, x) => s + num(x.weight), 0) / prev.length : null;
   const delta = last && avgPrev ? last.weight - avgPrev : null;
   const night = app.sleep.items.find((n) => n.date === app.today.date);
-  return `<div class="tiles dash-stats">
+  const sleepOn = tracks(app.state.features, "sleep"), weightOn = tracks(app.state.features, "weight");
+  if (!sleepOn && !weightOn) return "";
+  return `<div class="tiles dash-stats">${sleepOn ? `
     <button type="button" class="metric tile" data-sleep aria-label="${night ? "Modifica il sonno di stanotte" : "Registra il sonno di stanotte"}">
       <div class="metric-label">${icon("moon", "sm")}Sonno</div>
       <div class="metric-value">${night ? esc(fmtDuration(night.duration_min)) : "—"}</div>
       <div class="metric-sub">${night ? `${esc(night.bed_time)} → ${esc(night.wake_time)}${night.deep_min != null ? ` · profondo ${esc(fmtDuration(night.deep_min))}` : ""}${night.source === "health_connect" ? " · dall'orologio" : ""}` : "tocca per registrare stanotte"}</div>
-    </button>
+    </button>` : ""}${weightOn ? `
     <button type="button" class="metric tile" data-weigh aria-label="Registra il peso">
       <div class="metric-label">${icon("scale", "sm")}Peso</div>
       <div class="metric-value">${last ? `<span data-count="${last.weight}" data-decimals="1">${fmtNum(last.weight)}</span><small> kg</small>` : "—"}</div>
       <div class="metric-sub">${delta == null ? (last ? esc(fmtDate(last.date)) : "tocca per la prima pesata") : `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${fmtNum(Math.abs(delta))} sulla media precedente`}</div>
-    </button>
+    </button>` : ""}
   </div>`;
 }
 
@@ -177,7 +179,7 @@ function week() {
     <div class="wk-days">${days}</div>
     <div class="metrics">
       <div class="metric"><div class="metric-label">Allenamenti</div><div class="metric-value"><span data-count="${t.workouts_done}">${t.workouts_done}</span><small>/${t.workouts_planned}</small></div><div class="metric-sub">${t.sets_done}/${t.sets_planned} serie · W${esc(w.program_week)}</div></div>
-      <div class="metric"><div class="metric-label">Sonno <span class="badge-calc">media</span></div><div class="metric-value">${sleep.nights ? esc(fmtDuration(sleep.duration_avg_min)) : "—"}</div><div class="metric-sub">${sleep.nights ? `a letto verso le ${esc(sleep.bedtime_avg)} · ${sleep.nights} ${sleep.nights === 1 ? "notte" : "notti"}` : "nessuna notte registrata"}</div></div>
+      ${tracks(app.state.features, "sleep") ? `<div class="metric"><div class="metric-label">Sonno <span class="badge-calc">media</span></div><div class="metric-value">${sleep.nights ? esc(fmtDuration(sleep.duration_avg_min)) : "—"}</div><div class="metric-sub">${sleep.nights ? `a letto verso le ${esc(sleep.bedtime_avg)} · ${sleep.nights} ${sleep.nights === 1 ? "notte" : "notti"}` : "nessuna notte registrata"}</div></div>` : ""}
     </div>
   </section>`;
 }

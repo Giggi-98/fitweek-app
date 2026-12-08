@@ -13,6 +13,7 @@ import { mountCharts } from "./chart.js";
 import { openReminder, openWeighIn, startReminders } from "./reminders.js";
 import { initNative } from "./native.js";
 import { $, $$, fmtDate, normalizeTime } from "./util.js";
+import { tracks } from "./constants.js";
 import { icon } from "./icons.js";
 import { enter, transition } from "./motion.js";
 import * as dashboard from "./views/dashboard.js";
@@ -208,7 +209,7 @@ function renderWhenIdle() {
 function openShortcut(action) {
   if (!app.state) return;
   if (action === "training") location.hash = "#training";
-  else if (action === "weight") openWeighIn();
+  else if (action === "weight" && tracks(app.state.features, "weight")) openWeighIn();
   else location.hash = "#dashboard";
 }
 

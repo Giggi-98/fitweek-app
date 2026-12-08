@@ -195,6 +195,21 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   asked = await restoreWith(full, false);
   check('ripristino di un backup completo: la conferma non parla di dati che restano', /SOSTITUISCE/.test(asked) && !/RESTANO/.test(asked) && /copia di tutti i dati attuali/.test(asked), asked.replace(/\n/g, ' ').slice(0, 120));
 
+  // D-052: spegnendo sonno e peso in "Cosa segui" spariscono riquadri e schede, i dati restano
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  await page.uncheck('#tracking-form [name=sleep]');
+  await page.uncheck('#tracking-form [name=weight]');
+  await page.click('#tracking-form button[type=submit]');
+  await saved();
+  const f = (await api('/api/state')).data.features;
+  await page.click('.bottom-nav [data-view=dashboard]');
+  const tilesOff = (await page.locator('[data-sleep]').count()) === 0;
+  await page.click('.bottom-nav [data-view=progress]');
+  await page.waitForSelector('[data-tab][aria-controls=progress-panel]');
+  const progressTabs = await page.locator('[data-tab][aria-controls=progress-panel]').evaluateAll((els) => els.map((e) => e.dataset.tab));
+  check('Cosa segui: sonno e peso spenti tolgono riquadri e schede, l\'orologio resta', same(f, { weight: false, sleep: false, watch: true }) && tilesOff && same(progressTabs, ['training', 'heart']), JSON.stringify([f, progressTabs]));
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

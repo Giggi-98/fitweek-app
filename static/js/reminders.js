@@ -157,7 +157,7 @@ async function tick() {
   if (!app.state || document.visibilityState !== "visible") return;
   try {
     const ag = await request("/api/v1/agenda");
-    app.agenda = ag.items.filter(activeReminder);
+    app.agenda = ag.items.filter((r) => activeReminder(r, app.state.features));
   } catch {
     return; // offline o sessione scaduta: riprova al prossimo giro
   }

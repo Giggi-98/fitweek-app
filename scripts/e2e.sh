@@ -32,6 +32,9 @@ for test in tests/e2e/${E2E_ONLY:-*}.e2e.js; do   # E2E_ONLY=native per un solo 
   docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" -e APP_PASSWORD="$E2E_PASSWORD" -e APP_ORIGINS="$E2E_APP_URL" "${APK_MOUNT[@]}" \
     -e SESSION_SECRET="$(openssl rand -hex 32)" -e DB_PATH=/tmp/e2e.sqlite fitweek:test >/dev/null
   for _ in $(seq 1 30); do curl -sf "$E2E_URL/api/health" >/dev/null && break; sleep 0.5; done
+  # Un'installazione nuova segue solo l'allenamento (D-052): i test partono con peso, sonno e orologio attivi,
+  # come dopo la scelta in Impostazioni → Cosa segui (ux.e2e.js prova a spegnerli).
+  python3 scripts/e2e-features.py "$E2E_URL" "$E2E_PASSWORD"
   # La creazione del container cambia le interfacce di rete dell'host: Chromium annulla i caricamenti in corso
   # (net::ERR_NETWORK_CHANGED) e la pagina resta sul caricamento. Si aspetta che la rete si assesti.
   sleep 3

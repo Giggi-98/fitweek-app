@@ -206,3 +206,12 @@ def test_upgraded_install_keeps_getting_the_legacy_seeds(tmp_path):
     counts = [c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("reminders", "meal_templates", "foods")]
     c.close()
     assert all(n > 0 for n in counts)
+
+
+def test_new_install_tracks_only_training_until_the_user_chooses(tmp_path):
+    """D-052: un'installazione nuova non segue peso, sonno né orologio; una esistente non ha la scelta (= tutto attivo)."""
+    run_migrations(tmp_path / "n.sqlite", tmp_path / "b1")
+    assert db_state(tmp_path / "n.sqlite")[1]["features"] == {"weight": False, "sleep": False, "watch": False}
+    legacy_db(tmp_path / "l.sqlite")
+    run_migrations(tmp_path / "l.sqlite", tmp_path / "b2")
+    assert "features" not in db_state(tmp_path / "l.sqlite")[1]

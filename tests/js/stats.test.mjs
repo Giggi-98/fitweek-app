@@ -94,3 +94,13 @@ test("coda: errori passeggeri da ritentare, errori del client da scartare", () =
   for (const s of [0, 408, 429, 500, 502, 503]) assert.equal(isTransient(s), true, String(s));
   for (const s of [400, 404, 409, 422]) assert.equal(isTransient(s), false, String(s));
 });
+
+test("cosa segue l'utente: senza scelta tutto attivo; promemoria di peso e sonno solo se li segue (D-052)", async () => {
+  const { activeReminder, tracks } = await import("../../static/js/constants.js");
+  assert.equal(tracks(undefined, "weight"), true);
+  assert.equal(tracks(null, "sleep"), true);
+  assert.equal(tracks({ weight: false }, "weight"), false);
+  const off = { weight: false, sleep: false, watch: false };
+  assert.deepEqual(["weigh_in", "sleep", "workout", "custom", "meal"].map((kind) => activeReminder({ kind }, off)), [false, false, true, true, false]);
+  assert.deepEqual(["weigh_in", "sleep", "meal"].map((kind) => activeReminder({ kind })), [true, true, false]);
+});

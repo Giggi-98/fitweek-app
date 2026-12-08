@@ -130,8 +130,16 @@ class InventoryItem(Strict):
     expiry: OptIsoDate = ""
 
 
+class Features(Strict):
+    """Cosa l'utente segue oltre all'allenamento (D-052). Assente = tutto attivo (installazioni precedenti)."""
+    weight: bool = True
+    sleep: bool = True
+    watch: bool = True
+
+
 class AppState(Strict):
     profile: Profile
+    features: Optional[Features] = None
     routines: dict[Key, list[Exercise]] = Field(max_length=20)
     workouts: list[Workout] = Field(max_length=10_000)
     # Esercizi usati in passato e non più in una giornata (tolti, sostituiti, usati solo in una seduta):
