@@ -141,6 +141,8 @@ class AppState(Strict):
     profile: Profile
     features: Optional[Features] = None
     # Giorno della settimana ("0" = lunedì) → giornata; assente = calendario dell'autore (D-053).
+    # Durata del programma in settimane (D-055); assente = 8, la scheda dell'autore.
+    programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
     # Rotazione libera (D-054): ogni giorno propone la giornata dopo l'ultima fatta; il calendario conta le sedute.
     rotation: Optional[bool] = None
     schedule: Optional[dict[Literal["0", "1", "2", "3", "4", "5", "6"], Key]] = None

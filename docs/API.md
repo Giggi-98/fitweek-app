@@ -45,7 +45,7 @@ Tutte richiedono login; le scritture verificano `Origin`. Errori di validazione:
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/v1/today` | `{date, weekday, routine, program_week, program_weeks, active_session, done_today[]}` (fuso Europe/Rome) |
+| GET | `/api/v1/today` | `{date, weekday, routine, program_week, program_weeks, program_over, active_session, done_today[]}` (fuso Europe/Rome; `routine` dal calendario `schedule` o, con `rotation`, quella dopo l'ultima seduta conclusa; `program_weeks` = `programWeeks` o 8; `program_over` = programma finito; D-053–D-055) |
 | PUT | `/api/v1/program-week` | `{week}` → sposta `profile.startDate` (lunedì) e incrementa la versione del blob |
 | GET | `/api/v1/workout-sessions?routine=&status=&limit=` | sedute non eliminate, più recenti prima, con `sets[]` |
 | GET | `/api/v1/workout-sessions/{id}` | 404 se assente/eliminata |

@@ -199,3 +199,22 @@ def test_rotation_proposes_the_routine_after_the_last_one_done(auth_client):
     new_session(auth_client, "s-a", "A", d=date.today().isoformat())
     auth_client.patch("/api/v1/workout-sessions/s-a", json={"status": "done"})
     assert auth_client.get("/api/v1/today").json()["routine"] == "A"  # fatta oggi: oggi resta la sua giornata
+
+
+def test_chosen_program_length_and_its_end_are_reported(auth_client):
+    """D-055: la durata la sceglie l'utente; finito il programma, /today lo dice invece di tacere."""
+    from datetime import date, timedelta
+    s = auth_client.get("/api/state").json()
+    s["data"]["programWeeks"] = 4
+    s["data"]["profile"]["startDate"] = (date.today() - timedelta(weeks=3)).isoformat()
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    t = auth_client.get("/api/v1/today").json()
+    assert (t["program_weeks"], t["program_week"], t["program_over"]) == (4, 4, False)
+    s = auth_client.get("/api/state").json()
+    s["data"]["profile"]["startDate"] = (date.today() - timedelta(weeks=4)).isoformat()
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    t = auth_client.get("/api/v1/today").json()
+    assert (t["program_week"], t["program_over"]) == (4, True)
+    for bad in (0, 53):
+        s["data"]["programWeeks"] = bad
+        assert auth_client.put("/api/state", json=s).status_code == 422

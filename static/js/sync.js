@@ -171,7 +171,8 @@ export function localToday(cached, startIso, todayIso, schedule) {
   const weekday = weekdayOf(todayIso);
   return {
     ...cached, date: todayIso, weekday, routine: schedule[weekday] ?? null,
-    program_week: programWeek(startIso, todayIso, cached.program_weeks || 8), done_today: [],
+    program_week: programWeek(startIso, todayIso, cached.program_weeks || 8),
+    program_over: dayNumber(todayIso) - dayNumber(startIso) >= (cached.program_weeks || 8) * 7, done_today: [],
   };
 }
 

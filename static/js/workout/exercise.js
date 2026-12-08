@@ -3,7 +3,7 @@
 // Le regole sono in program.js e calc.js; qui si salva lo stato e si disegna.
 import { request } from "../api.js";
 import { lineChart, mountCharts } from "../chart.js";
-import { PROGRAM_WEEKS } from "../constants.js";
+import { weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
@@ -96,7 +96,7 @@ export function openExerciseEditor(routine, ex) {
   const list = app.state.routines[routine];
   const inRoutine = list.some((e) => e.id === ex.id);
   const fromPdf = originalProgram()?.[routine]?.find((e) => e.id === ex.id) || null;
-  const sets = Array.from({ length: PROGRAM_WEEKS }, (_, w) => plannedSets(ex, w + 1));
+  const sets = Array.from({ length: weeksOf(app.state) }, (_, w) => plannedSets(ex, w + 1));
   const field = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
   const option = (value, label, selected) => `<option value="${esc(value)}" ${selected ? "selected" : ""}>${esc(label)}</option>`;
   openModal(
@@ -174,7 +174,7 @@ export function openPicker({ title, hint = "", exclude = [], onPick }) {
       if (t.dataset.m !== "new") return false;
       const name = $("#xp-name").value.trim();
       if (!name) return toast("Scrivi il nome dell'esercizio"), false;
-      return !onPick({ id: `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`, name, reps: NEW_REPS, sets: Array(PROGRAM_WEEKS).fill(NEW_SETS), video: "" }, true);
+      return !onPick({ id: `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`, name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
     },
   );
 }

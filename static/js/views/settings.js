@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, OPTIONAL_TRACKING, PROGRAM_WEEKS, activeReminder, scheduleOf, tracks } from "../constants.js";
+import { DAYS, OPTIONAL_TRACKING, activeReminder, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -257,7 +257,7 @@ export function render() {
       `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
     )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
-      `<form id="program-form" class="stack"><div class="field-row"><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: PROGRAM_WEEKS }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div><button class="btn" type="submit">Aggiorna</button></div><p class="subtle">Avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}). Cambiarla qui sposta la data di inizio.</p></form>${scheduleForm()}`,
+      `<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${scheduleForm()}`,
       standalone ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
     )}${panel(
       `${icon("timer")}Allenamento`,
@@ -392,9 +392,15 @@ export async function onSubmit(form, data) {
   }
   if (form.id === "program-form") {
     try {
-      await request("/api/v1/program-week", { method: "PUT", body: { week: num(data.week, 1) } });
+      const weeks = Math.min(52, Math.max(1, Math.round(num(data.weeks, weeksOf(app.state)))));
+      if (weeks !== weeksOf(app.state)) {
+        app.state.programWeeks = weeks;
+        await persistState();
+      }
+      const week = Math.min(weeks, num(data.week, 1));
+      await request("/api/v1/program-week", { method: "PUT", body: { week } });
       await loadAll();
-      toast(`Settimana ${num(data.week)} impostata`);
+      toast(`Programma di ${weeks} settimane, settimana ${week}`);
     } catch (e) {
       toast("Non riuscito: " + e.message);
     }

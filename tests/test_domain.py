@@ -43,3 +43,11 @@ def test_next_in_rotation():
     assert domain.next_in_rotation(["A", "B", "C"], "C") == "A"
     assert domain.next_in_rotation(["A", "B"], "Z") == "A"  # giornata tolta dalla scheda: si riparte
     assert domain.next_in_rotation([], "A") is None
+
+
+def test_program_length_and_end():
+    assert domain.weeks_of({}) == 8 and domain.weeks_of({"programWeeks": 4}) == 4
+    start = date(2026, 11, 2)
+    assert not domain.program_over(start, date(2026, 11, 29), 4)  # ultimo giorno della settimana 4
+    assert domain.program_over(start, date(2026, 11, 30), 4)
+    assert domain.program_week(start, date(2026, 12, 20), 4) == 4

@@ -129,3 +129,13 @@ test("rotazione: ogni giorno la giornata dopo l'ultima fatta, come il server (D-
   assert.deepEqual(Object.values(plan), Array(7).fill("C"));
   assert.deepEqual(dayPlan({ routines: { A: [] } }, sessions), DEFAULT_SCHEDULE);
 });
+
+test("durata del programma: senza scelta 8 settimane; senza rete la fine si ricalcola (D-055)", async () => {
+  const { weeksOf } = await import("../../static/js/constants.js");
+  const { localToday } = await import("../../static/js/sync.js");
+  assert.equal(weeksOf({}), 8);
+  assert.equal(weeksOf({ programWeeks: 5 }), 5);
+  const cached = { date: "2026-11-29", program_weeks: 4, program_week: 4, program_over: false, done_today: [] };
+  const t = localToday(cached, "2026-11-02", "2026-11-30", {});
+  assert.deepEqual([t.program_week, t.program_over], [4, true]);
+});

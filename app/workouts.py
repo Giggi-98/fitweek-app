@@ -115,7 +115,8 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         d = today()
         with connect(settings.db_path) as c:
             state = read_state(c)
-            week = domain.program_week(date.fromisoformat(state["profile"]["startDate"]), d)
+            start, weeks = date.fromisoformat(state["profile"]["startDate"]), domain.weeks_of(state)
+            week = domain.program_week(start, d, weeks)
             active = load_sessions(c, "AND status='in_progress'", (), 1)
             done_today = load_sessions(c, "AND date=? AND status='done'", (d.isoformat(),), 5)
             if state.get("rotation"):  # D-054: la giornata non dipende dal giorno della settimana
@@ -130,7 +131,8 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             "weekday": d.weekday(),
             "routine": routine,
             "program_week": week,
-            "program_weeks": domain.PROGRAM_WEEKS,
+            "program_weeks": weeks,
+            "program_over": domain.program_over(start, d, weeks),
             "active_session": active[0] if active else None,
             "done_today": done_today,
         }

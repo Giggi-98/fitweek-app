@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-055 — Durata del programma scelta dall'utente, fine dichiarata · Implementata (1.24.2, 2026-12-08, terzo incremento di F3)
+
+**Contesto**: le 8 settimane della scheda dell'autore erano una costante (`PROGRAM_WEEKS`); finito il programma l'app ripeteva l'ultima settimana senza dirlo, cosa che il piano (§5.3) esclude.
+**Decisione**: `programWeeks` nel blob (1–52, assente = 8), scelto in Impostazioni → Programma insieme alla settimana attuale. Server (`domain.weeks_of`, `/today`, riepilogo settimanale), telefono (`weeksOf`, copia locale) ed editor della scheda (serie per settimana) la usano. `/api/v1/today` aggiunge `program_over` (ricalcolato anche senza rete in `localToday`): finito il programma Palestra lo dice e indica dove ricominciare o allungarlo. Le serie previste oltre l'ultima settimana compilata restano quelle dell'ultima (`planned_sets`, invariato).
+**Limiti**: niente pausa del programma né scelta guidata a fine ciclo (ripeti, nuova revisione, cambia programma): prossimi incrementi.
+**Verifica**: pytest (`weeks_of`, `program_over`, `/today` con 4 settimane prima e dopo la fine, 0 e 53 rifiutati), JS (`weeksOf`, fine ricalcolata senza rete), e2e `ux` (durata dal pannello, settimane in Impostazioni e Palestra).
+
 ## D-054 — Rotazione libera · Implementata (1.24.1, 2026-12-08, secondo incremento di F3)
 
 **Contesto**: piano §5.3: chi non ha giorni fissi deve poter fare la giornata successiva quando va in palestra, senza che il giorno della settimana decida al posto suo.

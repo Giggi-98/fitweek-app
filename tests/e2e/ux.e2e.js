@@ -188,9 +188,9 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('ripristino di un backup vecchio: la conferma elenca cosa viene sostituito e cosa resta', /SOSTITUISCE/.test(asked) && /sedute e serie/.test(asked) && /RESTANO come sono ora/.test(asked) && /diario dei pasti/.test(asked) && /sonno/.test(asked), asked.replace(/\n/g, ' ').slice(0, 160));
   check('ripristino annullato: nulla è cambiato', (await api('/api/backup')).meal_logs.length === mealsBefore);
   asked = await restoreWith(legacy, true);
-  await page.waitForSelector('#toast:not(.hidden)');
-  for (let i = 0; i < 100 && !/Backup ripristinato/.test(await page.textContent('#toast')); i++) await page.waitForTimeout(50);
-  const done = await page.textContent('#toast');
+  // attesa con diagnosi: se l'avviso non arriva, il controllo dice cosa c'era a schermo invece di scadere muto
+  for (let i = 0; i < 300 && !/Backup ripristinato|Ripristino rifiutato/.test(await page.textContent('#toast')); i++) await page.waitForTimeout(100);
+  const done = `${await page.textContent('#toast')}${asked ? '' : ' [nessuna conferma chiesta]'}${(await page.locator('#modal[open]').count()) ? ' [finestra aperta: ' + (await page.textContent('#modal')).slice(0, 80) + ']' : ''}`;
   check('ripristino di un backup vecchio: il diario dei pasti resta e il messaggio lo dice', /Non toccati: .*diario dei pasti/.test(done) && (await api('/api/backup')).meal_logs.length === mealsBefore, done);
   asked = await restoreWith(full, false);
   check('ripristino di un backup completo: la conferma non parla di dati che restano', /SOSTITUISCE/.test(asked) && !/RESTANO/.test(asked) && /copia di tutti i dati attuali/.test(asked), asked.replace(/\n/g, ' ').slice(0, 120));
@@ -236,6 +236,20 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.click('[data-tab=training]');
   const rotHead = await page.textContent('.cons-head');
   check('Rotazione libera: salvata, oggi propone la prima giornata e la costanza conta le sedute', same(rot, [true, 'A']) && /in rotazione/.test(rotHead), JSON.stringify([rot, rotHead]));
+
+  // D-055: la durata del programma si sceglie; settimane proposte e /today la seguono
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  await page.fill('#prog-weeks', '4');
+  await page.selectOption('#prog-week', '2');
+  await page.click('#program-form button[type=submit]');
+  for (let i = 0; i < 200 && !/Programma di 4/.test(await page.textContent('#toast')); i++) await page.waitForTimeout(50);
+  const t4 = await api('/api/v1/today');
+  const weekOptions = await page.locator('#prog-week option').count();
+  await page.click('.bottom-nav [data-view=training]');
+  await page.waitForSelector('.week-chips [data-pick-week]');
+  const chips = await page.locator('.week-chips [data-pick-week]').count();
+  check('Durata del programma: 4 settimane ovunque, settimana scelta mantenuta', same([t4.program_weeks, t4.program_week, t4.program_over, weekOptions], [4, 2, false, 4]) && chips === 4, JSON.stringify([t4.program_weeks, t4.program_week, weekOptions, chips]));
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();

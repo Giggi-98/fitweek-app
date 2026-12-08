@@ -1,7 +1,7 @@
 """Regole di dominio pure (senza I/O), testate in tests/test_domain.py."""
 from datetime import date, timedelta
 
-PROGRAM_WEEKS = 8
+PROGRAM_WEEKS = 8  # durata della scheda dell'autore: vale finché l'utente non ne sceglie una (`programWeeks`, D-055)
 # Giorno della settimana (lunedì=0) → giornata della scheda. Fonte: routine dell'utente (CLAUDE.md).
 # Calendario dell'autore (lun A, mer B, ven C): vale finché l'utente non ne sceglie uno (`schedule` nel blob, D-053).
 DEFAULT_SCHEDULE = {0: "A", 2: "B", 4: "C"}
@@ -14,6 +14,15 @@ def program_week(start: date, today: date, weeks: int = PROGRAM_WEEKS) -> int:
     """
     elapsed = (today - start).days
     return min(weeks, max(1, elapsed // 7 + 1))
+
+
+def weeks_of(state: dict) -> int:
+    return state.get("programWeeks") or PROGRAM_WEEKS
+
+
+def program_over(start: date, today: date, weeks: int) -> bool:
+    """Il programma è finito: da qui in poi si ripete l'ultima settimana, e l'app lo dice (piano §5.3)."""
+    return (today - start).days >= weeks * 7
 
 
 def start_date_for_week(week: int, today: date) -> date:
