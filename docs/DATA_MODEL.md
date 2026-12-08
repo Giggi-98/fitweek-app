@@ -18,6 +18,7 @@ Struttura del JSON (da `seed.py` e `app.js`). Nessuna validazione server oltre l
 |---|---|---|
 | `schedule` | object | giorno della settimana (`"0"` = lunedì … `"6"`) → chiave di `routines` (dalla 1.24.0, D-053); assente = lun A, mer B, ven C; `{}` = nessun giorno fisso |
 | `profile.pausedSince` | data | programma in pausa da quel giorno (dalla 1.24.3, D-056); alla ripresa `startDate` avanza dei giorni di pausa e il campo torna `null` |
+| `profile.keepLastWeek` | bool | finito il programma, l'utente ha scelto di continuare con l'ultima settimana (dalla 1.24.4, D-057) |
 | `programWeeks` | int | durata del programma, 1–52 (dalla 1.24.2, D-055); assente = 8 |
 | `rotation` | bool | rotazione libera (dalla 1.24.1, D-054): la giornata di oggi è quella dopo l'ultima seduta conclusa; assente = calendario |
 | `features` | object | `weight, sleep, watch` (bool, dalla 1.23.4, D-052): cosa segue l'utente oltre all'allenamento; assente = tutto attivo, un'installazione nuova parte con tutto falso |

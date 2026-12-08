@@ -28,7 +28,7 @@ settings.applyTheme();
 
 const VIEWS = {
   dashboard: { title: "Oggi", mod: dashboard, eyebrow: () => fmtDate(app.today?.date || "") },
-  training: { title: "Palestra", mod: training, eyebrow: () => `Settimana ${app.today?.program_week ?? ""} di 8` },
+  training: { title: "Palestra", mod: training, eyebrow: () => `Settimana ${app.today?.program_week ?? ""} di ${app.today?.program_weeks ?? ""}${app.today?.paused ? " · in pausa" : ""}` },
   progress: { title: "Progressi", mod: progress },
   settings: { title: "Impostazioni", mod: settings },
 };

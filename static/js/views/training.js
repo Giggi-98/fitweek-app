@@ -1,9 +1,10 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
 import { CARDIO_MIN, ROUTINES, cardioBpm, routineDays, scheduleOf, weeksOf } from "../constants.js";
+import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
 import { standalone } from "../platform.js";
-import { app, persistState, refreshWorkouts } from "../store.js";
+import { app, loadAll, persistState, refreshWorkouts } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
@@ -188,7 +189,7 @@ function renderStart() {
   </section>
   ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>Giorno ${esc(routine)} già completato oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
   ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
-  ${t.program_over ? `<div class="inline-note">${icon("info")}<div>Il programma di ${t.program_weeks} settimane è finito: le sedute ripetono l'ultima settimana. Per ricominciare o allungarlo vai in Impostazioni → Programma.</div></div>` : ""}
+  ${t.program_over ? programEndNote(t) : ""}
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
     ${choices(Object.keys(ROUTINES).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
@@ -758,7 +759,29 @@ function editProgram(t) {
 }
 
 // ---- eventi (chiamati da main.js) --------------------------------------------------------
+// ---- fine del programma (D-057): la scelta è dell'utente, l'app non ripete l'ultima settimana in silenzio ----
+const EXTEND_WEEKS = 4;
+
+function programEndNote(t) {
+  const length = `${t.program_weeks} ${t.program_weeks === 1 ? "settimana" : "settimane"}`;
+  if (app.state.profile.keepLastWeek) {
+    return `<div class="inline-note">${icon("info")}<div>Programma di ${length} finito: continui con l'ultima settimana.</div><button class="btn small" type="button" data-program-end="ask">Cambia</button></div>`;
+  }
+  return `<div class="inline-note">${icon("trophy")}<div><strong>Programma di ${length} finito.</strong> Come vuoi continuare?
+    <div class="stack program-end"><button class="btn primary" type="button" data-program-end="restart">Ricomincia dalla settimana 1</button><button class="btn" type="button" data-program-end="extend">Allunga di ${EXTEND_WEEKS} settimane</button><button class="btn" type="button" data-program-end="continue">Continua con l'ultima settimana</button></div></div></div>`;
+}
+
+async function chooseProgramEnd(choice) {
+  const p = app.state.profile;
+  p.keepLastWeek = choice === "continue" ? true : null;
+  if (choice === "extend") app.state.programWeeks = Math.min(52, weeksOf(app.state) + EXTEND_WEEKS);
+  await persistState();
+  if (choice === "restart") await request("/api/v1/program-week", { method: "PUT", body: { week: 1 } });
+  if (choice === "restart" || choice === "extend") await loadAll();
+}
+
 export async function onClick(t) {
+  if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {
     const routine = ui.routine || app.today.routine || "A";
     startSession(routine, ui.week || app.today.program_week);

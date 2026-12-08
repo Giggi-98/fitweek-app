@@ -234,3 +234,14 @@ def test_paused_program_keeps_its_week_and_proposes_no_day(auth_client):
     s = auth_client.get("/api/state").json()
     s["data"]["profile"]["pausedSince"] = "2026-02-30"
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_choice_to_continue_after_the_end_is_saved(auth_client):
+    """D-057: "continua con l'ultima settimana" è una scelta salvata dell'utente, non un default silenzioso."""
+    s = auth_client.get("/api/state").json()
+    s["data"]["profile"]["keepLastWeek"] = True
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    assert auth_client.get("/api/state").json()["data"]["profile"]["keepLastWeek"] is True
+    s = auth_client.get("/api/state").json()
+    s["data"]["profile"]["keepLastWeek"] = "forse"
+    assert auth_client.put("/api/state", json=s).status_code == 422

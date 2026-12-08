@@ -156,6 +156,12 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-057 — Fine del programma: la scelta è dell'utente · Implementata (1.24.4, 2026-12-08, quinto incremento di F3)
+
+**Contesto**: piano §5.3: alla fine del ciclo l'utente decide come continuare; l'app non applica per sempre l'ultima settimana senza dirlo.
+**Decisione**: finito il programma (`program_over`), Palestra chiede come continuare: "Ricomincia dalla settimana 1" (settimana impostata come da Impostazioni), "Allunga di 4 settimane" (`programWeeks` + 4, massimo 52) o "Continua con l'ultima" (`profile.keepLastWeek = true`, che riduce l'avviso a una riga con "Cambia"). Ricominciare o allungare azzera `keepLastWeek`. Nuova revisione e cambio di programma arrivano con i programmi generici.
+**Verifica**: pytest (`keepLastWeek` salvato e validato), e2e `ux` (le tre scelte e il loro effetto su `/today`).
+
 ## D-056 — Pausa del programma · Implementata (1.24.3, 2026-12-08, quarto incremento di F3)
 
 **Contesto**: piano §5.3: una vacanza o un infortunio non devono far avanzare le settimane (e i carichi previsti) solo perché è passato del tempo.

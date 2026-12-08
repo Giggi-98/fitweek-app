@@ -268,6 +268,38 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const p2 = await api('/api/v1/today');
   check('Pausa del programma: ferma e riprende dalla stessa settimana, Palestra lo dice', same([p1.paused, p1.routine, p1.program_week, p2.paused, p2.program_week], [true, null, 2, false, 2]) && note, JSON.stringify([p1.paused, p1.routine, p1.program_week, p2.paused, p2.program_week, note]));
 
+  // D-057: a fine programma Palestra chiede come continuare; ogni scelta ha il suo effetto
+  const endProgram = async () => {
+    const st = await api('/api/state');
+    st.data.programWeeks = 1;
+    st.data.profile.startDate = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+    await api('/api/state', 'PUT', st);
+    await page.reload();
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.click('.bottom-nav [data-view=training]');
+    await page.waitForSelector('[data-program-end]');
+  };
+  await endProgram();
+  await page.locator('[data-program-end=restart]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/ux-program-end.png` });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('[data-program-end=restart]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/ux-program-end-wide.png` });
+  const eyebrow = await page.textContent('#page-eyebrow');
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.click('[data-program-end=continue]');
+  await page.waitForSelector('[data-program-end=ask]');
+  const kept = (await api('/api/state')).data.profile.keepLastWeek;
+  await page.click('[data-program-end=ask]');
+  await page.click('[data-program-end=extend]');
+  await page.waitForSelector('[data-program-end]', { state: 'detached' });
+  const ext = await api('/api/v1/today');
+  await endProgram();
+  await page.click('[data-program-end=restart]');
+  await page.waitForSelector('[data-program-end]', { state: 'detached' });
+  const rst = await api('/api/v1/today');
+  check('Fine del programma: continua, allunga e ricomincia fanno ciò che dicono', /di 1$/.test(eyebrow.trim()) && kept === true && same([ext.program_weeks, ext.program_over], [5, false]) && same([rst.program_week, rst.program_over], [1, false]), JSON.stringify([eyebrow, kept, ext.program_weeks, ext.program_over, rst.program_week, rst.program_over]));
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

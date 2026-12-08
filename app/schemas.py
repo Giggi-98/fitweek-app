@@ -50,6 +50,7 @@ class Profile(Strict):
     week: int = Field(ge=1, le=52)
     startDate: IsoDate
     pausedSince: Optional[IsoDate] = None  # programma in pausa da questo giorno (D-056)
+    keepLastWeek: Optional[bool] = None  # finito il programma, l'utente ha scelto di continuare con l'ultima settimana (D-057)
     gymDays: list[Text(20)] = Field(default_factory=list, max_length=7)
     notes: Text(5000) = ""
     # Riferimenti giornalieri scelti dall'utente (mai calcolati né prescritti dall'app).
