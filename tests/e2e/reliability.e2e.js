@@ -13,6 +13,14 @@ const STATE = '**/api/state';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'], timezoneId: 'Europe/Rome', locale: 'it-IT' });
   const page = await ctx.newPage();
+  // Diagnosi del blocco raro dopo l'uscita (pagina ferma su "Caricamento…" dopo il ricaricamento): richieste in
+  // sospeso, navigazioni, moduli arrivati e stato della pagina, stampati solo se il test si ferma.
+  global.__pending = new Map(); global.__nav = [];
+  page.on('request', (r) => global.__pending.set(r, `${r.method()} ${r.url()}`));
+  page.on('requestfinished', (r) => { global.__pending.delete(r); global.__nav.push(`ok ${r.method()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+  page.on('requestfailed', (r) => { global.__pending.delete(r); global.__nav.push(`FAILED ${r.method()} ${r.url().replace(/^https?:\/\/[^/]+/, '')} ${r.failure()?.errorText}`); });
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) global.__nav.push(`${new Date().toISOString().slice(11, 23)} ${f.url()}`); });
+  page.on('console', (m) => global.__nav.push(`console ${m.type()}: ${m.text().slice(0, 120)}`));
   global.__page = page;
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -273,6 +281,12 @@ const STATE = '**/api/state';
 })().catch(async (e) => {
   console.log(out.join('\n'));
   console.log('ERROR', e.message.split('\n')[0]);
+  console.log('DIAG pending:', [...(global.__pending?.values() || [])].join(' | '));
+  const nav = global.__nav || [];
+  const lastNav = nav.map((x, i) => [x, i]).filter(([x]) => /^\d\d:/.test(x)).pop()?.[1] ?? 0;
+  console.log('DIAG after-last-nav:', nav.slice(lastNav).filter((x) => !/^ok GET \/static\/js\//.test(x)).join(' || '));
+  console.log('DIAG modules-loaded:', nav.slice(lastNav).filter((x) => /^ok GET \/static\/js\//.test(x)).map((x) => x.replace('ok GET /static/js/', '')).sort().join(','));
+  console.log('DIAG page:', await global.__page?.evaluate(() => JSON.stringify({ ready: document.readyState, boot: document.querySelector('#boot')?.className + ':' + document.querySelector('#boot')?.textContent.trim().slice(0, 60), login: document.querySelector('#login')?.className, shell: document.querySelector('#shell')?.className })).catch((x) => x.message));
   await global.__page?.screenshot({ path: SHOTS + '/rel-error.png' }).catch(() => {});
   process.exit(1);
 }).then(() => { if (out.some((l) => l.startsWith('FAIL'))) process.exit(1); });
