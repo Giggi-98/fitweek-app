@@ -300,6 +300,38 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const rst = await api('/api/v1/today');
   check('Fine del programma: continua, allunga e ricomincia fanno ciò che dicono', /di 1$/.test(eyebrow.trim()) && kept === true && same([ext.program_weeks, ext.program_over], [5, false]) && same([rst.program_week, rst.program_over], [1, false]), JSON.stringify([eyebrow, kept, ext.program_weeks, ext.program_over, rst.program_week, rst.program_over]));
 
+  // D-060: più programmi; si passa a uno nuovo e si torna alla scheda del PDF senza perdere nulla
+  {
+    const toastHas = async (re) => { for (let i = 0; i < 200 && !re.test(await page.textContent('#toast')); i++) await page.waitForTimeout(50); };
+    const pdfRoutines = JSON.stringify((await api('/api/state')).data.routines);
+    await page.click('.topbar [data-view=settings]');
+    await page.click('[data-tab=general]');
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-program-new]');
+    await toastHas(/Programma in uso: Programma 2/);
+    const fresh = (await api('/api/state')).data;
+    await page.fill('#program-name', 'Forza');
+    await page.click('#program-name-form button[type=submit]');
+    await toastHas(/rinominato: Forza/);
+    await saved();
+    await page.screenshot({ path: `${SHOTS}/ux-programs.png` });
+    const pdf = (await api('/api/state')).data.programs.find((x) => x.name === 'Programma del PDF');
+    page.once('dialog', (d) => d.accept());
+    await page.click(`[data-program-use="${pdf.id}"]`);
+    await toastHas(/Programma in uso: Programma del PDF/);
+    await saved();
+    const back = (await api('/api/state')).data;
+    const forza = back.programs.find((x) => x.name === 'Forza');
+    await page.click(`[data-program-drop="${forza.id}"]`);
+    await page.locator('#toast', { hasText: 'Forza eliminato' }).waitFor();
+    await page.click('#toast button');
+    await saved();
+    const kept = (await api('/api/state')).data.programs.map((x) => x.name);
+    check('Più programmi: nuovo vuoto, ritorno alla scheda del PDF intatta, eliminazione annullabile',
+      same(Object.keys(fresh.routines), ['A']) && fresh.authorProgram === false && JSON.stringify(back.routines) === pdfRoutines && back.authorProgram === true && same(kept, ['Forza']),
+      JSON.stringify([Object.keys(fresh.routines), back.authorProgram, kept]));
+  }
+
   // D-058: un'installazione nuova non ha la scheda dell'autore: niente PDF né cardio, una giornata vuota, se ne aggiungono altre
   {
     const st = await api('/api/state');

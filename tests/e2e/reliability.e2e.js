@@ -284,6 +284,7 @@ const STATE = '**/api/state';
   console.log('DIAG pending:', [...(global.__pending?.values() || [])].join(' | '));
   const nav = global.__nav || [];
   const lastNav = nav.map((x, i) => [x, i]).filter(([x]) => /^\d\d:/.test(x)).pop()?.[1] ?? 0;
+  console.log('DIAG before-last-nav:', nav.slice(Math.max(0, lastNav - 25), lastNav).join(' || ')); // richieste della pagina che si stava chiudendo
   console.log('DIAG after-last-nav:', nav.slice(lastNav).filter((x) => !/^ok GET \/static\/js\//.test(x)).join(' || '));
   console.log('DIAG modules-loaded:', nav.slice(lastNav).filter((x) => /^ok GET \/static\/js\//.test(x)).map((x) => x.replace('ok GET /static/js/', '')).sort().join(','));
   console.log('DIAG page:', await global.__page?.evaluate(() => JSON.stringify({ ready: document.readyState, boot: document.querySelector('#boot')?.className + ':' + document.querySelector('#boot')?.textContent.trim().slice(0, 60), login: document.querySelector('#login')?.className, shell: document.querySelector('#shell')?.className })).catch((x) => x.message));

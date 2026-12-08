@@ -2,7 +2,8 @@
 import { request } from "../api.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
+import { choices, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
+import { EMPTY_PROGRAM, activateProgram, dropProgram, programNameOf } from "../workout/program.js";
 import { icon } from "../icons.js";
 import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid } from "../util.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
@@ -240,6 +241,17 @@ function notSentPanel() {
 const pauseRow = (p) =>
   `<div class="field-row"><p class="subtle">${p.pausedSince ? `In pausa dal ${esc(fmtDate(p.pausedSince))}: le settimane non avanzano.` : "Una pausa (vacanza, infortunio) ferma le settimane del programma."}</p><button class="btn" type="button" data-program-pause="${p.pausedSince ? "resume" : "pause"}">${p.pausedSince ? "Riprendi il programma" : "Metti in pausa"}</button></div>`;
 
+const daysCount = (routines) => { const n = Object.keys(routines).length; return n === 1 ? "1 giornata" : `${n} giornate`; };
+
+/** Più programmi (D-060): nome di quello attivo, gli altri messi da parte, uno nuovo. */
+function programsBlock() {
+  const saved = app.state.programs || [];
+  const rows = saved.map((p) => `<div class="entry"><div><div class="entry-title">${esc(p.name)}</div><div class="entry-sub">${daysCount(p.routines)}${p.savedAt ? ` · messo da parte il ${esc(fmtDate(p.savedAt))}` : ""}</div></div><div class="button-row"><button type="button" class="btn small" data-program-use="${esc(p.id)}">Usa</button><button type="button" class="btn small ghost" data-program-drop="${esc(p.id)}" aria-label="Elimina ${esc(p.name)}">${icon("trash-2", "sm")}</button></div></div>`).join("");
+  return `<form id="program-name-form" class="field-row"><div class="field"><label for="program-name">Programma in uso · ${daysCount(app.state.routines)}</label><input id="program-name" name="name" maxlength="60" autocomplete="off" required value="${esc(programNameOf(app.state))}"></div><button class="btn" type="submit">Rinomina</button></form>
+    ${rows ? `<div class="list">${rows}</div>` : ""}
+    <div class="field-row"><p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."}</p><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button></div>`;
+}
+
 /** Giorni della palestra (D-053): per ogni giorno della settimana una giornata della scheda, oppure riposo. */
 function scheduleForm() {
   const schedule = scheduleOf(app.state);
@@ -261,7 +273,7 @@ export function render() {
       `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
     )}<div class="stack">${panel(
       `${icon("calendar")}Programma`,
-      `<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${pauseRow(p)}${scheduleForm()}`,
+      `${programsBlock()}<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${pauseRow(p)}${scheduleForm()}`,
       standalone || !isAuthorProgram(app.state) ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
     )}${panel(
       `${icon("timer")}Allenamento`,
@@ -289,6 +301,24 @@ export function render() {
 
 export async function onClick(t) {
   if (t.dataset.tab) return (ui.tab = t.dataset.tab), true;
+  if (t.matches("[data-program-new], [data-program-use]")) {
+    if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
+    const next = t.dataset.programUse ? app.state.programs.find((p) => p.id === t.dataset.programUse) : { name: `Programma ${(app.state.programs?.length || 0) + 2}`, ...EMPTY_PROGRAM };
+    if (!next || !confirm(`Passare a «${next.name}»? Riparte dalla settimana 1; «${programNameOf(app.state)}» resta tra i tuoi programmi.`)) return false;
+    app.state = activateProgram(app.state, next, () => `p-${uid().slice(0, 12)}`, isoDate()); // id ≤ 20 caratteri (Key)
+    await persistState();
+    await loadAll();
+    toast(`Programma in uso: ${next.name}`);
+    return true;
+  }
+  if (t.dataset.programDrop) {
+    const gone = app.state.programs.find((p) => p.id === t.dataset.programDrop);
+    const before = app.state;
+    app.state = dropProgram(app.state, gone.id);
+    await persistState();
+    removalToast(`${gone.name} eliminato`, () => (app.state = { ...app.state, programs: before.programs, exerciseArchive: before.exerciseArchive }), () => persistState().then(() => app.render()));
+    return true;
+  }
   if (t.dataset.programPause) {
     const p = app.state.profile;
     if (t.dataset.programPause === "pause") p.pausedSince = isoDate();
@@ -396,6 +426,12 @@ export async function onChange(t) {
 }
 
 export async function onSubmit(form, data) {
+  if (form.id === "program-name-form") {
+    app.state.programName = String(data.name).trim();
+    await persistState();
+    toast(`Programma rinominato: ${app.state.programName}`);
+    return true;
+  }
   if (form.dataset.remForm) return onChange(form.querySelector("input"));
   if (form.id === "rem-new") {
     if (!TIME24.test(data.time)) return toast("Orario non valido: usa il formato 24 ore, es. 18:30"), false;

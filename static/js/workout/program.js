@@ -14,7 +14,8 @@ const DEFAULT_MUSCLE = {
 };
 export const muscleOf = (ex) => ex?.muscle || DEFAULT_MUSCLE[ex?.id] || "";
 
-const archiveOf = (state) => state.exerciseArchive || [];
+// Gli esercizi dei programmi messi da parte (D-060) contano come archiviati: lo storico conserva i nomi.
+const archiveOf = (state) => [...(state.exerciseArchive || []), ...(state.programs || []).flatMap((p) => Object.values(p.routines).flat())];
 const inRoutines = (state) => Object.values(state.routines).flat();
 
 /** Un esercizio per id: prima nelle giornate, poi tra quelli archiviati. */
@@ -110,4 +111,39 @@ export function sessionExercises(state, routine, week, plan = {}, loggedIds = []
   const order = plan.order || [];
   const rank = (e) => (order.includes(e.id) ? order.indexOf(e.id) : order.length + out.indexOf(e));
   return order.length ? [...out].sort((a, b) => rank(a) - rank(b)) : out;
+}
+
+// ---- più programmi (D-060): uno attivo nelle parti di sempre dello stato, gli altri in `programs` ----
+const PROGRAM_PARTS = ["routines", "dayNames", "schedule", "rotation", "programWeeks"];
+export const EMPTY_PROGRAM = { routines: { A: [] }, authorProgram: false, rotation: true, schedule: {} };
+
+export const programNameOf = (state) => state.programName || (state.authorProgram === false ? "Il mio programma" : "Programma del PDF");
+
+/** Il programma attivo come voce di `programs`. */
+export function currentProgram(state, newId, today) {
+  const out = { id: state.programId || newId(), name: programNameOf(state), authorProgram: state.authorProgram !== false, savedAt: today };
+  for (const k of PROGRAM_PARTS) if (state[k] != null) out[k] = state[k];
+  return out;
+}
+
+/** Mette da parte il programma attivo e attiva `next` (una voce di `programs` o un programma nuovo con `name`).
+ *  Il programma scelto riparte dalla prima settimana: inizio oggi, senza pausa né scelta di fine. */
+export function activateProgram(state, next, newId, today) {
+  const saved = currentProgram(state, newId, today);
+  const { id, name, savedAt: _s, ...parts } = next;
+  const out = { ...state, programs: [...(state.programs || []).filter((p) => p.id !== id), saved], programId: id || newId(), programName: name };
+  for (const k of PROGRAM_PARTS) delete out[k];
+  Object.assign(out, structuredClone(parts)); // mai lo stesso oggetto di EMPTY_PROGRAM o della voce salvata
+  const { pausedSince: _p, keepLastWeek: _k, ...profile } = state.profile;
+  out.profile = { ...profile, startDate: today, week: 1 };
+  return out;
+}
+
+/** Elimina un programma messo da parte; i suoi esercizi passano nell'archivio, così lo storico conserva i nomi. */
+export function dropProgram(state, id) {
+  const gone = (state.programs || []).find((p) => p.id === id);
+  if (!gone) return state;
+  let out = { ...state, programs: state.programs.filter((p) => p !== gone) };
+  for (const ex of Object.values(gone.routines).flat()) out = archiveExercise(out, ex);
+  return out;
 }

@@ -271,3 +271,16 @@ def test_day_names_are_saved_and_must_name_existing_days(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 422
     s["data"]["dayNames"] = {"A": "x" * 41}
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_saved_programs_are_kept_in_the_state_and_validated(auth_client):
+    """D-060: i programmi messi da parte restano nello stato; una giornata inesistente nel loro calendario è rifiutata."""
+    s = auth_client.get("/api/state").json()
+    saved = {"id": "p-1", "name": "Forza", "routines": {"A": [], "B": []}, "schedule": {"0": "A", "3": "B"},
+             "dayNames": {"B": "Gambe"}, "rotation": False, "programWeeks": 6, "authorProgram": False, "savedAt": "2026-12-09"}
+    s["data"].update(programs=[saved], programId="p-2", programName="Ipertrofia")
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert (s["data"]["programs"], s["data"]["programName"]) == ([saved], "Ipertrofia")
+    s["data"]["programs"][0]["schedule"] = {"0": "C"}
+    assert auth_client.put("/api/state", json=s).status_code == 422

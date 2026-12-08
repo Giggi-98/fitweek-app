@@ -66,3 +66,27 @@ test("esercizi della seduta: salta, sostituisci e aggiungi valgono solo per oggi
   assert.equal(sessionExercises(s, "A", 1, {}, ["zz"]).pop().name, "Esercizio non più in scheda");
   assert.deepEqual(s.routines.A.map((e) => e.id), ["a1", "a2", "a3"]); // la scheda non cambia
 });
+
+test("più programmi: si passa dall'uno all'altro senza perdere esercizi né nomi dello storico (D-060)", async () => {
+  const { activateProgram, dropProgram, findExercise, EMPTY_PROGRAM, programNameOf } = await import("../../static/js/workout/program.js");
+  let n = 0;
+  const newId = () => `p${++n}`;
+  const squat = { id: "x1", name: "Squat", reps: "5", sets: [5], video: "", rest: 180, muscle: "Quadricipiti" };
+  const pdf = { routines: { A: [squat] }, schedule: { 0: "A" }, programWeeks: 8, profile: { startDate: "2026-01-05", week: 3, pausedSince: "2026-02-01" }, exerciseArchive: [] };
+  assert.equal(programNameOf(pdf), "Programma del PDF");
+  const fresh = activateProgram(pdf, { name: "Forza", ...EMPTY_PROGRAM }, newId, "2026-12-09");
+  assert.deepEqual(fresh.routines, { A: [] });
+  assert.deepEqual(fresh.schedule, {});
+  assert.notEqual(fresh.schedule, EMPTY_PROGRAM.schedule);
+  assert.equal(fresh.programWeeks, undefined);
+  assert.deepEqual(fresh.profile, { startDate: "2026-12-09", week: 1 });
+  assert.equal(programNameOf(fresh), "Forza");
+  assert.equal(findExercise(fresh, "x1").name, "Squat"); // il vecchio programma resta e dà i nomi allo storico
+  const saved = fresh.programs[0];
+  assert.equal(saved.authorProgram, true);
+  const back = activateProgram(fresh, saved, newId, "2026-12-10");
+  assert.deepEqual([back.routines, back.schedule, back.programWeeks, back.authorProgram], [pdf.routines, pdf.schedule, 8, true]);
+  assert.deepEqual(back.programs.map((p) => p.name), ["Forza"]);
+  const dropped = dropProgram(fresh, saved.id);
+  assert.deepEqual([dropped.programs, findExercise(dropped, "x1")?.name], [[], "Squat"]);
+});

@@ -414,7 +414,8 @@ export function watchState() {
 }
 
 /** Giornata e settimana che la schermata di avvio propone (scelta dell'utente, poi oggi, poi A). */
-const startRoutine = () => ui.routine || app.today?.routine || firstRoutine(app.state);
+// La giornata scelta, se esiste ancora nel programma in uso (dopo un cambio di programma può non esserci più, D-060).
+const startRoutine = () => [ui.routine, app.today?.routine].find((r) => r && app.state.routines[r]) || firstRoutine(app.state);
 
 /** "Inizia seduta" dall'orologio: la stessa seduta che propone la schermata di avvio della Palestra. */
 export function startFromWatch() {
@@ -740,7 +741,7 @@ function openPlates(total) {
 
 // ---- modifica della scheda (schermata di avvio) -------------------------------------------------
 function editProgram(t) {
-  const routine = ui.routine || app.today.routine || firstRoutine(app.state);
+  const routine = startRoutine();
   const list = app.state.routines[routine] || [];
   if (t.dataset.editEx) return openExerciseEditor(routine, list.find((e) => e.id === t.dataset.editEx)), false;
   if (t.dataset.moveEx) {
@@ -813,7 +814,7 @@ export async function onClick(t) {
   if (t.matches("[data-remove-day]")) return removeDay(startRoutine());
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {
-    const routine = ui.routine || app.today.routine || firstRoutine(app.state);
+    const routine = startRoutine();
     startSession(routine, ui.week || app.today.program_week);
     return true;
   }
@@ -849,7 +850,7 @@ export async function onClick(t) {
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
   if (t.matches("[data-add-today]")) return addToday(), false;
   if (t.dataset.unskip) return changePlan((plan) => delete plan.skipped[t.dataset.unskip]), true;
-  if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, ui.routine || app.today.routine || firstRoutine(app.state)), false;
+  if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
   if (t.dataset.editEx || t.dataset.moveEx || t.matches("[data-add-ex], [data-restore-routine]")) return editProgram(t);
   if (t.dataset.toggleEx) {

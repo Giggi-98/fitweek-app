@@ -139,6 +139,33 @@ class Features(Strict):
     watch: bool = True
 
 
+def _days_exist(routines, schedule, day_names):
+    missing = sorted({r for r in [*(schedule or {}).values(), *(day_names or {})] if r not in routines})
+    if missing:
+        raise ValueError(f"Calendario con giornate inesistenti: {', '.join(missing)}")
+
+
+Weekday = Literal["0", "1", "2", "3", "4", "5", "6"]
+
+
+class SavedProgram(Strict):
+    """Programma messo da parte (D-060): le stesse parti del programma attivo, da ricaricare quando si torna a lui."""
+    id: Key
+    name: Text(60)
+    routines: dict[Key, list[Exercise]] = Field(max_length=20)
+    dayNames: Optional[dict[Key, Text(40)]] = None
+    schedule: Optional[dict[Weekday, Key]] = None
+    rotation: Optional[bool] = None
+    programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
+    authorProgram: Optional[bool] = None
+    savedAt: Optional[IsoDate] = None
+
+    @model_validator(mode="after")
+    def _days(self):
+        _days_exist(self.routines, self.schedule, self.dayNames)
+        return self
+
+
 class AppState(Strict):
     profile: Profile
     features: Optional[Features] = None
@@ -151,7 +178,11 @@ class AppState(Strict):
     programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
     # Rotazione libera (D-054): ogni giorno propone la giornata dopo l'ultima fatta; il calendario conta le sedute.
     rotation: Optional[bool] = None
-    schedule: Optional[dict[Literal["0", "1", "2", "3", "4", "5", "6"], Key]] = None
+    schedule: Optional[dict[Weekday, Key]] = None
+    # Programma attivo (D-060): nome e id; gli altri programmi stanno in `programs`.
+    programId: Optional[Key] = None
+    programName: Optional[Text(60)] = None
+    programs: list[SavedProgram] = Field(default_factory=list, max_length=20)
     routines: dict[Key, list[Exercise]] = Field(max_length=20)
     workouts: list[Workout] = Field(max_length=10_000)
     # Esercizi usati in passato e non più in una giornata (tolti, sostituiti, usati solo in una seduta):
@@ -167,9 +198,7 @@ class AppState(Strict):
 
     @model_validator(mode="after")
     def _schedule_uses_existing_routines(self):
-        missing = sorted({r for r in [*(self.schedule or {}).values(), *(self.dayNames or {})] if r not in self.routines})
-        if missing:
-            raise ValueError(f"Calendario con giornate inesistenti: {', '.join(missing)}")
+        _days_exist(self.routines, self.schedule, self.dayNames)
         return self
 
 

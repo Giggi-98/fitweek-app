@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-060 — Più programmi · Implementata (1.25.2, 2026-12-09, ottavo incremento di F3)
+
+**Contesto**: un solo programma: per cambiarlo bisognava riscriverlo, perdendo quello di prima.
+**Decisione**: il programma in uso resta nelle parti di sempre dello stato (`routines`, `dayNames`, `schedule`, `rotation`, `programWeeks`, `authorProgram`) con `programId` e `programName`; gli altri stanno in `programs` (al massimo 20, stessi campi più `id`, `name`, `savedAt`; validati come il programma in uso). In Impostazioni → Programma: rinomina, "Usa" (con conferma; mai con una seduta aperta), "Nuovo programma" (una giornata vuota in rotazione), eliminazione con "Annulla". Regole pure in `static/js/workout/program.js` (`activateProgram`, `dropProgram`, `programNameOf`). Il programma attivato riparte dalla settimana 1 oggi, senza pausa né scelta di fine. Gli esercizi dei programmi messi da parte contano come archiviati (`findExercise`, `library`); eliminando un programma passano in `exerciseArchive`. Il server non cambia: `/today` e il riepilogo leggono solo il programma in uso.
+**Limiti**: le sedute portano solo la lettera della giornata: lo storico di un programma messo da parte mostra il nome della giornata con la stessa lettera nel programma in uso. Il programma messo da parte non conserva la sua settimana. Revisioni e identità degli esercizi tra programmi restano ai prossimi incrementi.
+**Verifica**: JS (passaggio e ritorno, nomi dello storico, eliminazione), pytest (programmi salvati accettati e validati), e2e `ux` (nuovo programma vuoto, ritorno alla scheda del PDF identica, eliminazione annullata).
+
 ## D-059 — Nomi delle giornate · Implementata (1.25.1, 2026-12-08, settimo incremento di F3)
 
 **Contesto**: le giornate si chiamavano solo "Giorno A/B/C"; un programma generico ha giornate come "Spinta" o "Gambe".
