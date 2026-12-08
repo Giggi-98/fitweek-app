@@ -139,3 +139,10 @@ test("durata del programma: senza scelta 8 settimane; senza rete la fine si rica
   const t = localToday(cached, { startDate: "2026-11-02" }, "2026-11-30", {});
   assert.deepEqual([t.program_week, t.program_over], [4, true]);
 });
+
+test("nome della giornata: quello scelto, altrimenti la lettera (D-059)", async () => {
+  const { dayLabel } = await import("../../static/js/constants.js");
+  assert.equal(dayLabel({ dayNames: { A: "Spinta" } }, "A"), "Spinta");
+  assert.equal(dayLabel({ dayNames: { A: "Spinta" } }, "B"), "Giorno B");
+  assert.equal(dayLabel({}, "C"), "Giorno C");
+});

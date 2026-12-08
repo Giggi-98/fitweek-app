@@ -84,7 +84,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.click('[data-edit-ex=a7]');
   await page.click('#modal [data-m=remove]');
   await closed();
-  await page.locator('#toast', { hasText: 'tolto dal Giorno A' }).waitFor();
+  await page.locator('#toast', { hasText: 'tolto da Giorno A' }).waitFor();
   check('rimozione: la riga sparisce subito', (await page.locator('#program-panel [data-ex-page=a7]').count()) === 0);
   await page.click('#toast .toast-action');
   await saved();

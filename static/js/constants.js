@@ -26,6 +26,8 @@ export const ROUTINES = {
 export const isAuthorProgram = (state) => state?.authorProgram !== false;
 /** Focus e cardio della giornata: esistono solo nella scheda dell'autore. */
 export const routineInfo = (state, r) => (isAuthorProgram(state) ? ROUTINES[r] || null : null);
+/** Nome della giornata scelto dall'utente (D-059), altrimenti "Giorno A". */
+export const dayLabel = (state, r) => state?.dayNames?.[r] || `Giorno ${r}`;
 export const firstRoutine = (state) => Object.keys(state?.routines || {})[0] || null;
 export const CARDIO_MIN = 10;
 // Riferimento del PDF, non obiettivo personalizzato.

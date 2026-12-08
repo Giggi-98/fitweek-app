@@ -258,3 +258,16 @@ def test_new_install_starts_from_one_empty_day_and_can_add_days(auth_client):
     s["data"]["routines"]["B"] = [{"id": "x-squat", "name": "Squat", "reps": "5", "sets": [5] * 8, "video": "", "rest": 180, "muscle": "Gambe"}]
     assert auth_client.put("/api/state", json=s).status_code == 200
     assert list(auth_client.get("/api/state").json()["data"]["routines"]) == ["A", "B"]
+
+
+def test_day_names_are_saved_and_must_name_existing_days(auth_client):
+    """D-059: le giornate hanno un nome scelto dall'utente; un nome per una giornata che non c'è viene rifiutato."""
+    s = auth_client.get("/api/state").json()
+    s["data"]["dayNames"] = {"A": "Spinta"}
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["dayNames"] == {"A": "Spinta"}
+    s["data"]["dayNames"] = {"Z": "Gambe"}
+    assert auth_client.put("/api/state", json=s).status_code == 422
+    s["data"]["dayNames"] = {"A": "x" * 41}
+    assert auth_client.put("/api/state", json=s).status_code == 422

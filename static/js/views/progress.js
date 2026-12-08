@@ -3,7 +3,7 @@ import { request } from "../api.js";
 import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "../store.js";
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { DAYSHORT, PROGRAM_WEEKS, scheduleOf, tracks } from "../constants.js";
+import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, tracks } from "../constants.js";
 import { consistency, exerciseHistory, mondayOf, movingAverage } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
@@ -193,7 +193,7 @@ function exercisePanel() {
   const options = [...Object.keys(app.state.routines), ""]
     .map((r) => {
       const items = withData.filter((e) => e.routine === r);
-      return items.length ? `<optgroup label="${r ? `Giorno ${esc(r)}` : "Non più in scheda"}">${items.map((e) => `<option value="${esc(e.id)}" ${e.id === ex.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</optgroup>` : "";
+      return items.length ? `<optgroup label="${r ? esc(dayLabel(app.state, r)) : "Non più in scheda"}">${items.map((e) => `<option value="${esc(e.id)}" ${e.id === ex.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</optgroup>` : "";
     })
     .join("");
   return `<div class="field-row"><div class="field"><label for="ex-pick">Esercizio</label><select id="ex-pick" data-ex-pick>${options}</select></div><button type="button" class="btn" data-ex-page="${esc(ex.id)}">Storia e record</button></div>
@@ -222,7 +222,7 @@ function loadsTable() {
       const last = hist[hist.length - 1];
       const prev = hist[hist.length - 2];
       const delta = prev ? last.kg - prev.kg : null;
-      rows.push(`<tr><td>${esc(ex.name)}<small>Giorno ${esc(routine)}</small></td><td>${fmtNum(last.kg)} kg<small>${esc(fmtDate(last.date))}</small></td><td>${delta == null ? "—" : `${signed(delta)} kg`}</td></tr>`);
+      rows.push(`<tr><td>${esc(ex.name)}<small>${esc(dayLabel(app.state, routine))}</small></td><td>${fmtNum(last.kg)} kg<small>${esc(fmtDate(last.date))}</small></td><td>${delta == null ? "—" : `${signed(delta)} kg`}</td></tr>`);
     }
   }
   return rows.length
@@ -271,7 +271,7 @@ function historyPanel() {
           .map((s) => {
             const done = s.sets.filter((x) => x.completed);
             const peaks = sessionPeaks(s);
-            return `<div class="entry"><div><div class="entry-title">${esc(fmtDate(s.date))} · Giorno ${esc(s.routine)} · W${esc(s.week)}</div><div class="entry-sub">${done.length} serie${s.duration_min ? ` · ${esc(Math.round(s.duration_min))} min` : ""}${s.cardio_min ? " · cardio fatto" : ""}${s.heart ? ` · battito medio ${esc(s.heart.avg_bpm)}, max ${esc(s.heart.max_bpm)} bpm` : ""}${s.notes ? " · " + esc(s.notes) : ""}</div><details><summary>Dettaglio</summary><div class="subtle">${done.map((x) => `${esc(nameOf(x.exercise_id) || x.exercise_id)} #${x.set_index}: ${x.kg == null ? "—" : esc(fmtNum(x.kg))} kg × ${esc(x.reps)}${x.rir == null ? "" : ` · RIR ${x.rir === 4 ? "4+" : esc(x.rir)}`}${peaks.has(`${x.exercise_id}:${x.set_index}`) ? ` · picco ${esc(peaks.get(`${x.exercise_id}:${x.set_index}`))} bpm` : ""}`).join("<br>")}</div>${heartChart(s, nameOf)}</details></div><div class="row-actions"><button type="button" class="icon-btn" data-edit-session="${esc(s.id)}" aria-label="Modifica seduta">${icon("pencil", "sm")}</button><button type="button" class="icon-btn" data-del-session="${esc(s.id)}" aria-label="Elimina seduta">${icon("trash-2", "sm")}</button></div></div>`;
+            return `<div class="entry"><div><div class="entry-title">${esc(fmtDate(s.date))} · ${esc(dayLabel(app.state, s.routine))} · W${esc(s.week)}</div><div class="entry-sub">${done.length} serie${s.duration_min ? ` · ${esc(Math.round(s.duration_min))} min` : ""}${s.cardio_min ? " · cardio fatto" : ""}${s.heart ? ` · battito medio ${esc(s.heart.avg_bpm)}, max ${esc(s.heart.max_bpm)} bpm` : ""}${s.notes ? " · " + esc(s.notes) : ""}</div><details><summary>Dettaglio</summary><div class="subtle">${done.map((x) => `${esc(nameOf(x.exercise_id) || x.exercise_id)} #${x.set_index}: ${x.kg == null ? "—" : esc(fmtNum(x.kg))} kg × ${esc(x.reps)}${x.rir == null ? "" : ` · RIR ${x.rir === 4 ? "4+" : esc(x.rir)}`}${peaks.has(`${x.exercise_id}:${x.set_index}`) ? ` · picco ${esc(peaks.get(`${x.exercise_id}:${x.set_index}`))} bpm` : ""}`).join("<br>")}</div>${heartChart(s, nameOf)}</details></div><div class="row-actions"><button type="button" class="icon-btn" data-edit-session="${esc(s.id)}" aria-label="Modifica seduta">${icon("pencil", "sm")}</button><button type="button" class="icon-btn" data-del-session="${esc(s.id)}" aria-label="Elimina seduta">${icon("trash-2", "sm")}</button></div></div>`;
           })
           .join("")
       : empty("Nessun allenamento registrato", "Inizia dalla schermata Palestra."),
@@ -340,7 +340,7 @@ function editSession(s) {
       return v + (kg != null && reps != null ? kg * reps : 0);
     }, 0);
   openModal(
-    `<div class="modal-ic">${icon("dumbbell")}</div><h2 id="modal-title">Giorno ${esc(s.routine)} · W${esc(s.week)}</h2>
+    `<div class="modal-ic">${icon("dumbbell")}</div><h2 id="modal-title">${esc(dayLabel(app.state, s.routine))} · W${esc(s.week)}</h2>
     <div class="form-grid">
       <div class="field"><label for="es-date">Giorno</label><select id="es-date">${dayOptions(s.date, 60)}</select></div>
       <div class="field"><label for="es-dur">Durata (min)</label><input id="es-dur" inputmode="numeric" value="${esc(s.duration_min == null ? "" : Math.round(s.duration_min))}"></div>

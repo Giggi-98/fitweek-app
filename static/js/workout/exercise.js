@@ -3,7 +3,7 @@
 // Le regole sono in program.js e calc.js; qui si salva lo stato e si disegna.
 import { request } from "../api.js";
 import { lineChart, mountCharts } from "../chart.js";
-import { isAuthorProgram, weeksOf } from "../constants.js";
+import { dayLabel, isAuthorProgram, weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
@@ -62,7 +62,7 @@ export function openExercisePage(id, routine = null) {
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
     openModal(
       `<h2 id="modal-title">${esc(ex.name)}</h2>
-      <p class="subtle">${[days.length ? `Giorno ${days.join(", ")}` : "Non in scheda", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
+      <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
       ${hist.length
         ? `<div class="metrics three">
             ${tile("Carico massimo", `${fmtNum(best((h) => h.top.kg))}<small> kg</small>`, `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`)}
@@ -102,7 +102,7 @@ export function openExerciseEditor(routine, ex) {
   const option = (value, label, selected) => `<option value="${esc(value)}" ${selected ? "selected" : ""}>${esc(label)}</option>`;
   openModal(
     `<h2 id="modal-title">${inRoutine ? "Modifica esercizio" : "Nuovo esercizio"}</h2>
-    <p class="subtle">Giorno ${esc(routine)}. Vale dalle prossime sedute: quelle già fatte non cambiano.</p>
+    <p class="subtle">${esc(dayLabel(app.state, routine))}. Vale dalle prossime sedute: quelle già fatte non cambiano.</p>
     ${field("xe-name", "Nome", `<input id="xe-name" maxlength="120" value="${esc(ex.name)}">`)}
     <div class="form-grid two">
       ${field("xe-reps", "Ripetizioni", `<input id="xe-reps" maxlength="20" value="${esc(ex.reps)}" placeholder="es. 8–10">`)}
@@ -115,7 +115,7 @@ export function openExerciseEditor(routine, ex) {
       ${field("xe-muscle", "Gruppo muscolare", `<select id="xe-muscle">${option("", muscleOf({ id: ex.id }) ? `${muscleOf({ id: ex.id })} (predefinito)` : "Non indicato", !ex.muscle)}${MUSCLES.map((m) => option(m, m, ex.muscle === m)).join("")}</select>`)}
       ${field("xe-video", "Video (link https)", `<input id="xe-video" inputmode="url" maxlength="300" value="${esc(ex.video || "")}" placeholder="https://…">`)}
     </div>
-    <button type="button" class="btn primary xl full" data-m="save">${icon("check")}${inRoutine ? "Salva" : `Aggiungi al Giorno ${esc(routine)}`}</button>
+    <button type="button" class="btn primary xl full" data-m="save">${icon("check")}${inRoutine ? "Salva" : `Aggiungi a ${esc(dayLabel(app.state, routine))}`}</button>
     <div class="modal-secondary">
       ${inRoutine ? '<button type="button" data-m="replace">Sostituisci</button><button type="button" data-m="remove">Rimuovi</button>' : ""}
       ${fromPdf && !sameExercise(ex, fromPdf) ? '<button type="button" data-m="restore">Come nel PDF</button>' : ""}
@@ -130,12 +130,12 @@ export function openExerciseEditor(routine, ex) {
         app.state = removeExercise(app.state, routine, ex.id);
         persistState();
         app.render();
-        removalToast(`${ex.name} tolto dal Giorno ${routine}`, () => (app.state = insertExercise(app.state, routine, ex, index)), () => (persistState(), app.render()));
+        removalToast(`${ex.name} tolto da ${dayLabel(app.state, routine)}`, () => (app.state = insertExercise(app.state, routine, ex, index)), () => (persistState(), app.render()));
         return true;
       }
       if (m === "replace") {
         openPicker({
-          title: `Sostituisci ${ex.name}`, hint: `Prende il suo posto nel Giorno ${routine}. ${ex.name} resta nello storico e si può riprendere.`,
+          title: `Sostituisci ${ex.name}`, hint: `Prende il suo posto in ${dayLabel(app.state, routine)}. ${ex.name} resta nello storico e si può riprendere.`,
           exclude: list.map((e) => e.id),
           onPick: (picked, isNew) => (isNew ? (openExerciseEditor(routine, { ...picked, replaces: ex.id }), true) : (commit(replaceExercise(app.state, routine, ex.id, picked), `${picked.name} al posto di ${ex.name}`), false)),
         });
@@ -162,7 +162,7 @@ export function openExerciseEditor(routine, ex) {
  *                Restituisce true se ha aperto un'altra finestra (questa non va chiusa). */
 export function openPicker({ title, hint = "", exclude = [], onPick }) {
   const items = library(app.state, exclude);
-  const where = (e) => (routinesOf(e.id).length ? `Giorno ${routinesOf(e.id).join(", ")}` : "già usato");
+  const where = (e) => (routinesOf(e.id).length ? routinesOf(e.id).map((d) => dayLabel(app.state, d)).join(", ") : "già usato");
   openModal(
     `<h2 id="modal-title">${esc(title)}</h2>
     ${hint ? `<p class="subtle">${esc(hint)}</p>` : ""}

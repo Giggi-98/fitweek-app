@@ -143,6 +143,8 @@ class AppState(Strict):
     profile: Profile
     features: Optional[Features] = None
     # Giorno della settimana ("0" = lunedì) → giornata; assente = calendario dell'autore (D-053).
+    # Nomi delle giornate scelti dall'utente (D-059): chiave di `routines` → nome; senza nome, "Giorno A".
+    dayNames: Optional[dict[Key, Text(40)]] = None
     # False = installazione nuova senza la scheda del PDF dell'autore (D-058); assente = c'è (installazione esistente).
     authorProgram: Optional[bool] = None
     # Durata del programma in settimane (D-055); assente = 8, la scheda dell'autore.
@@ -165,7 +167,7 @@ class AppState(Strict):
 
     @model_validator(mode="after")
     def _schedule_uses_existing_routines(self):
-        missing = sorted({r for r in (self.schedule or {}).values() if r not in self.routines})
+        missing = sorted({r for r in [*(self.schedule or {}).values(), *(self.dayNames or {})] if r not in self.routines})
         if missing:
             raise ValueError(f"Calendario con giornate inesistenti: {', '.join(missing)}")
         return self

@@ -85,8 +85,7 @@ export function putBack(list, item, index) {
 }
 
 /** Alla ripresa del programma (D-056) l'inizio si sposta avanti dei giorni di pausa: la settimana riparte da dove
- *  si era fermata. Sta qui e non in sync.js: con sync.js importato anche da settings.js, a volte (test reliability) il
- *  ricaricamento dopo l'uscita restava fermo in attesa di sync.js. */
+ *  si era fermata. */
 export function resumedStart(startIso, pausedIso, todayIso) {
   const noon = (iso) => Date.parse(`${iso}T12:00:00Z`);
   const paused = Math.max(0, Math.round((noon(todayIso) - noon(pausedIso)) / 86_400_000));

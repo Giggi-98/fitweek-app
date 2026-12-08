@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-059 — Nomi delle giornate · Implementata (1.25.1, 2026-12-08, settimo incremento di F3)
+
+**Contesto**: le giornate si chiamavano solo "Giorno A/B/C"; un programma generico ha giornate come "Spinta" o "Gambe".
+**Decisione**: `dayNames` nel blob (chiave della giornata → nome, al massimo 40 caratteri; il server rifiuta nomi di giornate che non esistono). Si sceglie in Palestra → Programma → Modifica ("Nome della giornata"; vuoto = torna "Giorno A"). `dayLabel(state, r)` in `constants.js` è l'unico punto che decide l'etichetta: Oggi, Palestra, Progressi, editor, calendario in Impostazioni e testo condiviso del riepilogo la usano. La chiave resta la lettera (sedute, calendario e storico non cambiano). Togliere una giornata ne toglie anche il nome.
+**Limiti**: il promemoria della palestra creato dalla 1.6 per l'installazione dell'autore conserva il suo titolo ("Giorno A"); il pallino del giorno in Oggi mostra ancora la lettera.
+**Verifica**: pytest (nome salvato, giornata inesistente e nome troppo lungo rifiutati), JS (`dayLabel`), e2e `ux` (rinomina dall'editor, nome nelle scelte e nel pulsante di avvio).
+
 ## D-058 — Installazione nuova senza la scheda dell'autore · Implementata (1.25.0, 2026-12-08, sesto incremento di F3)
 
 **Contesto**: dopo D-050 un DB nuovo partiva ancora con la scheda A/B/C del PDF, il calendario lun/mer/ven, il cardio e i riferimenti BPM dell'autore.

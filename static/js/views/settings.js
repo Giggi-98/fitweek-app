@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
-import { DAYS, OPTIONAL_TRACKING, activeReminder, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
+import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, panel, tabpanel, tabs, toast } from "../ui.js";
 import { icon } from "../icons.js";
@@ -246,7 +246,7 @@ function scheduleForm() {
   const routines = Object.keys(app.state.routines);
   const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
   const row = (day, i) =>
-    `<div class="field"><label for="sch-${i}">${esc(day)}</label><select id="sch-${i}" name="${i}">${opt("", schedule[i] || "", "Riposo")}${routines.map((r) => opt(r, schedule[i] || "", `Giorno ${r}`)).join("")}</select></div>`;
+    `<div class="field"><label for="sch-${i}">${esc(day)}</label><select id="sch-${i}" name="${i}">${opt("", schedule[i] || "", "Riposo")}${routines.map((r) => opt(r, schedule[i] || "", dayLabel(app.state, r))).join("")}</select></div>`;
   return `<form id="schedule-form" class="stack"><p class="eyebrow">Giorni della palestra</p><label class="check"><input type="checkbox" name="rotation" ${app.state.rotation ? "checked" : ""}> Rotazione libera: dopo ogni seduta propone la giornata successiva, in qualunque giorno</label><div class="form-grid two">${DAYS.map(row).join("")}</div><div class="field-row"><p class="subtle">${app.state.rotation ? "In rotazione i giorni contano solo le sedute previste nella settimana." : "Decide la giornata proposta ogni giorno in Oggi e in Palestra."}</p><button class="btn" type="submit">Salva giorni</button></div></form>`;
 }
 

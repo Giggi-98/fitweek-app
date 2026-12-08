@@ -16,6 +16,7 @@ Struttura del JSON (da `seed.py` e `app.js`). Nessuna validazione server oltre l
 
 | Chiave | Tipo | Contenuto |
 |---|---|---|
+| `dayNames` | object | chiave della giornata → nome scelto dall'utente, ≤ 40 caratteri (dalla 1.25.1, D-059); senza nome "Giorno A" |
 | `authorProgram` | bool | `false` = installazione nuova senza la scheda del PDF dell'autore (dalla 1.25.0, D-058); assente = scheda del PDF presente |
 | `schedule` | object | giorno della settimana (`"0"` = lunedì … `"6"`) → chiave di `routines` (dalla 1.24.0, D-053); assente = lun A, mer B, ven C; `{}` = nessun giorno fisso |
 | `profile.pausedSince` | data | programma in pausa da quel giorno (dalla 1.24.3, D-056); alla ripresa `startDate` avanza dei giorni di pausa e il campo torna `null` |

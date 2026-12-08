@@ -1,5 +1,5 @@
 // Oggi: cosa fare adesso (allenamento + linea del tempo live) e come sta andando la settimana.
-import { DAYS, DAYSHORT, nextInRotation, routineInfo, scheduleOf, tracks } from "../constants.js";
+import { DAYS, DAYSHORT, dayLabel, nextInRotation, routineInfo, scheduleOf, tracks } from "../constants.js";
 import { icon } from "../icons.js";
 import { ring } from "../motion.js";
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
@@ -21,12 +21,12 @@ function greeting() {
 }
 
 function nextGym() {
-  if (app.state.rotation) return `Giorno ${nextInRotation(Object.keys(app.state.routines), app.sessions)}`;
+  if (app.state.rotation) return dayLabel(app.state, nextInRotation(Object.keys(app.state.routines), app.sessions));
   const idx = (new Date().getDay() + 6) % 7;
   const schedule = scheduleOf(app.state);
   for (let k = 1; k <= 7; k++) {
     const d = (idx + k) % 7;
-    if (schedule[d]) return `${DAYS[d].toLowerCase()} · Giorno ${schedule[d]}`;
+    if (schedule[d]) return `${DAYS[d].toLowerCase()} · ${dayLabel(app.state, schedule[d])}`;
   }
   return "—";
 }
@@ -46,7 +46,7 @@ function hero() {
         ${ring(planned ? done / planned : 0, { size: 92, label: `<span data-count="${done}">${done}</span>`, sub: `di ${planned} serie` })}
         <div class="today-text">
           <span class="eyebrow">${st.kind === "active" ? "Allenamento in corso" : `Oggi palestra${gymTime() ? ` · ${esc(gymTime())}` : ""}`}</span>
-          <h2>Giorno ${esc(r)} · W${esc(st.week)}</h2>
+          <h2>${esc(dayLabel(app.state, r))} · W${esc(st.week)}</h2>
           <p>${esc(routineInfo(app.state, r)?.focus || "")}</p>
         </div>
       </div>
@@ -60,7 +60,7 @@ function hero() {
       ${ring(plannedWeek ? doneWeek / plannedWeek : 0, { size: 92, label: `<span data-count="${doneWeek}">${doneWeek}</span>`, sub: `di ${plannedWeek}` })}
       <div class="today-text">
         <span class="eyebrow">${greeting()} · questa settimana</span>
-        <h2>${st.kind === "done" ? `Giorno ${esc(r)} fatto ${icon("circle-check", "sm")}` : "Giorno di riposo"}</h2>
+        <h2>${st.kind === "done" ? `${esc(dayLabel(app.state, r))}: fatto ${icon("circle-check", "sm")}` : "Giorno di riposo"}</h2>
         <p>${st.kind === "done" ? "Ottimo lavoro. Recupera bene stanotte." : `Prossimo: ${esc(nextGym())}`}</p>
       </div>
     </div>
@@ -172,7 +172,7 @@ function week() {
     .map((d, i) => {
       const gym = app.state.rotation ? null : schedule[i]; // in rotazione la giornata non è legata al giorno
       const did = d.workouts.length > 0;
-      return `<span class="${d.date === today ? "today" : ""}">${DAYSHORT[i]}<i class="gym-dot ${did ? "done" : gym ? "planned" : ""}" title="${did ? "Allenamento fatto" : gym ? `Giorno ${gym}` : ""}">${did ? icon("check") : gym ? esc(gym) : ""}</i></span>`;
+      return `<span class="${d.date === today ? "today" : ""}">${DAYSHORT[i]}<i class="gym-dot ${did ? "done" : gym ? "planned" : ""}" title="${did ? "Allenamento fatto" : gym ? esc(dayLabel(app.state, gym)) : ""}">${did ? icon("check") : gym ? esc(gym) : ""}</i></span>`;
     })
     .join("");
   const sleep = t.sleep || { nights: 0 };

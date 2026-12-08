@@ -319,6 +319,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-remove-day]');
     await saved();
     const after = Object.keys((await api('/api/state')).data.routines);
+    // D-059: la giornata prende un nome scelto dall'utente
+    await page.fill('#day-name', 'Spinta');
+    await page.click('#day-name-form button[type=submit]');
+    await saved();
+    const named = [(await api('/api/state')).data.dayNames, (await page.textContent('[data-pick-routine=A]')).trim(), /Inizia Spinta/.test(await page.textContent('[data-start]'))];
+    check('Nome della giornata: salvato e mostrato al posto della lettera', same(named, [{ A: 'Spinta' }, 'Spinta', true]), JSON.stringify(named));
     check('Installazione nuova: nessun dato dell\'autore in Palestra, giornate aggiunte e tolte', authorBits === 0 && /Nessun esercizio/.test(view) && same(days, ['A', 'B']) && same(after, ['A']), JSON.stringify([authorBits, days, after]));
   }
 

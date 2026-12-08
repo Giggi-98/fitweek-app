@@ -1,5 +1,5 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
-import { CARDIO_MIN, cardioBpm, firstRoutine, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
+import { CARDIO_MIN, cardioBpm, dayLabel, firstRoutine, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
@@ -121,7 +121,7 @@ function legacyDraftBanner() {
   return items
     .map(([id, d]) => {
       const [routine, w] = id.split("-W");
-      return `<div class="inline-note warn">${icon("triangle-alert")}<div><span>Bozza non salvata dalla versione precedente: <strong>Giorno ${esc(routine)} · W${esc(w)}</strong>${d.date ? ` del ${esc(fmtDate(d.date))}` : ""}.</span><div class="button-row"><button class="btn small primary" data-import-draft="${esc(id)}">Importa come seduta</button><button class="btn small" data-drop-draft="${esc(id)}">Scarta</button></div></div></div>`;
+      return `<div class="inline-note warn">${icon("triangle-alert")}<div><span>Bozza non salvata dalla versione precedente: <strong>${esc(dayLabel(app.state, routine))} · W${esc(w)}</strong>${d.date ? ` del ${esc(fmtDate(d.date))}` : ""}.</span><div class="button-row"><button class="btn small primary" data-import-draft="${esc(id)}">Importa come seduta</button><button class="btn small" data-drop-draft="${esc(id)}">Scarta</button></div></div></div>`;
     })
     .join("");
 }
@@ -177,7 +177,7 @@ function renderStart() {
   <section class="hero train-hero">
     <div class="train-title">
       <span class="eyebrow">${isToday ? "Oggi" : "Seduta selezionata"} · settimana ${t.program_week} del programma</span>
-      <h2>Giorno ${esc(routine)}<span class="muted"> · W${week}</span></h2>
+      <h2>${esc(dayLabel(app.state, routine))}<span class="muted"> · W${week}</span></h2>
       <p class="subtle">${esc(info?.focus || "")}</p>
     </div>
     <div class="facts">
@@ -187,16 +187,16 @@ function renderStart() {
       ${fact("clock", "Ultima volta", prev ? esc(fmtDate(prev.date).split(" ").slice(1).join(" ")) : "—")}
     </div>
   </section>
-  ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>Giorno ${esc(routine)} già completato oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
+  ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>${esc(dayLabel(app.state, routine))} già completata oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
   ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
   ${t.program_over ? programEndNote(t) : ""}
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
-    ${choices(Object.keys(app.state.routines).map((r) => [r, `Giorno ${r}`, null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
+    ${choices(Object.keys(app.state.routines).map((r) => [r, dayLabel(app.state, r), null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
     <div class="chips scroll week-chips" role="group" aria-label="Settimana">${Array.from({ length: weeksOf(app.state) }, (_, i) => i + 1)
       .map((w) => `<button class="chip ${w === week ? "active" : ""} ${w === t.program_week ? "current" : ""}" data-pick-week="${w}">W${w}</button>`)
       .join("")}</div>
-    <div class="sticky-cta"><button class="btn primary xl full glow" data-start>${icon("play")}Inizia Giorno ${esc(routine)} · W${week}</button></div>
+    <div class="sticky-cta"><button class="btn primary xl full glow" data-start>${icon("play")}Inizia ${esc(dayLabel(app.state, routine))} · W${week}</button></div>
   </div>
   ${programPanel(routine, week, exs, prev, info)}
   </div>`;
@@ -227,7 +227,8 @@ function programPanel(routine, week, exs, prev, info) {
       ${lines || '<p class="subtle">Nessun esercizio in questa giornata.</p>'}
       ${ui.editing || !info?.cardio ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
     </div>
-    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina il Giorno ${esc(routine)} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli il Giorno ${esc(routine)}</button>` : ""}</div>` : ""}
+    ${ui.editing ? `<form id="day-name-form" class="field-row"><input type="hidden" name="routine" value="${esc(routine)}"><div class="field"><label for="day-name">Nome della giornata</label><input id="day-name" name="name" maxlength="40" autocomplete="off" placeholder="Giorno ${esc(routine)}" value="${esc(app.state.dayNames?.[routine] || "")}"></div><button class="btn" type="submit">Rinomina</button></form>` : ""}
+    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>` : ""}
   </section>`;
 }
 
@@ -265,7 +266,7 @@ function renderActive(session) {
   <section class="wk-header">
     ${ring(planned ? done / planned : 0, { size: 62, stroke: 7, label: String(done), sub: `/${planned}` })}
     <div class="ex-main">
-      <h2>Giorno ${esc(session.routine)} · W${esc(session.week)}</h2>
+      <h2>${esc(dayLabel(app.state, session.routine))} · W${esc(session.week)}</h2>
       <div class="wk-meta"><span>${icon("clock")}<span id="wk-elapsed">${session.started_at ? elapsed(session.started_at) : "—"}</span></span><span>${icon("dumbbell")}${done}/${planned} serie</span>${liveHeartChip(session)}${nextEx ? `<span>${icon("arrow-right")}${esc(nextEx.name)}</span>` : `<span>${icon("trophy")}Esercizi completati</span>`}</div>
     </div>
   </section>
@@ -341,7 +342,7 @@ function summaryText(s) {
   const { done } = progressOf(s);
   const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(app.sessions, s, ex.id) })).filter((x) => x.sum);
   return [
-    `FitWeek · Giorno ${s.routine} · W${s.week} · ${fmtDate(s.date)}`,
+    `FitWeek · ${dayLabel(app.state, s.routine)} · W${s.week} · ${fmtDate(s.date)}`,
     `${done} serie${s.duration_min != null ? ` · ${Math.round(s.duration_min)}′` : ""} · volume ${fmtNum(volume(s), 0)} kg`,
     ...rows.map(({ ex, sum }) => `${ex.name}: ${fmtSet(sum.top)}${sum.records.length ? " · record" : ""}`),
     s.heart ? `Battito medio ${s.heart.avg_bpm}, massimo ${s.heart.max_bpm} bpm` : "",
@@ -371,13 +372,13 @@ function renderSummary(summary) {
   const delta = (sum) => (sum.prev ? `${sum.volume >= sum.prev.volume ? "+" : "−"}${fmtNum(Math.abs(sum.volume - sum.prev.volume), 0)} kg` : "prima volta");
   return `<section class="hero finish">
     <div class="trophy">${icon("trophy")}</div>
-    <div><span class="eyebrow">Seduta completata · ${esc(fmtDate(s.date))}</span><h2>Giorno ${esc(s.routine)} · W${esc(s.week)}</h2></div>
+    <div><span class="eyebrow">Seduta completata · ${esc(fmtDate(s.date))}</span><h2>${esc(dayLabel(app.state, s.routine))} · W${esc(s.week)}</h2></div>
     <div class="metrics">
       <div class="metric"><div class="metric-label">Serie</div><div class="metric-value"><span data-count="${done}">${done}</span><small>/${planned}</small></div></div>
       <div class="metric"><div class="metric-label">Durata</div><div class="metric-value">${s.duration_min != null ? `<span data-count="${Math.round(s.duration_min)}">${esc(Math.round(s.duration_min))}</span><small>′</small>` : "—"}</div></div>
       <div class="metric"><div class="metric-label">Volume <span class="badge-calc">calc.</span></div><div class="metric-value"><span data-count="${Math.round(vol)}">${fmtNum(vol, 0)}</span><small> kg</small></div></div>
     </div>
-    <p class="subtle">${diff == null ? "Volume = Σ kg × ripetizioni delle serie di lavoro." : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultimo Giorno ${esc(s.routine)}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
+    <p class="subtle">${diff == null ? "Volume = Σ kg × ripetizioni delle serie di lavoro." : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultima seduta di ${esc(dayLabel(app.state, s.routine))}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
     ${heartSummaryBlock(s)}
     ${records.length ? `<div class="record-note">${icon("trophy", "sm")}<span>${records.length === 1 ? "Record" : `${records.length} record`}: ${esc(records.map((x) => `${x.ex.name} (${x.sum.records.map((k) => RECORD_LABEL[k]).join(", ")})`).join(" · "))}</span></div>` : ""}
     ${rows.length ? `<div class="table-scroll"><table class="sum-table"><thead><tr><th>Esercizio</th><th>Serie migliore</th><th>Volume vs ultima <span class="badge-calc">calc.</span></th></tr></thead><tbody>${rows
@@ -749,16 +750,16 @@ function editProgram(t) {
   }
   if (t.matches("[data-add-ex]")) {
     openPicker({
-      title: `Aggiungi al Giorno ${routine}`, exclude: list.map((e) => e.id),
+      title: `Aggiungi a ${dayLabel(app.state, routine)}`, exclude: list.map((e) => e.id),
       // sempre dall'editor: serie, ripetizioni e recupero si confermano prima di entrare in scheda
       onPick: (picked) => (openExerciseEditor(routine, picked), true),
     });
     return false;
   }
-  if (!confirm(`Riportare il Giorno ${routine} alla scheda del PDF? Gli esercizi che hai aggiunto restano tra i tuoi esercizi e lo storico non cambia.`)) return false;
+  if (!confirm(`Riportare ${dayLabel(app.state, routine)} alla scheda del PDF? Gli esercizi che hai aggiunto restano tra i tuoi esercizi e lo storico non cambia.`)) return false;
   app.state = restoreRoutine(app.state, routine, originalProgram()[routine]);
   persistState();
-  toast(`Giorno ${routine} ripristinato dal PDF`);
+  toast(`${dayLabel(app.state, routine)}: ripristinato dal PDF`);
   return true;
 }
 
@@ -779,6 +780,7 @@ async function removeDay(key) {
   const { [key]: gone, ...rest } = app.state.routines;
   if (gone?.length || !Object.keys(rest).length) return false; // solo una giornata vuota, e mai l'ultima
   app.state.routines = rest;
+  if (app.state.dayNames) delete app.state.dayNames[key];
   if (app.state.schedule) app.state.schedule = Object.fromEntries(Object.entries(app.state.schedule).filter(([, r]) => r !== key));
   ui.routine = firstRoutine(app.state);
   await persistState();
@@ -900,6 +902,16 @@ export async function onClick(t) {
     return true;
   }
   return false;
+}
+
+export async function onSubmit(form) {
+  if (form.id !== "day-name-form") return false;
+  const { routine, name } = Object.fromEntries(new FormData(form));
+  const { [routine]: _old, ...names } = app.state.dayNames || {};
+  app.state.dayNames = name.trim() ? { ...names, [routine]: name.trim() } : names;
+  await persistState();
+  toast(name.trim() ? `Giornata rinominata: ${name.trim()}` : `Nome tolto: ${dayLabel(app.state, routine)}`);
+  return true;
 }
 
 export function onChange(t) {

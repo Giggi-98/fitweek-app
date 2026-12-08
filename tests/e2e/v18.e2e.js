@@ -49,7 +49,9 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   });
   const nowClock = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date());
   check('linea del tempo: tre eventi', tl.items === 3, String(tl.items));
-  check('puntatore tra l\'evento passato e il prossimo', tl.now > tl.first && tl.now < tl.second, `${Math.round(tl.first)} < ${Math.round(tl.now)} < ${Math.round(tl.second)}`);
+  // Il prossimo evento è alle 23:57: dalle 23:57 alle 00:05 (ora di Roma) non c'è un "prima" e un "dopo" da confrontare.
+  if (nowClock >= '23:57' || nowClock < '00:06') console.log(`SKIP puntatore tra l'evento passato e il prossimo — ore ${nowClock}, fuori dalla giornata di prova`);
+  else check('puntatore tra l\'evento passato e il prossimo', tl.now > tl.first && tl.now < tl.second, `${Math.round(tl.first)} < ${Math.round(tl.now)} < ${Math.round(tl.second)}`);
   check('puntatore con l\'ora corrente', tl.clock === nowClock || Math.abs(Number(tl.clock.slice(3)) - Number(nowClock.slice(3))) <= 1, `${tl.clock} / ${nowClock}`);
   check('prossimo evento con conto alla rovescia', /^Cena di prova tra /.test(tl.next), tl.next);
   check('binario riempito fino al puntatore', tl.fill > 0);
