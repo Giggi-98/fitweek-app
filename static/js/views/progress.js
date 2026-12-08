@@ -156,7 +156,19 @@ function heartTab() {
     <p class="subtle">Valori letti dall'orologio tramite Health Connect.</p>`;
 }
 
+/** In rotazione (D-054) le sedute non hanno un giorno fisso: si contano per settimana del programma. */
+function rotationPanel() {
+  const weeks = app.today.program_weeks || PROGRAM_WEEKS;
+  const done = app.sessions.filter((s) => s.status === "done" && s.week >= 1 && s.week <= weeks);
+  const count = (w) => done.filter((s) => s.week === w).length;
+  return `<p class="cons-head"><strong>${done.length}</strong> ${done.length === 1 ? "seduta fatta" : "sedute fatte"} in rotazione</p>
+    <div class="table-scroll"><table class="cons"><thead><tr><th scope="col"><span class="sr-only">Sedute</span></th>${Array.from({ length: weeks }, (_, i) => `<th scope="col" class="${i + 1 === app.today.program_week ? "current" : ""}">W${i + 1}</th>`).join("")}</tr></thead>
+    <tbody><tr><th scope="row">Sedute</th>${Array.from({ length: weeks }, (_, i) => `<td class="${count(i + 1) ? "done" : ""}${i + 1 === app.today.program_week ? " current" : ""}">${count(i + 1) || ""}</td>`).join("")}</tr></tbody></table></div>
+    <p class="subtle">Ogni seduta propone la giornata dopo l'ultima fatta, in qualunque giorno.</p>`;
+}
+
 function consistencyPanel() {
+  if (app.state.rotation) return rotationPanel();
   const weeks = app.today.program_weeks || PROGRAM_WEEKS;
   const schedule = scheduleOf(app.state);
   const c = consistency(app.sessions, app.state.profile.startDate, app.today.date, weeks, schedule);

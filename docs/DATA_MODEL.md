@@ -17,6 +17,7 @@ Struttura del JSON (da `seed.py` e `app.js`). Nessuna validazione server oltre l
 | Chiave | Tipo | Contenuto |
 |---|---|---|
 | `schedule` | object | giorno della settimana (`"0"` = lunedì … `"6"`) → chiave di `routines` (dalla 1.24.0, D-053); assente = lun A, mer B, ven C; `{}` = nessun giorno fisso |
+| `rotation` | bool | rotazione libera (dalla 1.24.1, D-054): la giornata di oggi è quella dopo l'ultima seduta conclusa; assente = calendario |
 | `features` | object | `weight, sleep, watch` (bool, dalla 1.23.4, D-052): cosa segue l'utente oltre all'allenamento; assente = tutto attivo, un'installazione nuova parte con tutto falso |
 | `profile` | object | `name, age, height, startingWeight, budget, week (1–8), startDate (ISO), gymDays[], notes` (dalla 1.23.2 `age`, `height`, `startingWeight`, `budget` facoltativi, assenti in un'installazione nuova: D-050) |
 | `routines` | `{A\|B\|C: Exercise[]}` | `Exercise = {id, name, reps: "8–10", sets: int[8], video}` — `sets[i]` = serie previste in W(i+1) |

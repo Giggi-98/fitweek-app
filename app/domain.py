@@ -28,6 +28,13 @@ def schedule_of(state: dict) -> dict[int, str]:
     return DEFAULT_SCHEDULE if chosen is None else {int(k): v for k, v in chosen.items()}
 
 
+def next_in_rotation(order: list[str], last: str | None) -> str | None:
+    """Rotazione libera (D-054): la giornata dopo l'ultima fatta, nell'ordine della scheda; all'inizio la prima."""
+    if not order:
+        return None
+    return order[(order.index(last) + 1) % len(order)] if last in order else order[0]
+
+
 def routine_for(day: date, schedule: dict[int, str] = DEFAULT_SCHEDULE) -> str | None:
     return schedule.get(day.weekday())
 

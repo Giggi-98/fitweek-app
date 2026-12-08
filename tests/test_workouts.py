@@ -183,3 +183,19 @@ def test_program_edits_and_exercise_archive_are_accepted_in_the_state(auth_clien
         broken = auth_client.get("/api/state").json()
         broken["data"]["routines"]["A"][0].update(bad)
         assert auth_client.put("/api/state", json=broken).status_code == 422, bad
+
+
+def test_rotation_proposes_the_routine_after_the_last_one_done(auth_client):
+    """D-054: in rotazione la giornata di oggi non dipende dal giorno della settimana."""
+    from datetime import date, timedelta
+    s = auth_client.get("/api/state").json()
+    s["data"]["rotation"] = True
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    assert auth_client.get("/api/v1/today").json()["routine"] == "A"  # nessuna seduta: la prima
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    new_session(auth_client, "s-c", "C", d=yesterday)
+    auth_client.patch("/api/v1/workout-sessions/s-c", json={"status": "done"})
+    assert auth_client.get("/api/v1/today").json()["routine"] == "A"  # dopo C si ricomincia
+    new_session(auth_client, "s-a", "A", d=date.today().isoformat())
+    auth_client.patch("/api/v1/workout-sessions/s-a", json={"status": "done"})
+    assert auth_client.get("/api/v1/today").json()["routine"] == "A"  # fatta oggi: oggi resta la sua giornata

@@ -6,6 +6,15 @@ export const DEFAULT_SCHEDULE = { 0: "A", 2: "B", 4: "C" };
 /** Giorno della settimana (0 = lunedì) → giornata della scheda. */
 export const scheduleOf = (state) =>
   state?.schedule ? Object.fromEntries(Object.entries(state.schedule).map(([d, r]) => [Number(d), r])) : DEFAULT_SCHEDULE;
+/** Rotazione libera (D-054), come app/domain.py next_in_rotation: la giornata dopo l'ultima seduta fatta, nell'ordine
+ *  della scheda; all'inizio la prima. `sessions` dalla più recente, come le restituisce il server. */
+export function nextInRotation(order, sessions) {
+  const last = sessions.find((s) => s.status === "done")?.routine;
+  return order.length ? order[(order.indexOf(last) + 1) % order.length] : null;
+}
+/** Giornata proposta per ogni giorno della settimana: dal calendario, o la stessa per tutti in rotazione. */
+export const dayPlan = (state, sessions) =>
+  state?.rotation ? Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, nextInRotation(Object.keys(state.routines), sessions)])) : scheduleOf(state);
 /** Giorni in cui cade una giornata, abbreviati: "Lun · Gio" (vuoto se non è in calendario). */
 export const routineDays = (schedule, r) => Object.keys(schedule).filter((d) => schedule[d] === r).map((d) => DAYSHORT[d]).join(" · ");
 export const ROUTINES = {

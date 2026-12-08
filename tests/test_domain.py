@@ -35,3 +35,11 @@ def test_planned_sets():
     assert domain.planned_sets([3, 3, 3, 3, 4, 4, 4, 4], 5) == 4
     assert domain.planned_sets([3, 4], 8) == 4
     assert domain.planned_sets([], 1) == 0
+
+
+def test_next_in_rotation():
+    assert domain.next_in_rotation(["A", "B", "C"], None) == "A"
+    assert domain.next_in_rotation(["A", "B", "C"], "A") == "B"
+    assert domain.next_in_rotation(["A", "B", "C"], "C") == "A"
+    assert domain.next_in_rotation(["A", "B"], "Z") == "A"  # giornata tolta dalla scheda: si riparte
+    assert domain.next_in_rotation([], "A") is None

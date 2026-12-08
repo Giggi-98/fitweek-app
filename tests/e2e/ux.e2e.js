@@ -225,6 +225,18 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('Giorni della palestra: la scelta è salvata e oggi propone la giornata scelta', same(sched, { [wd]: 'C' }) && todayRoutine === 'C' && chosenDay.includes(['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'][wd]), JSON.stringify([sched, todayRoutine, chosenDay]));
   await page.screenshot({ path: `${SHOTS}/ux-schedule.png` });
 
+  // D-054: in rotazione libera oggi propone la giornata dopo l'ultima fatta (qui nessuna: la prima), non quella del calendario
+  await page.click('.topbar [data-view=settings]');
+  await page.click('[data-tab=general]');
+  await page.check('#schedule-form [name=rotation]');
+  await page.click('#schedule-form button[type=submit]');
+  await saved();
+  const rot = [(await api('/api/state')).data.rotation, (await api('/api/v1/today')).routine];
+  await page.click('.bottom-nav [data-view=progress]');
+  await page.click('[data-tab=training]');
+  const rotHead = await page.textContent('.cons-head');
+  check('Rotazione libera: salvata, oggi propone la prima giornata e la costanza conta le sedute', same(rot, [true, 'A']) && /in rotazione/.test(rotHead), JSON.stringify([rot, rotHead]));
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

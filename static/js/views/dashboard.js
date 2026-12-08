@@ -1,5 +1,5 @@
 // Oggi: cosa fare adesso (allenamento + linea del tempo live) e come sta andando la settimana.
-import { DAYS, DAYSHORT, ROUTINES, scheduleOf, tracks } from "../constants.js";
+import { DAYS, DAYSHORT, ROUTINES, nextInRotation, scheduleOf, tracks } from "../constants.js";
 import { icon } from "../icons.js";
 import { ring } from "../motion.js";
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
@@ -21,6 +21,7 @@ function greeting() {
 }
 
 function nextGym() {
+  if (app.state.rotation) return `Giorno ${nextInRotation(Object.keys(app.state.routines), app.sessions)}`;
   const idx = (new Date().getDay() + 6) % 7;
   const schedule = scheduleOf(app.state);
   for (let k = 1; k <= 7; k++) {
@@ -169,7 +170,7 @@ function week() {
   const schedule = scheduleOf(app.state);
   const days = w.days
     .map((d, i) => {
-      const gym = schedule[i];
+      const gym = app.state.rotation ? null : schedule[i]; // in rotazione la giornata non è legata al giorno
       const did = d.workouts.length > 0;
       return `<span class="${d.date === today ? "today" : ""}">${DAYSHORT[i]}<i class="gym-dot ${did ? "done" : gym ? "planned" : ""}" title="${did ? "Allenamento fatto" : gym ? `Giorno ${gym}` : ""}">${did ? icon("check") : gym ? esc(gym) : ""}</i></span>`;
     })

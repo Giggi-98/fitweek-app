@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-054 — Rotazione libera · Implementata (1.24.1, 2026-12-08, secondo incremento di F3)
+
+**Contesto**: piano §5.3: chi non ha giorni fissi deve poter fare la giornata successiva quando va in palestra, senza che il giorno della settimana decida al posto suo.
+**Decisione**: `rotation: true` nel blob (assente = calendario), scelto con una casella in "Giorni della palestra". In rotazione `/api/v1/today` propone la giornata dopo l'ultima seduta conclusa, nell'ordine della scheda (`domain.next_in_rotation`, uguale a `nextInRotation` in `constants.js`); se oggi una seduta è già conclusa, oggi resta la sua giornata; senza sedute, o se l'ultima giornata non c'è più nella scheda, si riparte dalla prima. Senza rete il telefono fa lo stesso calcolo sulle sedute in memoria (`dayPlan`). Il calendario resta e conta le sedute previste della settimana nel riepilogo; Oggi non mostra più le lettere sui giorni e Progressi conta le sedute per settimana del programma invece della griglia per giorno.
+**Limiti**: le settimane del programma avanzano ancora con il calendario (ogni lunedì), non con i cicli completati; pausa e fine del ciclo nei prossimi incrementi. Nel riepilogo le serie previste della settimana restano calcolate sulle giornate del calendario.
+**Verifica**: pytest (`next_in_rotation`, `/today` in rotazione con seduta ieri e oggi), JS (`nextInRotation`, `dayPlan`), e2e `ux` (casella, giornata proposta, costanza).
+
 ## D-053 — Giorni della palestra scelti dall'utente · Implementata (1.24.0, 2026-12-08, primo incremento di F3)
 
 **Contesto**: il calendario lun A, mer B, ven C era scritto nel codice (`GYM` in `constants.js`, `SCHEDULE` in `app/domain.py`): un altro utente non poteva spostare i giorni, e nemmeno l'autore.

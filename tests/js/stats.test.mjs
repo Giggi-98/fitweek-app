@@ -118,3 +118,14 @@ test("costanza: una riga per giorno della settimana, anche con la stessa giornat
   const c = consistency([], "2026-11-09", "2026-11-09", 1, { 1: "A", 3: "A" });
   assert.deepEqual(c.cells.map((x) => [x.weekday, x.routine, x.date]), [[1, "A", "2026-11-10"], [3, "A", "2026-11-12"]]);
 });
+
+test("rotazione: ogni giorno la giornata dopo l'ultima fatta, come il server (D-054)", async () => {
+  const { dayPlan, nextInRotation } = await import("../../static/js/constants.js");
+  const sessions = [{ status: "in_progress", routine: "C" }, { status: "done", routine: "B" }, { status: "done", routine: "A" }];
+  assert.equal(nextInRotation(["A", "B", "C"], sessions), "C");
+  assert.equal(nextInRotation(["A", "B", "C"], []), "A");
+  assert.equal(nextInRotation(["A", "B"], [{ status: "done", routine: "Z" }]), "A");
+  const plan = dayPlan({ rotation: true, routines: { A: [], B: [], C: [] } }, sessions);
+  assert.deepEqual(Object.values(plan), Array(7).fill("C"));
+  assert.deepEqual(dayPlan({ routines: { A: [] } }, sessions), DEFAULT_SCHEDULE);
+});

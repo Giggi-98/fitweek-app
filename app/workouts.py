@@ -116,9 +116,15 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         with connect(settings.db_path) as c:
             state = read_state(c)
             week = domain.program_week(date.fromisoformat(state["profile"]["startDate"]), d)
-            routine = domain.routine_for(d, domain.schedule_of(state))
             active = load_sessions(c, "AND status='in_progress'", (), 1)
             done_today = load_sessions(c, "AND date=? AND status='done'", (d.isoformat(),), 5)
+            if state.get("rotation"):  # D-054: la giornata non dipende dal giorno della settimana
+                last = c.execute("SELECT routine FROM workout_sessions WHERE status='done'"
+                                 " ORDER BY date DESC, created_at DESC LIMIT 1").fetchone()
+                routine = done_today[0]["routine"] if done_today else domain.next_in_rotation(
+                    list(state["routines"]), last["routine"] if last else None)
+            else:
+                routine = domain.routine_for(d, domain.schedule_of(state))
         return {
             "date": d.isoformat(),
             "weekday": d.weekday(),
