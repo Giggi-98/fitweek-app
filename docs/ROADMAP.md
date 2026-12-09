@@ -12,7 +12,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | F2 | Archivio locale completo, primo avvio senza server, backup/restore, migrazione | ⬜ (dipende dalla scelta dello storage) |
 | F3 | Programmi generici, revisioni, calendario/rotazione | 🔄 incrementi 1–13 (1.24.0–1.25.7): giorni della palestra, rotazione libera, durata, pausa e fine del programma; installazione nuova senza la scheda dell'autore, nomi delle giornate, più programmi, fotografia del programma nelle sedute, storico collegato tra esercizi; 11 (1.25.5): lo stesso esercizio due volte nella giornata; 12 (1.25.6): versioni del programma; 13 (1.25.7): giornate non fatte da recuperare o saltare |
 | F4 | Import/export programmi (`fitweek.program`), kit per la chat | 🔄 incrementi 1–2 (1.26.0–1.26.1): formato v1, kit per la chat, importatore con anteprima, export, aggiornamento del programma in uso con le differenze; manca la correzione dei punti dentro l'anteprima |
-| F5 | Allenamento potenziato | 🔄 incrementi 1–6 (1.26.3–1.26.8): duplicare un programma, storico in CSV, allenamento libero, passo del peso per esercizio, confronto tra periodi, istruzioni del programma per esercizio, precedente del movimento o della stessa giornata |
+| F5 | Allenamento potenziato | 🔄 incrementi 1–7 (1.26.3–1.26.9): duplicare un programma, storico in CSV, allenamento libero, passo del peso per esercizio, confronto tra periodi, istruzioni del programma per esercizio, precedente del movimento o della stessa giornata, obiettivo della serie spiegato e disattivabile |
 | F6 | Server facoltativo e sincronizzazione | ⬜ |
 | F7 | Preparazione alla distribuzione | ⬜ |
 | F8 | Progetto e implementazione grafica | ⬜ |
@@ -58,6 +58,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-09 | F5.4 (1.26.6): Progressi → confronto tra le ultime 4 settimane e le 4 prima, in tabella, con le regole di conteggio scritte (D-073) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 174); e2e `program` 46 PASS (1 nuovo); riquadro a 390 px guardato |
 | 2026-12-09 | F5.5 (1.26.7): istruzioni del programma per esercizio (editor, seduta, importazione ed esportazione), distinte dalla nota personale (D-074) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 174); e2e `program` 47 PASS (2 controlli nuovi) |
 | 2026-12-09 | F5.6 (1.26.8): in seduta il precedente può essere l'ultima volta del movimento (con la giornata indicata) o della stessa giornata, a scelta nelle preferenze (D-075) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 175); e2e `program` 48 PASS (1 nuovo) |
+| 2026-12-09 | F5.7 (1.26.9): l'obiettivo della serie dice da quale serie e regola nasce; preferenza per spegnerlo (D-076) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 175); e2e `program` 49 PASS (1 nuovo, 1 aggiornato); riquadro a 390 px guardato |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

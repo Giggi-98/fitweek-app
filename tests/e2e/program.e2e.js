@@ -121,7 +121,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('logger: istruzioni del programma sotto il nome, distinte dalla nota personale (D-074)', (await page.textContent('#ex-a1 .ex-instr'))?.trim() === 'Scapole indietro' && (await page.locator('#ex-a1 .ex-note').count()) === 1);
   await page.waitForSelector('#ex-a1 .ex-goal');
   const goal = (await page.textContent('#ex-a1 .ex-goal')).replace(/\s+/g, ' ');
-  check('obiettivo: eri in cima alle ripetizioni → +2,5 kg dal minimo', /42,5 kg × 8/.test(goal) && /cima/.test(goal), goal);
+  check('obiettivo: dice da dove nasce (40×10, in cima a 8–10) → +2,5 kg dal minimo (§7.5)', /42,5 kg × 8/.test(goal) && /ultima volta 40×10, in cima a 8–10: \+2,5 kg/.test(goal), goal);
   check('ultima volta: solo le serie di lavoro', /40×10 · 40×10 · 40×10/.test(await page.textContent('#ex-a1 .ex-last')) && !/20×12/.test(await page.textContent('#ex-a1 .ex-last')));
   // §7.3: precedente del movimento (anche da un'altra giornata, detta a schermo) o della stessa giornata, a scelta
   {
@@ -137,10 +137,15 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     const sameDay = (await page.textContent('#ex-a1 .ex-last')).replace(/\s+/g, ' ');
     check('precedente: ultima volta del movimento con la giornata indicata; "stessa giornata" mostra quella di A (§7.3)',
       /Giorno B/.test(movement) && /30×9/.test(movement) && /40×10 · 40×10 · 40×10/.test(sameDay) && !/Giorno B/.test(sameDay), JSON.stringify([movement, sameDay]));
-    await page.evaluate(() => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), compareWith: 'movement' })));
+    await page.evaluate(() => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), compareWith: 'movement', goals: false })));
     await api('/api/v1/workout-sessions/e2e-otherday', 'DELETE');
     await page.reload();
+    await page.waitForSelector('#ex-a1 .ex-last');
+    check('obiettivo della serie spento nelle preferenze: nessuna proposta (§7.5)', (await page.locator('.ex-goal').count()) === 0);
+    await page.evaluate(() => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), goals: true })));
+    await page.reload();
     await page.waitForSelector('#ex-a1 .ex-goal');
+    await page.locator('#ex-a1').screenshot({ path: `${SHOTS}/program-goal.png` });
   }
   const row = (ex, i) => page.locator(`#ex-${ex} .set-row`).nth(i);
   await row('a1', 0).locator('[data-kind]').click();

@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-076 — L'obiettivo della serie dice da dove nasce e si può spegnere · Implementata (1.26.9, 2026-12-09, settimo incremento di F5)
+
+**Contesto**: piano §7.5: "ogni proposta deve spiegare l'effetto" e "separare la regola del programma dalla preferenza dell'utente". L'obiettivo della serie (progressione doppia, `setTarget`) diceva solo "eri in cima alle ripetizioni" o "una ripetizione in più", e compariva sempre.
+**Decisione**: la riga dice la serie dell'ultima volta da cui parte e la regola applicata ("l'ultima volta 40×10, in cima a 8–10: +2,5 kg dal minimo" / "l'ultima volta 40×9: una ripetizione in più"). Nuova preferenza del dispositivo "Proponi l'obiettivo della serie" (`goals`, accesa se assente): spenta, la riga non compare. La proposta resta tale: non cambia il programma né la seduta finché l'utente non tocca "Usa".
+**Limiti**: preferenza per dispositivo, non per programma; nessuna regola di progressione diversa dalla doppia.
+**Verifica**: e2e `program` (testo con i dati di partenza; preferenza spenta = nessuna proposta); riquadro a 390 px guardato.
+
 ## D-075 — Precedente del movimento o della stessa giornata · Implementata (1.26.8, 2026-12-09, sesto incremento di F5)
 
 **Contesto**: piano §7.3: "consentire la scelta fra ultima esecuzione del movimento e ultima nella stessa giornata del programma". In seduta "Ultima volta" (e quindi i valori proposti e l'obiettivo della serie) veniva sempre dall'ultima seduta che conteneva l'esercizio, in qualsiasi giornata, senza dire quale.

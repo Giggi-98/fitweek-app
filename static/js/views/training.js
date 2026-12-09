@@ -99,12 +99,18 @@ function rirStrip(session, ex) {
 /** Obiettivo della prossima serie da fare, calcolato da ciò che è stato fatto l'ultima volta. Una riga sola
  *  per esercizio: sparisce quando i campi della serie contengono già quei valori. */
 function goalLine(session, ex, ed, last, count) {
+  if (!prefs().goals) return "";
   const idx = Array.from({ length: count }, (_, k) => k + 1).find((i) => !logged(session, ex.id, i)?.completed);
   if (!idx || !last || kindOf(session, ed, ex.id, idx) === "warmup") return "";
-  const goal = setTarget(last.sets[idx - 1] || last.sets[last.sets.length - 1], repRange(ex.reps), kgStepOf(ex.id));
+  const from = last.sets[idx - 1] || last.sets[last.sets.length - 1];
+  const goal = setTarget(from, repRange(ex.reps), kgStepOf(ex.id));
   const typed = ed.values[`${ex.id}:${idx}`];
   if (!goal || (typed && typed.kg === goal.kg && typed.reps === goal.reps)) return "";
-  return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${goal.step === "load" ? `eri in cima alle ripetizioni: +${fmtNum(kgStepOf(ex.id), 2)} kg` : "una ripetizione in più"}</small></span>
+  // Da quali dati nasce la proposta (piano §7.5): la serie dell'ultima volta e la regola applicata.
+  const why = goal.step === "load"
+    ? `l'ultima volta ${fmtSet(from)}, in cima a ${ex.reps}: +${fmtNum(kgStepOf(ex.id), 2)} kg dal minimo`
+    : `l'ultima volta ${fmtSet(from)}: una ripetizione in più`;
+  return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${esc(why)}</small></span>
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
 
