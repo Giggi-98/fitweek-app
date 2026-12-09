@@ -44,6 +44,8 @@ const history = () => linkedSessions(app.state, app.sessions);
 const setsOf = (session, exId) =>
   (session?.sets || []).filter((s) => s.exercise_id === exId).sort((a, b) => a.set_index - b.set_index);
 const logged = (session, exId, idx) => (session?.sets || []).find((s) => s.exercise_id === exId && s.set_index === idx);
+/** Passo di +/− del carico: quello dell'esercizio, altrimenti la preferenza generale (D-072). */
+const kgStepOf = (exId) => findExercise(app.state, exId)?.step || prefs().kgStep;
 const parseNum = (v) => (String(v ?? "").trim() === "" ? null : num(String(v).replace(",", "."), null));
 const fmtSet = (s) => `${s.kg == null ? "—" : fmtNum(s.kg)}×${s.reps ?? "—"}`;
 
@@ -97,10 +99,10 @@ function rirStrip(session, ex) {
 function goalLine(session, ex, ed, last, count) {
   const idx = Array.from({ length: count }, (_, k) => k + 1).find((i) => !logged(session, ex.id, i)?.completed);
   if (!idx || !last || kindOf(session, ed, ex.id, idx) === "warmup") return "";
-  const goal = setTarget(last.sets[idx - 1] || last.sets[last.sets.length - 1], repRange(ex.reps), prefs().kgStep);
+  const goal = setTarget(last.sets[idx - 1] || last.sets[last.sets.length - 1], repRange(ex.reps), kgStepOf(ex.id));
   const typed = ed.values[`${ex.id}:${idx}`];
   if (!goal || (typed && typed.kg === goal.kg && typed.reps === goal.reps)) return "";
-  return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${goal.step === "load" ? `eri in cima alle ripetizioni: +${fmtNum(prefs().kgStep, 2)} kg` : "una ripetizione in più"}</small></span>
+  return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${goal.step === "load" ? `eri in cima alle ripetizioni: +${fmtNum(kgStepOf(ex.id), 2)} kg` : "una ripetizione in più"}</small></span>
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
 
@@ -550,7 +552,7 @@ function setExerciseClosed(exId, closed) {
 function step(btn) {
   const row = btn.closest(".set-row");
   const input = $(`[data-field=${btn.dataset.step}]`, row);
-  const delta = btn.dataset.step === "kg" ? prefs().kgStep : 1;
+  const delta = btn.dataset.step === "kg" ? kgStepOf(row.dataset.ex) : 1;
   // Campo vuoto: parte dal valore suggerito (es. ripetizioni minime della scheda), non da zero.
   const current = parseNum(input.value) ?? (num(btn.dataset.dir) > 0 ? parseNum(input.placeholder) ?? 0 : 0);
   if (parseNum(input.value) == null && num(btn.dataset.dir) > 0 && parseNum(input.placeholder) != null) {
@@ -694,6 +696,7 @@ function addToday() {
 }
 
 const REST_QUICK = [60, 90, 120, 180];
+const KG_STEPS = [1, 2, 2.5, 5]; // manubri, dischi piccoli, bilanciere, pacco pesi
 function openExerciseMenu(exId) {
   const s = active();
   const list = exercisesOf(s);
@@ -712,6 +715,8 @@ function openExerciseMenu(exId) {
     </div>
     <div class="pick-group"><span class="eyebrow">Recupero di questo esercizio</span>
       <div class="chips" role="group" aria-label="Recupero">${[null, ...REST_QUICK].map((sec) => `<button type="button" class="chip ${(ex.rest || null) === sec ? "active" : ""}" aria-pressed="${(ex.rest || null) === sec}" data-rest="${sec ?? ""}">${sec ? fmtClock(sec) : `Predefinito ${fmtClock(prefs().restSeconds)}`}</button>`).join("")}</div></div>
+    <div class="pick-group"><span class="eyebrow">Passo del peso (+/−)</span>
+      <div class="chips" role="group" aria-label="Passo del peso">${[null, ...KG_STEPS].map((kg) => `<button type="button" class="chip ${(ex.step || null) === kg ? "active" : ""}" aria-pressed="${(ex.step || null) === kg}" data-kgstep="${kg ?? ""}">${kg ? `${fmtNum(kg, 2)} kg` : `Predefinito ${fmtNum(prefs().kgStep, 2)} kg`}</button>`).join("")}</div></div>
     ${started ? '<p class="subtle">Ha già serie segnate: per saltarlo o sostituirlo togli prima le serie.</p>' : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => {
@@ -719,8 +724,9 @@ function openExerciseMenu(exId) {
       if (m === "close") return true;
       if (m === "page") return openExercisePage(ex.id), false;
       if (m === "plates") return openPlates(nextKg(ex.id) || 20), false;
-      if (t.dataset.rest !== undefined) {
-        app.state = patchExercise(app.state, ex.id, { rest: num(t.dataset.rest) || null });
+      if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined) {
+        const fields = t.dataset.rest !== undefined ? { rest: num(t.dataset.rest) || null } : { step: num(t.dataset.kgstep) || null };
+        app.state = patchExercise(app.state, ex.id, fields);
         persistState();
       } else if (m === "skip") {
         changePlan((plan) => {

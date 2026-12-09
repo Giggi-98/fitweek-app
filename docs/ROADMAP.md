@@ -12,7 +12,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | F2 | Archivio locale completo, primo avvio senza server, backup/restore, migrazione | ⬜ (dipende dalla scelta dello storage) |
 | F3 | Programmi generici, revisioni, calendario/rotazione | 🔄 incrementi 1–13 (1.24.0–1.25.7): giorni della palestra, rotazione libera, durata, pausa e fine del programma; installazione nuova senza la scheda dell'autore, nomi delle giornate, più programmi, fotografia del programma nelle sedute, storico collegato tra esercizi; 11 (1.25.5): lo stesso esercizio due volte nella giornata; 12 (1.25.6): versioni del programma; 13 (1.25.7): giornate non fatte da recuperare o saltare |
 | F4 | Import/export programmi (`fitweek.program`), kit per la chat | 🔄 incrementi 1–2 (1.26.0–1.26.1): formato v1, kit per la chat, importatore con anteprima, export, aggiornamento del programma in uso con le differenze; manca la correzione dei punti dentro l'anteprima |
-| F5 | Allenamento potenziato | 🔄 incrementi 1–2 (1.26.3–1.26.4): duplicare un programma, storico in CSV, allenamento libero |
+| F5 | Allenamento potenziato | 🔄 incrementi 1–3 (1.26.3–1.26.5): duplicare un programma, storico in CSV, allenamento libero, passo del peso per esercizio |
 | F6 | Server facoltativo e sincronizzazione | ⬜ |
 | F7 | Preparazione alla distribuzione | ⬜ |
 | F8 | Progetto e implementazione grafica | ⬜ |
@@ -54,6 +54,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-09 | 1.26.2: punti da verificare di un programma importato chiusi uno per uno (✓), "Verificati tutti" se più di uno (D-068) | implementato, verificato automaticamente; non rilasciato | e2e `program` 40 PASS; schermata a 390 px guardata |
 | 2026-12-09 | F5.1 (1.26.3): "Duplica" il programma in uso; "Storico in CSV" (una riga per serie, separato dal backup); diario dell'app con un solo 401 per apertura (D-070) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 161, JS 173); e2e `program` 42 PASS (2 nuovi), `ux` 36, `screens` 5; Dati e accesso a 1280 px guardata |
 | 2026-12-09 | F5.2 (1.26.4): allenamento libero senza giornata del programma; correzione: la rotazione non conta più sedute eliminate o libere (D-071) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 162, JS 173; il test della rotazione fallisce con il codice di prima); e2e `program` 44 PASS (2 nuovi), `ux` 36, `screens` 5, `localfirst` 15; schermata della seduta libera a 390 px guardata |
+| 2026-12-09 | F5.3 (1.26.5): passo del peso (+/− e progressione) scelto per esercizio dal menu in seduta (D-072) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 173); e2e `program` 45 PASS (1 nuovo) |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

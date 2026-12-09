@@ -97,7 +97,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
@@ -342,6 +342,17 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await saved();
     const head = await page.textContent('#content');
     await page.screenshot({ path: `${SHOTS}/program-free.png` });
+    // D-072: passo del peso scelto per l'esercizio: il + della serie dopo avanza di 5 kg
+    await page.click(`[data-ex-menu="${pickId}"]`);
+    await page.click('#modal [data-kgstep="5"]');
+    await closed();
+    await saved();
+    const next = page.locator(`[id="ex-${pickId}"] .set-row`).nth(1);
+    await next.locator('[data-field=kg]').fill('30');
+    await next.locator('[data-step=kg][data-dir="1"]').click();
+    const stepped = await next.locator('[data-field=kg]').inputValue();
+    const stepSaved = (await api('/api/state')).data.routines.A.concat((await api('/api/state')).data.exerciseArchive).find((e) => e.id === pickId)?.step;
+    check('Passo del peso per esercizio (D-072): scelto dal menu, salvato, il + avanza di 5 kg', stepped === '35' && stepSaved === 5, JSON.stringify([stepped, stepSaved]));
     await page.click('[data-finish]');
     await page.waitForSelector('.hero.finish');
     await page.click('[data-close-summary]');

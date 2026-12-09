@@ -30,7 +30,7 @@ export function library(state, exclude = []) {
   return [...inRoutines(state), ...archiveOf(state)].filter((e) => !seen.has(e.id) && seen.add(e.id));
 }
 
-const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || ""]);
+const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || "", e.step ?? null]);
 export const sameExercise = (a, b) => shape(a) === shape(b);
 
 /** Confronto di una giornata con quella del PDF.

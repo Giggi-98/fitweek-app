@@ -388,3 +388,14 @@ def test_rotation_ignores_deleted_sessions_and_sessions_outside_the_program(auth
     new_session(auth_client, "s-free2", "libero", d=date.today().isoformat())
     auth_client.patch("/api/v1/workout-sessions/s-free2", json={"status": "done"})
     assert auth_client.get("/api/v1/today").json()["routine"] == "B", "libera oggi: oggi resta la giornata del programma"
+
+
+def test_exercise_weight_step_is_optional_and_bounded(auth_client):
+    """D-072: passo del peso per esercizio; assente = preferenza generale; fuori dai limiti rifiutato."""
+    s = auth_client.get("/api/state").json()
+    s["data"]["routines"]["A"] = [{"id": "x-db", "name": "Curl manubri", "reps": "10", "sets": [3], "step": 2}]
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["routines"]["A"][0]["step"] == 2
+    s["data"]["routines"]["A"][0]["step"] = 0.1
+    assert auth_client.put("/api/state", json=s).status_code == 422

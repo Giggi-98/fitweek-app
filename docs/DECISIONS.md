@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-072 — Passo del peso per esercizio · Implementata (1.26.5, 2026-12-09, terzo incremento di F5)
+
+**Contesto**: piano §7.2 "comandi rapidi per carico e ripetizioni; incremento configurabile per esercizio/attrezzatura". Fino alla 1.26.4 il passo dei +/− del carico e della proposta di progressione era uno solo per tutti gli esercizi (Impostazioni → preferenze, `kgStep`).
+**Decisione**: campo facoltativo `step` dell'esercizio nel programma (`app/schemas.py`, 0,25–50 kg; assente = preferenza generale), scelto in seduta dal menu dell'esercizio ("Passo del peso": predefinito, 1, 2, 2,5, 5 kg), salvato con `patchExercise` come il recupero. Lo usano i pulsanti +/− del carico (`kgStepOf`) e l'obiettivo della serie con la progressione doppia, che nel testo dice il passo usato. Conta nelle differenze dal PDF (`sameExercise`).
+**Limiti**: il formato `fitweek.program` v1 non ha questo campo: l'esportazione non lo porta (resta nel programma e nel backup). Non si sceglie dall'editor della scheda, solo dal menu in seduta.
+**Verifica**: pytest (campo salvato, 0,1 rifiutato), e2e `program` (scelto dal menu, salvato sul server, il + avanza di 5 kg).
+
 ## D-071 — Allenamento libero; la rotazione non conta sedute eliminate o libere · Implementata (1.26.4, 2026-12-09, secondo incremento di F5)
 
 **Contesto**: piano §7.1 "Allenamento libero: posso allenarmi senza aver creato una scheda". Verificando la rotazione (D-054) è emerso un difetto preesistente: `/today` sceglieva la giornata dopo l'ultima seduta conclusa **anche se eliminata** (la query non filtrava `deleted_at`), e una seduta con una giornata fuori dal programma faceva ripartire dalla prima.

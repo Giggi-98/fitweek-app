@@ -49,6 +49,8 @@ misure, account, server) appartiene al file.
 
 ## Esportazione
 
+Non esportati (il formato v1 non li prevede): passo del peso per esercizio (D-072), programmi salvati oltre a quello scelto, calendario.
+
 Il programma in uso o uno salvato diventa un file v1: una voce di catalogo per movimento (stesso nome, video e gruppo),
 le settimane raggruppate per numero di serie, `"8–10"` → `reps 8–10`, `"12"` → `reps 12`, `"30 s"` → `time 30`, ogni
 altro testo → `text`. La scheda del PDF dell'autore esportata e reimportata dà le stesse giornate, serie per

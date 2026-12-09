@@ -71,6 +71,8 @@ class Exercise(Strict):
     # Seconda occorrenza dello stesso movimento nella giornata (F3.11, D-063): id dell'esercizio che ripete.
     # Ha un id suo, quindi serie e storico restano separati.
     of: Optional[Id] = None
+    # Passo dei pulsanti +/− del carico per questo esercizio (D-072, es. manubri da 2 kg); None = preferenza generale.
+    step: Optional[float] = Field(default=None, ge=0.25, le=50)
 
     @model_validator(mode="after")
     def _not_of_itself(self):
