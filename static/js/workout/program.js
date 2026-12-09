@@ -30,7 +30,7 @@ export function library(state, exclude = []) {
   return [...inRoutines(state), ...archiveOf(state)].filter((e) => !seen.has(e.id) && seen.add(e.id));
 }
 
-const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || "", e.step ?? null, e.notes || ""]);
+const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || "", e.step ?? null, e.notes || "", e.group || ""]);
 export const sameExercise = (a, b) => shape(a) === shape(b);
 
 /** Confronto di una giornata con quella del PDF.
@@ -96,6 +96,51 @@ export const archiveExercise = (state, ex) => (findExercise(state, ex.id) ? stat
 /** Mette `ex` al posto dell'esercizio `id`, nella stessa posizione. */
 export const replaceExercise = (state, routine, id, ex) => withRoutine(state, routine, state.routines[routine].map((e) => (e.id === id ? ex : e)));
 /** Sposta l'esercizio di un posto (`dir` −1 = su, +1 = giù); ai bordi non cambia nulla. */
+// ---- superserie (piano §7.1, D-078) ----
+// Un esercizio ha `group` quando fa parte di una superserie: la superserie è la fila di esercizi VICINI con lo stesso
+// `group` nella giornata. Il campo sta nella copia dell'esercizio di quella giornata, non negli altri giorni.
+
+/** Indici [primo, ultimo] della superserie che contiene la posizione `i` (solo `i` se non è in una superserie). */
+export function groupRun(list, i) {
+  const g = list[i]?.group;
+  if (!g) return [i, i];
+  let [a, b] = [i, i];
+  while (a > 0 && list[a - 1].group === g) a--;
+  while (b < list.length - 1 && list[b + 1].group === g) b++;
+  return [a, b];
+}
+
+/** Lega (o slega) l'esercizio alla posizione `i` con il successivo. Un esercizio rimasto solo perde `group`. */
+export function toggleSuperset(state, routine, i, newGroupId) {
+  const list = state.routines[routine].map((e) => ({ ...e }));
+  if (i < 0 || i >= list.length - 1) return state;
+  const joined = list[i].group && list[i].group === list[i + 1].group;
+  if (joined) {
+    const [, end] = groupRun(list, i);
+    const g = newGroupId; // la parte dopo il taglio diventa una superserie a sé
+    for (let k = i + 1; k <= end; k++) list[k].group = g;
+  } else {
+    const g = list[i].group || newGroupId;
+    const [, end] = groupRun(list, i + 1);
+    for (let k = groupRun(list, i)[0]; k <= end; k++) list[k].group = g;
+  }
+  list.forEach((e, k) => {
+    const [a, b] = groupRun(list, k);
+    if (a === b) delete e.group;
+  });
+  return withRoutine(state, routine, list);
+}
+
+/** In seduta, dopo la serie `idx` di `exId`: il prossimo esercizio della superserie che non ha ancora fatto la serie
+ *  `idx` (si alterna senza recupero), oppure null (recupero). `exs` = esercizi della seduta con `planned`. */
+export function supersetNext(exs, sets, exId, idx) {
+  const at = exs.findIndex((e) => e.id === exId);
+  if (at < 0) return null;
+  const [, end] = groupRun(exs, at);
+  const done = (id) => sets.some((s) => s.exercise_id === id && s.set_index === idx && s.completed);
+  return exs.slice(at + 1, end + 1).find((e) => e.planned >= idx && !done(e.id)) || null;
+}
+
 export function moveExercise(state, routine, id, dir) {
   const list = [...state.routines[routine]];
   const from = list.findIndex((e) => e.id === id), to = from + dir;

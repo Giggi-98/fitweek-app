@@ -76,6 +76,8 @@ class Exercise(Strict):
     # Istruzioni del programma per questo esercizio (D-074: tecnica, tempo, presa scritti nella scheda); diverse dalla
     # nota personale della macchina (`exercise_notes`) e dalla nota della seduta.
     notes: Text(500) = ""
+    # Superserie (D-078): esercizi vicini della stessa giornata con lo stesso `group`.
+    group: Optional[Id] = None
 
     @model_validator(mode="after")
     def _not_of_itself(self):

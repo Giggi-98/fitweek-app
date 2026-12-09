@@ -198,3 +198,28 @@ test("allenamento libero salvato come giornata: ordine della seduta, serie fatte
   assert.deepEqual(r.state.exerciseArchive, [], "l'esercizio archiviato torna nel programma");
   assert.equal(dayFromSession(state, [{ id: "zz" }], sets, 2), null, "nessuna serie fatta: nessuna giornata");
 });
+
+test("superserie: legare e slegare con il successivo, fila di vicini, nessun gruppo da solo (D-078)", async () => {
+  const { toggleSuperset, groupRun, supersetNext } = await import("../../static/js/workout/program.js");
+  const ex = (id) => ({ id, name: id, reps: "10", sets: [3] });
+  let st = { routines: { A: ["a", "b", "c", "d"].map(ex), B: [ex("a")] }, exerciseArchive: [] };
+  let n = 0;
+  const id = () => `g${++n}`;
+  st = toggleSuperset(st, "A", 0, id()); // a+b
+  st = toggleSuperset(st, "A", 1, id()); // a+b+c
+  assert.deepEqual(st.routines.A.map((e) => e.group ?? null), ["g1", "g1", "g1", null]);
+  assert.equal(st.routines.B[0].group, undefined, "le altre giornate non cambiano");
+  assert.deepEqual(groupRun(st.routines.A, 2), [0, 2]);
+  st = toggleSuperset(st, "A", 0, id()); // slega a: b+c restano insieme, a resta solo
+  assert.deepEqual(st.routines.A.map((e) => e.group ?? null), [null, "g3", "g3", null]);
+  st = toggleSuperset(st, "A", 1, id()); // slega b da c: due soli, nessun gruppo
+  assert.deepEqual(st.routines.A.map((e) => e.group ?? null), [null, null, null, null]);
+  assert.equal(toggleSuperset(st, "A", 3, id()), st, "l'ultimo non ha un successivo");
+
+  const exs = [{ id: "a", planned: 3, group: "g" }, { id: "b", planned: 2, group: "g" }, { id: "c", planned: 3 }];
+  const set = (e, i) => ({ exercise_id: e, set_index: i, completed: true });
+  assert.equal(supersetNext(exs, [set("a", 1)], "a", 1).id, "b", "dopo a1 si passa a b1, senza recupero");
+  assert.equal(supersetNext(exs, [set("a", 1), set("b", 1)], "b", 1), null, "dopo l'ultimo della superserie: recupero");
+  assert.equal(supersetNext(exs, [set("a", 3)], "a", 3), null, "b ha solo 2 serie: dopo a3 recupero");
+  assert.equal(supersetNext(exs, [set("c", 1)], "c", 1), null, "fuori da una superserie: recupero");
+});

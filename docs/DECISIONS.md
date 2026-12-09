@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-078 — Superserie · Implementata (1.26.11, 2026-12-09, nono incremento di F5)
+
+**Contesto**: piano §7.1: "superserie e circuiti: ordine e recuperi rispecchiano i raggruppamenti effettivi".
+**Decisione**: campo facoltativo `group` dell'esercizio nella giornata (`app/schemas.py`): una superserie è la fila di esercizi **vicini** della stessa giornata con lo stesso `group`. Il campo sta nella copia dell'esercizio di quella giornata, quindi le altre giornate con lo stesso esercizio non cambiano. Nell'editor della giornata (Palestra → Programma → Modifica) il pulsante con la catena lega o slega un esercizio con il successivo (`toggleSuperset`; un esercizio rimasto solo perde `group`); nell'elenco e in seduta compare "superserie 1/2". In seduta, dopo una serie di un esercizio della superserie si passa al prossimo che non ha ancora fatto quella serie, senza recupero e con un avviso (`supersetNext`); dopo l'ultimo parte il recupero di quell'esercizio. Vale anche per le serie segnate dall'orologio. Conta nelle differenze dal PDF e nelle versioni del programma.
+**Limiti**: il formato `fitweek.program` v1 non ha le superserie: l'esportazione non le porta e l'importazione non le crea. Una sostituzione "solo per oggi" non eredita il gruppo; un riordino solo per oggi può separare la superserie per quella seduta. Nessun recupero tra un giro e l'altro diverso da quello dell'ultimo esercizio.
+**Verifica**: JS (legare, slegare a metà, gruppi da soli tolti, altre giornate intatte; prossimo esercizio o recupero, anche con serie diverse), prova a vuoto della regola (test rosso con la regola rotta), e2e `program` (pulsante dell'editor, "superserie" nell'elenco, nessun recupero dopo il primo, recupero dopo il secondo).
+
 ## D-077 — Allenamento libero salvato come giornata · Implementata (1.26.10, 2026-12-09, ottavo incremento di F5)
 
 **Contesto**: piano §7.1: "posso allenarmi senza aver creato una scheda; al termine posso salvarlo come modello". Rimandato in D-071.

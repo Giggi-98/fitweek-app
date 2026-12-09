@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, dayFromSession, findExercise, freeDayKey, moveExercise, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, dayFromSession, findExercise, freeDayKey, groupRun, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -113,6 +113,13 @@ function goalLine(session, ex, ed, last, count) {
   return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${esc(why)}</small></span>
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
+
+// Superserie (D-078): esercizi vicini con lo stesso `group`.
+const joinedNext = (exs, i) => Boolean(exs[i]?.group && exs[i].group === exs[i + 1]?.group);
+const supersetMark = (exs, i) => {
+  const [a, b] = groupRun(exs, i);
+  return a === b ? "" : ` <span class="pill accent">superserie ${i - a + 1}/${b - a + 1}</span>`;
+};
 
 /** Istruzioni del programma (D-074), sopra la nota personale: cosa dice la scheda, non cosa ricordi tu. */
 const programNote = (ex) => (ex.notes ? `<p class="ex-instr">${icon("list-checks", "sm")}<span>${esc(ex.notes)}</span></p>` : "");
@@ -259,9 +266,9 @@ function programPanel(routine, week, exs, prev, info) {
       const p = setsOf(prev, ex.id).filter((x) => x.completed);
       return `<div class="ex-line">
         <span class="ex-idx">${i + 1}</span>
-        <button type="button" class="ex-line-main" data-ex-page="${esc(ex.id)}"><span class="entry-title">${esc(ex.name)}${mark(ex) ? ` <span class="pill">${mark(ex)}</span>` : ""}</span><span class="entry-sub">${p.length ? `ultima ${esc(p.map(fmtSet).join(" · "))}` : "prima volta"}</span></button>
+        <button type="button" class="ex-line-main" data-ex-page="${esc(ex.id)}"><span class="entry-title">${esc(ex.name)}${mark(ex) ? ` <span class="pill">${mark(ex)}</span>` : ""}${supersetMark(exs, i)}</span><span class="entry-sub">${p.length ? `ultima ${esc(p.map(fmtSet).join(" · "))}` : "prima volta"}</span></button>
         ${ui.editing
-          ? `<span class="ex-move"><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="-1" aria-label="Sposta su ${esc(ex.name)}" ${i ? "" : "disabled"}>${icon("arrow-up", "sm")}</button><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="1" aria-label="Sposta giù ${esc(ex.name)}" ${i < exs.length - 1 ? "" : "disabled"}>${icon("arrow-down", "sm")}</button><button type="button" class="icon-btn" data-edit-ex="${esc(ex.id)}" aria-label="Modifica ${esc(ex.name)}">${icon("pencil", "sm")}</button></span>`
+          ? `<span class="ex-move"><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="-1" aria-label="Sposta su ${esc(ex.name)}" ${i ? "" : "disabled"}>${icon("arrow-up", "sm")}</button><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="1" aria-label="Sposta giù ${esc(ex.name)}" ${i < exs.length - 1 ? "" : "disabled"}>${icon("arrow-down", "sm")}</button><button type="button" class="icon-btn" data-link-ex="${i}" aria-pressed="${joinedNext(exs, i)}" aria-label="Superserie con ${esc(exs[i + 1]?.name || "")}" ${i < exs.length - 1 ? "" : "disabled"}>${icon("link", "sm")}</button><button type="button" class="icon-btn" data-edit-ex="${esc(ex.id)}" aria-label="Modifica ${esc(ex.name)}">${icon("pencil", "sm")}</button></span>`
           : `<span class="ex-plan">${plannedSets(ex, week)} × ${esc(ex.reps)}</span>`}
       </div>`;
     })
@@ -336,7 +343,7 @@ function renderActive(session) {
         <div class="ex-head">
           <button type="button" class="ex-toggle" ${isDone ? `data-toggle-ex="${esc(ex.id)}" aria-expanded="${open}"` : 'tabindex="-1"'}>
             <span class="ex-num">${isDone ? icon("check", "sm") : i + 1}</span>
-            <span class="ex-main"><span class="ex-name">${esc(ex.name)}</span>
+            <span class="ex-main"><span class="ex-name">${esc(ex.name)}${supersetMark(exs, i)}</span>
             <span class="ex-meta">${p} × ${esc(ex.reps)} rip. · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
             <span class="ex-dots" aria-label="${completed} serie su ${p}">${dots}</span></span>
           </button>
@@ -477,7 +484,7 @@ export function setFromWatch({ exId, idx, kg, reps }) {
   if (!s || !exercisesOf(s).some((ex) => ex.id === exId) || !(idx >= 1) || logged(s, exId, idx)?.completed) return false;
   if (!(reps >= 0 && reps <= 500) || (kg != null && !(kg >= 0 && kg <= 1000))) return false;
   writeSet(s, exId, idx, { kg: kg ?? null, reps }, true);
-  startRest(findExercise(app.state, exId)?.rest || undefined);
+  restOrNext(s, exId, idx);
   ui.justDone = `${exId}:${idx}`;
   return true;
 }
@@ -538,11 +545,21 @@ function toggleSet(row) {
   const ed = edits(s.id);
   delete ed.values[`${exId}:${idx}`];
   saveEdits(ed);
-  startRest(findExercise(app.state, exId)?.rest || undefined); // il recupero dell'esercizio, se ne ha uno suo
+  restOrNext(s, exId, idx);
   haptic(setRecords(exerciseBests(history(), exId, s.id), logged(s, exId, idx)).length ? [15, 40, 15, 40, 40] : 15);
   ui.justDone = `${exId}:${idx}`;
   ui.rirFor = { ex: exId, idx };
   return true;
+}
+
+/** Dopo una serie: in una superserie si passa al prossimo esercizio senza recupero (D-078); altrimenti parte il
+ *  recupero dell'esercizio, se ne ha uno suo, o quello predefinito. */
+function restOrNext(session, exId, idx) {
+  const next = supersetNext(exercisesOf(session), session.sets, exId, idx);
+  if (!next) return startRest(findExercise(app.state, exId)?.rest || undefined);
+  stopRest();
+  toast(`Superserie: ora ${next.name}, serie ${idx}`);
+  requestAnimationFrame(() => document.getElementById(`ex-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
 /** Conferma manuale: l'esercizio si chiude e si passa al successivo. `closed: false` lo riapre. */
@@ -800,6 +817,11 @@ function editProgram(t) {
     persistState();
     return true;
   }
+  if (t.dataset.linkEx) {
+    app.state = toggleSuperset(app.state, routine, num(t.dataset.linkEx), `g-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`);
+    persistState();
+    return true;
+  }
   if (t.matches("[data-add-ex]")) {
     openPicker({
       title: `Aggiungi a ${dayLabel(app.state, routine)}`, exclude: list.map((e) => e.id),
@@ -920,7 +942,7 @@ export async function onClick(t) {
   if (t.dataset.unskip) return changePlan((plan) => delete plan.skipped[t.dataset.unskip]), true;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
-  if (t.dataset.editEx || t.dataset.moveEx || t.matches("[data-add-ex], [data-restore-routine]")) return editProgram(t);
+  if (t.dataset.editEx || t.dataset.moveEx || t.dataset.linkEx || t.matches("[data-add-ex], [data-restore-routine]")) return editProgram(t);
   if (t.dataset.toggleEx) {
     const id = t.dataset.toggleEx;
     if (ui.open.has(id)) ui.open.delete(id);

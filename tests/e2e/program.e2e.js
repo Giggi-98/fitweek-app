@@ -107,7 +107,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, group, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
@@ -408,6 +408,33 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-close-summary]');
     // la giornata di prova si toglie, perché i passi seguenti contano sulle giornate di prima
     await api('/api/state').then(async (st) => { delete st.data.routines[newKey]; await api('/api/state', 'PUT', st); });
+    await page.reload();
+  }
+
+  // D-078: superserie: legate nell'editor, in seduta si passa al secondo esercizio senza recupero
+  {
+    await page.click('.bottom-nav [data-view=training]');
+    await page.click('[data-pick-routine=A]');
+    await page.click('[data-edit-program]');
+    await page.click('[data-link-ex="0"]');
+    const st = await serverState((x) => x.routines.A[0].group && x.routines.A[0].group === x.routines.A[1].group);
+    const [a, b] = st.routines.A.map((e) => e.id);
+    const linked = st.routines.A[0].group && st.routines.A[0].group === st.routines.A[1].group && !st.routines.A[2]?.group;
+    await page.click('[data-edit-program]');
+    const pills = await page.locator('#program-panel .pill', { hasText: 'superserie' }).count();
+    await page.click('[data-start]');
+    await page.locator(`[id="ex-${a}"] .set-row`).first().locator('[data-check]').click();
+    await page.locator('#toast', { hasText: 'Superserie: ora' }).waitFor();
+    const restAfterFirst = await page.locator('#rest-bar').isVisible();
+    await page.locator(`[id="ex-${b}"] .set-row`).first().locator('[data-field=reps]').fill('30');
+    await page.locator(`[id="ex-${b}"] .set-row`).first().locator('[data-check]').click();
+    await page.waitForSelector('#rest-bar:not(.hidden)');
+    await page.locator(`[id="ex-${a}"]`).screenshot({ path: `${SHOTS}/program-superset.png` });
+    check('Superserie (D-078): legate nella giornata, segnate nel programma; dopo il primo niente recupero, dopo il secondo sì',
+      linked && pills === 2 && !restAfterFirst, JSON.stringify({ linked, pills, restAfterFirst }));
+    await page.click('[data-cancel-session]');
+    await saved();
+    await api('/api/state').then(async (x) => { x.data.routines.A.forEach((e) => delete e.group); await api('/api/state', 'PUT', x); });
     await page.reload();
   }
 
