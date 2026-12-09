@@ -169,6 +169,44 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('progressi: serie per gruppo della settimana e storico con l\'esercizio usato solo oggi', /Serie per gruppo/.test(prog) && /Dorsali/.test(prog) && /Rear delt machine/.test(prog), prog.slice(0, 200));
 
   check('nessun attributo style nell\'HTML generato', (await page.locator('#content [style]:not([data-pct-w]):not([data-pct-h]):not([data-vars]):not(.chart-wrap *)').count()) === 0);
+  // D-062: storico collegato (esercizio archiviato con una seduta → a1) e stesso nome riconosciuto
+  {
+    const st = await api('/api/state');
+    st.data.exerciseArchive = [...(st.data.exerciseArchive || []), { id: 'x-oldlat', name: 'Lat vecchia', reps: '10', sets: [3], video: '' }];
+    await api('/api/state', 'PUT', st);
+    await api('/api/v1/workout-sessions', 'POST', { id: 'e2e-link', routine: 'A', week: 1, date: '2026-09-01' });
+    await set('e2e-link', 'x-oldlat', 1, 30, 10);
+    await api('/api/v1/workout-sessions/e2e-link', 'PATCH', { status: 'done' });
+    await page.reload();
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.click('.bottom-nav [data-view=training]');
+    await page.click('[data-pick-routine=A]'); // a1 sta nel Giorno A, qualunque sia oggi
+    await page.click('#program-panel [data-ex-page=a1]');
+    const count = async () => Number((/(\d+) sedut/.exec(await page.textContent('#modal-body')) || [])[1] || 0);
+    const before = await count();
+    await page.click('#modal-body [data-m=link]');
+    await page.click('#modal-body [data-pick=x-oldlat]');
+    await page.waitForSelector('#modal-body [data-unlink=x-oldlat]');
+    const after = await count();
+    await page.screenshot({ path: `${SHOTS}/program-linked.png` });
+    await saved();
+    const links = (await api('/api/state')).data.exerciseLinks;
+    await page.click('#modal-body [data-unlink=x-oldlat]');
+    await page.waitForSelector('#modal-body [data-m=link]');
+    const unlinked = await count();
+    await saved();
+    check('Storico collegato: le sedute dell\'altro esercizio contano, e scollegando tornano separate', after === before + 1 && unlinked === before && JSON.stringify(links) === '{"x-oldlat":"a1"}', JSON.stringify([before, after, unlinked, links]));
+    await page.click('#modal-body [data-m=close]');
+    const a1 = (await api('/api/state')).data.routines.A.find((e) => e.id === 'a1');
+    await page.click('[data-edit-program]');
+    await page.click('[data-add-ex]');
+    await page.fill('#xp-name', `  ${a1.name.toUpperCase()} `);
+    await page.click('#modal-body [data-m=new]');
+    await page.locator('#toast', { hasText: "c'è già" }).waitFor();
+    check('Stesso nome: un esercizio già nella giornata non viene creato una seconda volta', (await api('/api/state')).data.routines.A.filter((e) => e.name === a1.name).length === 1);
+    await page.click('#modal-body [data-m=close]');
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

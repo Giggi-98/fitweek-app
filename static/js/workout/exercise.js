@@ -9,7 +9,7 @@ import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
 import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, uid } from "../util.js";
 import { exerciseSessions } from "./calc.js";
-import { MUSCLES, findExercise, insertExercise, library, muscleOf, plannedSets, removeExercise, replaceExercise, sameExercise, saveExercise } from "./program.js";
+import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
@@ -52,7 +52,8 @@ export function openExercisePage(id, routine = null) {
   const paint = () => {
     const ex = findExercise(app.state, id);
     if (!ex) return;
-    const hist = exerciseSessions(app.sessions, id);
+    const hist = exerciseSessions(linkedSessions(app.state, app.sessions), id);
+    const linked = linkedTo(app.state, id);
     const best = (pick) => hist.reduce((m, h) => Math.max(m, pick(h) ?? 0), 0);
     const days = routinesOf(id);
     const m = METRICS[metric];
@@ -77,19 +78,45 @@ export function openExercisePage(id, routine = null) {
           <p class="subtle">Serie di lavoro (senza riscaldamento). Il massimale è stimato con la formula di Epley fino a 12 ripetizioni: serve a confrontare serie diverse, non è una prova.</p>`
         : '<p class="subtle">Ancora nessuna serie registrata: storia, record e grafico compaiono dopo la prima seduta conclusa.</p>'}
       ${note ? `<div class="inline-note">${icon("notebook-pen")}<div>${esc(note)}</div></div>` : ""}
+      <div class="pick-group"><span class="eyebrow">Storico collegato</span>
+        ${linked.length ? `<ul class="ex-history">${linked.map((k) => `<li><span>${esc(exerciseName(k))}</span><button type="button" class="link-btn" data-unlink="${esc(k)}">Scollega</button></li>`).join("")}</ul>` : ""}
+        <p class="subtle">${linked.length ? "Le serie di questi esercizi contano qui. Nessuna serie registrata viene modificata: scollegando tornano separate." : "Se in passato hai fatto lo stesso movimento con un altro nome, puoi unirne lo storico a questo. Nessuna serie registrata viene modificata."}</p>
+        <button type="button" class="btn small" data-m="link">${icon("link", "sm")}Collega lo storico di un altro esercizio</button></div>
       <div class="button-row">${routine ? `<button type="button" class="btn" data-m="edit">${icon("pencil", "sm")}Modifica esercizio</button>` : ""}${video ? `<a class="btn" href="${esc(video)}" target="_blank" rel="noopener noreferrer">${icon("circle-play", "sm")}Video</a>` : ""}</div>
       <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
       (t) => {
         if (t.dataset.m === "close") return true;
         if (t.dataset.m === "edit") return openExerciseEditor(routine, ex), false;
         if (t.dataset.metric) return (metric = t.dataset.metric), paint(), false;
+        if (t.dataset.unlink) return relink(unlinkExercise(app.state, t.dataset.unlink), "Storico scollegato"), false;
+        if (t.dataset.m === "link") {
+          openPicker({
+            title: `Collega a ${ex.name}`, hint: "Scegli l'esercizio di cui unire lo storico a questo.", exclude: [id, ...linked], existingOnly: true,
+            onPick: (other) => {
+              const next = linkExercise(app.state, other.id, id);
+              // true = la finestra resta aperta: paint() vi ridisegna la scheda dell'esercizio al posto della scelta
+              if (next === app.state) return toast("Questo collegamento creerebbe un giro"), paint(), true;
+              relink(next, `Storico di ${other.name} collegato`);
+              return true;
+            },
+          });
+          return false;
+        }
         return false;
       },
     );
     mountCharts($("#modal-body"));
   };
+  const relink = (state, text) => {
+    app.state = state;
+    persistState().then(() => app.render());
+    toast(text);
+    paint();
+  };
   paint();
 }
+
+const exerciseName = (id) => findExercise(app.state, id)?.name || planExercise(app.sessions, id)?.name || id;
 
 // ---- editor dell'esercizio -------------------------------------------------------------------
 /** @param ex esercizio da modificare, oppure uno nuovo non ancora in scheda (verrà aggiunto in fondo) */
@@ -150,7 +177,7 @@ export function openExerciseEditor(routine, ex) {
       if (video && !safeUrl(video)) return toast("Il video deve essere un link https://"), false;
       const { replaces, ...rest } = ex;
       const saved = { ...rest, name, reps: $("#xe-reps").value.trim(), sets: weeks, video, rest: Number($("#xe-rest").value) || null, muscle: $("#xe-muscle").value };
-      commit(replaces ? replaceExercise(app.state, routine, replaces, saved) : saveExercise(app.state, routine, saved), inRoutine ? "Esercizio aggiornato" : `${name} aggiunto al Giorno ${routine}`);
+      commit(replaces ? replaceExercise(app.state, routine, replaces, saved) : saveExercise(app.state, routine, saved), inRoutine ? "Esercizio aggiornato" : `${name} aggiunto a ${dayLabel(app.state, routine)}`);
       return true;
     },
   );
@@ -160,13 +187,13 @@ export function openExerciseEditor(routine, ex) {
 /** Elenco degli esercizi disponibili (altre giornate e archivio) più "crea nuovo".
  *  @param onPick (esercizio, isNew) → chiamata alla scelta; con isNew l'esercizio non è ancora nello stato.
  *                Restituisce true se ha aperto un'altra finestra (questa non va chiusa). */
-export function openPicker({ title, hint = "", exclude = [], onPick }) {
+export function openPicker({ title, hint = "", exclude = [], onPick, existingOnly = false }) {
   const items = library(app.state, exclude);
   const where = (e) => (routinesOf(e.id).length ? routinesOf(e.id).map((d) => dayLabel(app.state, d)).join(", ") : "già usato");
   openModal(
     `<h2 id="modal-title">${esc(title)}</h2>
     ${hint ? `<p class="subtle">${esc(hint)}</p>` : ""}
-    <div class="new-ex"><input id="xp-name" maxlength="120" placeholder="Nuovo esercizio: scrivi il nome" aria-label="Nome del nuovo esercizio"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>
+    ${existingOnly ? "" : `<div class="new-ex"><input id="xp-name" maxlength="120" placeholder="Nuovo esercizio: scrivi il nome" aria-label="Nome del nuovo esercizio"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>`}
     ${items.length ? `<div class="pick-group"><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
@@ -175,6 +202,9 @@ export function openPicker({ title, hint = "", exclude = [], onPick }) {
       if (t.dataset.m !== "new") return false;
       const name = $("#xp-name").value.trim();
       if (!name) return toast("Scrivi il nome dell'esercizio"), false;
+      const twin = sameName(app.state, name); // D-062: stesso nome di un esercizio che hai già
+      if (twin && exclude.includes(twin.id)) return toast(`${twin.name} c'è già`), false;
+      if (twin && confirm(`Hai già «${twin.name}», con il suo storico.\n\nOK: usa quello (lo storico resta unito).\nAnnulla: crea un esercizio nuovo, con uno storico separato.`)) return !onPick({ ...twin }, false);
       return !onPick({ id: `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`, name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
     },
   );

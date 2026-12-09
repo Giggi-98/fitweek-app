@@ -11,7 +11,7 @@ import { enqueue, flush } from "../workout/queue.js";
 import { icon } from "../icons.js";
 import { weeklyMuscleSets } from "../workout/calc.js";
 import { openExercisePage } from "../workout/exercise.js";
-import { findExercise, muscleOf, planExercise } from "../workout/program.js";
+import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
 import { addDays } from "../stats.js";
 import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
 
@@ -184,10 +184,10 @@ function consistencyPanel() {
 
 function exercisePanel() {
   const all = [...Object.entries(app.state.routines).flatMap(([routine, exs]) => exs.map((ex) => ({ ...ex, routine }))), ...(app.state.exerciseArchive || []).map((ex) => ({ ...ex, routine: "" }))];
-  const withData = all.filter((ex) => exerciseHistory(app.sessions, ex.id).length);
+  const withData = all.filter((ex) => exerciseHistory(linkedSessions(app.state, app.sessions), ex.id).length);
   if (!withData.length) return empty("Nessun carico registrato", "Il grafico compare dopo la prima seduta conclusa.");
   const ex = withData.find((e) => e.id === ui.exercise) || withData[0];
-  const hist = exerciseHistory(app.sessions, ex.id);
+  const hist = exerciseHistory(linkedSessions(app.state, app.sessions), ex.id);
   const best = hist.reduce((a, b) => (b.kg > a.kg ? b : a));
   const last = hist[hist.length - 1];
   const options = [...Object.keys(app.state.routines), ""]
@@ -217,7 +217,7 @@ function loadsTable() {
   const rows = [];
   for (const [routine, exs] of Object.entries(app.state.routines)) {
     for (const ex of exs) {
-      const hist = exerciseHistory(app.sessions, ex.id);
+      const hist = exerciseHistory(linkedSessions(app.state, app.sessions), ex.id);
       if (!hist.length) continue;
       const last = hist[hist.length - 1];
       const prev = hist[hist.length - 2];

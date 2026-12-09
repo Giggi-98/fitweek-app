@@ -170,3 +170,43 @@ export const planExercise = (sessions, id) => {
   }
   return null;
 };
+
+// ---- storico collegato tra esercizi (D-062) ----
+// `exerciseLinks` = {id di prima: id di adesso}: l'utente dice che due esercizi sono lo stesso movimento.
+// Nessuna serie registrata cambia: solo i calcoli dello storico leggono le serie di prima come di adesso.
+const MAX_HOPS = 10;
+export function linkTarget(links, id) {
+  let out = id;
+  for (let i = 0; i < MAX_HOPS && links?.[out]; i++) out = links[out];
+  return out;
+}
+
+/** Collega lo storico di `from` a `to`; rifiutato se crea un giro (che `to` porti già a `from`) o è lo stesso. */
+export function linkExercise(state, from, to) {
+  if (from === to || linkTarget(state.exerciseLinks, to) === from) return state;
+  return { ...state, exerciseLinks: { ...(state.exerciseLinks || {}), [from]: to } };
+}
+
+export function unlinkExercise(state, from) {
+  const { [from]: _gone, ...rest } = state.exerciseLinks || {};
+  return { ...state, exerciseLinks: rest };
+}
+
+/** Esercizi il cui storico confluisce in `id`. */
+export const linkedTo = (state, id) => Object.keys(state.exerciseLinks || {}).filter((k) => k !== id && linkTarget(state.exerciseLinks, k) === id);
+
+let linkCache = { sessions: null, links: null, out: null };
+/** Le sedute per i calcoli dello storico: nelle sedute concluse le serie degli esercizi collegati prendono l'id di adesso. */
+export function linkedSessions(state, sessions) {
+  const links = state.exerciseLinks;
+  if (!links || !Object.keys(links).length) return sessions;
+  if (linkCache.sessions === sessions && linkCache.links === links) return linkCache.out;
+  const out = sessions.map((s) => (s.status !== "done" || !s.sets?.some((x) => links[x.exercise_id]) ? s
+    : { ...s, sets: s.sets.map((x) => (links[x.exercise_id] ? { ...x, exercise_id: linkTarget(links, x.exercise_id) } : x)) }));
+  linkCache = { sessions, links, out };
+  return out;
+}
+
+const norm = (name) => name.trim().toLowerCase().replace(/\s+/g, " ");
+/** Un esercizio che hai già, con lo stesso nome (senza badare a maiuscole e spazi). */
+export const sameName = (state, name) => library(state).find((e) => norm(e.name) === norm(name)) || null;

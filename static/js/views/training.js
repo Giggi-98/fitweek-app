@@ -14,7 +14,7 @@ import { openExerciseEditor, openExercisePage, openPicker, originalProgram, rest
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, restoreRoutine, routineChanges, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -36,7 +36,9 @@ const lastDone = (routine, exceptId) =>
 const exercisesOf = (session, ed = edits(session.id)) =>
   sessionExercises(app.state, session.routine, session.week, ed.plan, [...new Set(session.sets.map((x) => x.exercise_id))]);
 /** Le serie di lavoro dell'ultima seduta conclusa in cui l'esercizio è stato fatto (in qualsiasi giornata). */
-const lastTime = (session, exId) => exerciseSessions(app.sessions.filter((x) => x.id !== session.id), exId).pop() || null;
+const lastTime = (session, exId) => exerciseSessions(history().filter((x) => x.id !== session.id), exId).pop() || null;
+/** Le sedute per lo storico, con gli esercizi collegati (D-062). */
+const history = () => linkedSessions(app.state, app.sessions);
 const setsOf = (session, exId) =>
   (session?.sets || []).filter((s) => s.exercise_id === exId).sort((a, b) => a.set_index - b.set_index);
 const logged = (session, exId, idx) => (session?.sets || []).find((s) => s.exercise_id === exId && s.set_index === idx);
@@ -276,7 +278,7 @@ function renderActive(session) {
       const p = ex.planned;
       const last = lastTime(session, ex.id);
       const prev = last?.sets || [];
-      const bests = exerciseBests(app.sessions, ex.id, session.id);
+      const bests = exerciseBests(history(), ex.id, session.id);
       const loggedIdx = setsOf(session, ex.id).map((s) => s.set_index);
       const count = Math.max(1, p + num(ed.extra[ex.id]), ...loggedIdx);
       const canDrop = count > 1 && count > Math.max(0, ...loggedIdx); // si toglie solo una serie non registrata
@@ -340,7 +342,7 @@ function heartSummaryBlock(s) {
 /** Il riepilogo in poche righe di testo, da mandare in una chat. */
 function summaryText(s) {
   const { done } = progressOf(s);
-  const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(app.sessions, s, ex.id) })).filter((x) => x.sum);
+  const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(history(), s, ex.id) })).filter((x) => x.sum);
   return [
     `FitWeek · ${sessionLabel(app.state, s)} · W${s.week} · ${fmtDate(s.date)}`,
     `${done} serie${s.duration_min != null ? ` · ${Math.round(s.duration_min)}′` : ""} · volume ${fmtNum(volume(s), 0)} kg`,
@@ -367,7 +369,7 @@ function renderSummary(summary) {
   const prev = lastDone(s.routine, s.id);
   const prevVol = prev ? volume(prev) : null;
   const diff = prevVol ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
-  const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(app.sessions, s, ex.id) })).filter((x) => x.sum);
+  const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(history(), s, ex.id) })).filter((x) => x.sum);
   const records = rows.filter((x) => x.sum.records.length);
   const delta = (sum) => (sum.prev ? `${sum.volume >= sum.prev.volume ? "+" : "−"}${fmtNum(Math.abs(sum.volume - sum.prev.volume), 0)} kg` : "prima volta");
   return `<section class="hero finish">
@@ -492,7 +494,7 @@ function toggleSet(row) {
   delete ed.values[`${exId}:${idx}`];
   saveEdits(ed);
   startRest(findExercise(app.state, exId)?.rest || undefined); // il recupero dell'esercizio, se ne ha uno suo
-  haptic(setRecords(exerciseBests(app.sessions, exId, s.id), logged(s, exId, idx)).length ? [15, 40, 15, 40, 40] : 15);
+  haptic(setRecords(exerciseBests(history(), exId, s.id), logged(s, exId, idx)).length ? [15, 40, 15, 40, 40] : 15);
   ui.justDone = `${exId}:${idx}`;
   ui.rirFor = { ex: exId, idx };
   return true;

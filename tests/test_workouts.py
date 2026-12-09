@@ -302,3 +302,14 @@ def test_session_keeps_the_program_snapshot_through_backup_and_restore(auth_clie
     assert auth_client.post("/api/v1/workout-sessions", json=old).json()["plan"] is None
     bad = {**body, "id": "bad", "plan": {**PLAN, "exercises": [{**PLAN["exercises"][0], "sets": 99}]}}
     assert auth_client.post("/api/v1/workout-sessions", json=bad).status_code == 422
+
+
+def test_exercise_links_are_kept_and_never_point_to_themselves(auth_client):
+    """D-062: lo storico collegato sta nello stato; un esercizio collegato a sé stesso è rifiutato."""
+    s = auth_client.get("/api/state").json()
+    s["data"]["exerciseLinks"] = {"x-old": "a1"}
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["exerciseLinks"] == {"x-old": "a1"}
+    s["data"]["exerciseLinks"] = {"a1": "a1"}
+    assert auth_client.put("/api/state", json=s).status_code == 422

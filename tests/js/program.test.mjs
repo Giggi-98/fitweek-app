@@ -103,3 +103,26 @@ test("fotografia del programma nella seduta: nomi e serie dell'epoca restano (D-
   assert.equal(planExercise([{ plan: null }, { plan }], "a1").name, "Panca");
   assert.equal(planExercise([{ plan }], "zz"), null);
 });
+
+test("storico collegato: le serie di prima contano per l'esercizio di adesso, senza cambiare nulla (D-062)", async () => {
+  const { linkExercise, unlinkExercise, linkedSessions, linkedTo, linkTarget, sameName } = await import("../../static/js/workout/program.js");
+  const { exerciseSessions } = await import("../../static/js/workout/calc.js");
+  const set = (id, kg) => ({ exercise_id: id, set_index: 1, kg, reps: 8, completed: true, kind: "normal" });
+  const sessions = [
+    { id: "s1", date: "2026-01-05", week: 1, status: "done", sets: [set("old", 50)] },
+    { id: "s2", date: "2026-02-05", week: 1, status: "done", sets: [set("new", 55)] },
+    { id: "s3", date: "2026-02-07", week: 1, status: "in_progress", sets: [set("old", 60)] },
+  ];
+  const base = { routines: { A: [{ id: "new", name: "Panca piana", reps: "8", sets: [3], video: "" }] }, exerciseArchive: [{ id: "old", name: "Panca", reps: "8", sets: [3], video: "" }] };
+  assert.equal(linkedSessions(base, sessions), sessions);
+  const linked = linkExercise(base, "old", "new");
+  assert.deepEqual(exerciseSessions(linkedSessions(linked, sessions), "new").map((h) => h.top.kg), [50, 55]); // la seduta in corso no
+  assert.equal(sessions[0].sets[0].exercise_id, "old"); // nessuna serie cambiata
+  assert.deepEqual(linkedTo(linked, "new"), ["old"]);
+  assert.equal(linkExercise(linked, "new", "old"), linked); // niente giri
+  assert.equal(linkExercise(linked, "new", "new"), linked);
+  assert.equal(linkTarget({ a: "b", b: "c" }, "a"), "c");
+  assert.deepEqual(unlinkExercise(linked, "old").exerciseLinks, {});
+  assert.equal(sameName(base, "  panca   PIANA ").id, "new");
+  assert.equal(sameName(base, "Squat"), null);
+});

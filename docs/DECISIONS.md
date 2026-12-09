@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-062 — Identità degli esercizi: stesso nome e storico collegato · Implementata (1.25.4, 2026-12-09, decimo incremento di F3)
+
+**Contesto**: scegliendo un esercizio dall'elenco (anche da un programma messo da parte) l'id resta lo stesso e lo storico è unito; ma scrivendo a mano un nome già usato nasceva un esercizio nuovo con uno storico separato, e due esercizi separati non si potevano più unire. Il piano (§5.5) vieta di fonderli in automatico.
+**Decisione**: (1) nel selettore, un nome uguale a quello di un esercizio che hai già (senza badare a maiuscole e spazi, `sameName`) chiede se usare quello (storico unito) o crearne uno nuovo; se è già nella giornata non viene creato. (2) `exerciseLinks` nel blob (`{id di prima: id di adesso}`, ≤ 300; un esercizio collegato a sé stesso è rifiutato): dalla scheda dell'esercizio "Collega lo storico di un altro esercizio" / "Scollega". Nessuna serie registrata cambia: `linkedSessions` legge le serie delle sedute concluse con l'id di adesso per Progressi, scheda dell'esercizio, "ultima volta", record e riepilogo; la seduta in corso non viene toccata. Niente giri (`linkExercise` li rifiuta), catene seguite fino a 10 passi.
+**Limiti**: il conteggio delle serie per gruppo muscolare della settimana usa ancora gli id registrati; un collegamento non sposta le note dell'esercizio.
+**Verifica**: JS (storico collegato senza modificare le serie, seduta in corso esclusa, giri rifiutati, scollegamento, stesso nome), pytest (collegamenti salvati, a sé stesso rifiutato), e2e `program` (collega e scollega dalla scheda dell'esercizio, conteggio delle sedute; nome già nella giornata non duplicato).
+
 ## D-061 — Fotografia del programma nella seduta · Implementata (1.25.3, 2026-12-09, nono incremento di F3)
 
 **Contesto**: le sedute portavano solo la lettera della giornata: rinominando la giornata, cambiando programma o togliendo un esercizio, lo storico mostrava i nomi di oggi (limite di D-060; piano §5.5).

@@ -188,6 +188,8 @@ class AppState(Strict):
     # Esercizi usati in passato e non più in una giornata (tolti, sostituiti, usati solo in una seduta):
     # servono a dare un nome allo storico e a riproporli quando se ne aggiunge uno.
     exerciseArchive: list[Exercise] = Field(default_factory=list, max_length=300)
+    # Storico collegato (D-062): id di un esercizio di prima → id dell'esercizio in cui confluisce il suo storico.
+    exerciseLinks: Optional[dict[Id, Id]] = Field(default=None, max_length=300)
     weights: list[WeightReading] = Field(max_length=20_000)
     meals: dict[Key, MealDay] = Field(max_length=7)
     groceries: list[GroceryItem] = Field(max_length=500)
@@ -199,6 +201,8 @@ class AppState(Strict):
     @model_validator(mode="after")
     def _schedule_uses_existing_routines(self):
         _days_exist(self.routines, self.schedule, self.dayNames)
+        if any(a == b for a, b in (self.exerciseLinks or {}).items()):
+            raise ValueError("Un esercizio non può essere collegato a sé stesso")
         return self
 
 
