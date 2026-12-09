@@ -156,6 +156,12 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-085 — Formato `fitweek.program` v2 con le superserie · Implementata (1.27.5, 2026-12-09, F4)
+
+**Contesto**: le schede in PDF indicano spesso superserie e circuiti (A1/A2, "in serie con"); il formato v1 non li rappresentava e l'esportazione perdeva le superserie dell'app (D-078). Cambiare lo schema vuol dire una nuova `schemaVersion` (D-068).
+**Decisione**: `schemaVersion` 2: ogni esercizio della giornata ha `group` obbligatorio (stringa per esercizi vicini eseguiti a giro, `null` se da solo). Il prompt per la chat lo spiega (punto 8). L'importazione lega solo esercizi vicini con lo stesso `group` (id `g-<giornata>-<group>`); un `group` senza vicini è un limite dichiarato in anteprima e l'esercizio resta da solo. L'esportazione scrive v2 con "s1", "s2"… per giornata. I file v1 si leggono ancora (`schemaFor(1)` = v2 senza `group`; un v1 con `group` è un campo non previsto). Un file v2 non si legge con un'app ≤ 1.27.4, che risponde "versione non supportata".
+**Verifica**: JS (superserie importate, esportate e rilette; gruppo senza vicini dichiarato e sciolto; v1 letto; v1 con `group` rifiutato; versione 3 rifiutata), e2e `program` (importazione e aggiornamento invariati).
+
 ## D-084 — Le serie a corpo libero contano · Correzione (1.27.4, 2026-12-09)
 
 **Problema**: "Serie di lavoro" del confronto tra periodi (D-073) e "Serie per gruppo" contavano solo le serie con un carico (`isWork` chiede `kg`): trazioni, plank e ogni serie a corpo libero sparivano dal conteggio, pur essendo allenamento fatto. Il piano §7.3 chiede solo di non inventare un volume per il corpo libero, non di ignorarne le serie.

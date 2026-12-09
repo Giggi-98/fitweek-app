@@ -3,7 +3,8 @@
 // vuol dire una nuova `schemaVersion`. Specifica in docs/PROGRAM_FORMAT.md.
 
 export const FORMAT = "fitweek.program";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // v2 (D-085): `group` di ogni esercizio della giornata, per superserie e circuiti
+export const READABLE_VERSIONS = [1, 2]; // un file v1 si legge ancora: è un v2 senza superserie
 export const FILE_SUFFIX = ".fitweek.json";
 export const MAX_FILE_CHARS = 512 * 1024;
 
@@ -46,11 +47,16 @@ export const SCHEMA = {
                 items: {
                   type: "object",
                   additionalProperties: false,
-                  required: ["key", "exerciseKey", "prescriptions", "notes"],
+                  required: ["key", "exerciseKey", "group", "prescriptions", "notes"],
                   description: "Una presenza dell'esercizio nella giornata: lo stesso esercizio due volte = due voci con key diverse",
                   properties: {
                     key,
                     exerciseKey: { ...key, description: "La key di una voce di catalog" },
+                    group: {
+                      type: ["string", "null"],
+                      pattern: "^[A-Za-z0-9_-]{1,40}$",
+                      description: "Superserie o circuito: la stessa stringa per esercizi VICINI della giornata eseguiti a giro, senza recupero tra l'uno e l'altro; null se l'esercizio si fa da solo",
+                    },
                     prescriptions: {
                       type: "array",
                       minItems: 1,
@@ -168,6 +174,17 @@ export const SCHEMA = {
   },
 };
 
+/** Lo schema della versione `v` del file: la v1 è la v2 senza `group`. */
+export function schemaFor(v) {
+  if (v === SCHEMA_VERSION) return SCHEMA;
+  const s = structuredClone(SCHEMA);
+  s.properties.schemaVersion = { const: 1 };
+  const ex = s.properties.program.properties.days.items.properties.exercises.items;
+  ex.required = ex.required.filter((k) => k !== "group");
+  delete ex.properties.group;
+  return s;
+}
+
 /** Esempio tecnico inventato (non un allenamento consigliato): valido per lo schema, provato dai test. */
 export const EXAMPLE = {
   format: FORMAT,
@@ -184,6 +201,7 @@ export const EXAMPLE = {
           {
             key: "giornata_a_lat",
             exerciseKey: "lat_machine",
+            group: null,
             prescriptions: [
               { weeks: [1], setGroups: [{ count: 3, kind: "normal", target: { type: "reps", min: 8, max: 10 }, restSeconds: null, load: null }] },
               { weeks: [2], setGroups: [{ count: 4, kind: "normal", target: { type: "reps", min: 8, max: 10 }, restSeconds: null, load: null }] },
@@ -193,6 +211,7 @@ export const EXAMPLE = {
           {
             key: "giornata_a_plank",
             exerciseKey: "plank",
+            group: null,
             prescriptions: [{ weeks: [1, 2], setGroups: [{ count: 2, kind: "normal", target: { type: "time", seconds: 30 }, restSeconds: 60, load: null }] }],
             notes: "",
           },
@@ -224,9 +243,11 @@ const PROMPT_TEXT = `Devi trascrivere fedelmente il programma di allenamento del
 
 7. Le key sono locali al file e devono essere univoche e coerenti: una voce di "catalog" per ogni movimento, una voce in "exercises" per ogni sua presenza nella giornata (lo stesso movimento due volte nella stessa giornata = due voci con key diverse e lo stesso exerciseKey). Non includere nome dell'atleta, contatti, dati corporei, storico, password, server o altre informazioni personali. In "source.fileName" metti null.
 
-8. Controlla copertura delle settimane, riferimenti, unità, intervalli e campi obbligatori. Non inventare checksum o percentuali di fiducia. Un controllo del formato non prova la fedeltà al PDF.
+8. Superserie e circuiti: se il PDF indica esercizi da eseguire a giro (superserie, circuito, "in serie con", lettere come A1/A2, parentesi graffe), metti la stessa stringa in "group" di quegli esercizi, che devono essere vicini nella giornata (es. "a" per A1 e A2). Un esercizio da solo ha "group": null. Se il raggruppamento non è chiaro, null e una voce in "unresolved".
 
-9. Restituisci un file UTF-8 chiamato programma${FILE_SUFFIX} contenente soltanto JSON valido. Se non puoi allegare un file, restituisci un unico blocco JSON completo da salvare con quel nome. Nessun testo fuori dal JSON: osservazioni e dubbi vanno in "unresolved".`;
+9. Controlla copertura delle settimane, riferimenti, unità, intervalli e campi obbligatori. Non inventare checksum o percentuali di fiducia. Un controllo del formato non prova la fedeltà al PDF.
+
+10. Restituisci un file UTF-8 chiamato programma${FILE_SUFFIX} contenente soltanto JSON valido. Se non puoi allegare un file, restituisci un unico blocco JSON completo da salvare con quel nome. Nessun testo fuori dal JSON: osservazioni e dubbi vanno in "unresolved".`;
 
 /** Il prompt da incollare nella chat, con schema ed esempio già dentro: un solo testo da copiare. */
 export const conversionPrompt = () =>

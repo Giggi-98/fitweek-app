@@ -3,8 +3,8 @@
 // convertirlo in un programma salvato (mai attivo) e convertire un programma in file.
 import { validate } from "../jsonschema.js";
 import { dayLabel, weeksOf } from "../constants.js";
-import { DAY_KEYS, muscleOf, norm, plannedSets, restoreRevision, revisionChanges } from "./program.js";
-import { FORMAT, MAX_FILE_CHARS, SCHEMA, SCHEMA_VERSION } from "./programformat.js";
+import { DAY_KEYS, groupRun, muscleOf, norm, plannedSets, restoreRevision, revisionChanges } from "./program.js";
+import { FORMAT, MAX_FILE_CHARS, READABLE_VERSIONS, SCHEMA_VERSION, schemaFor } from "./programformat.js";
 
 const MAX_SETS = 20; // serie per settimana, come Exercise.sets in app/schemas.py
 const REST = [15, 600]; // recupero ammesso, come Exercise.rest in app/schemas.py
@@ -101,6 +101,8 @@ function reviewOf(file) {
       if (work.some((g) => g.kind !== "normal")) lost.add("tipo delle serie (drop, cedimento: si sceglie in seduta)");
       if (work.some((g) => g.target.type === "time")) lost.add("durata al posto delle ripetizioni (resta come testo)");
       if (o.prescriptions.some((p) => p.setGroups.filter(isWork).reduce((n, g) => n + g.count, 0) > MAX_SETS)) lost.add(`più di ${MAX_SETS} serie in una settimana`);
+      // superserie (v2): lo stesso group su esercizi non vicini non lega nulla (D-078): va detto
+      if (o.group && !(d.exercises[j - 1]?.group === o.group || d.exercises[j + 1]?.group === o.group)) lost.add(`superserie "${o.group}" senza un esercizio vicino dello stesso gruppo: si fa da solo`);
       if (lost.size) limits.push(issue(file, path, [...lost].join("; ")));
     }),
   );
@@ -117,8 +119,8 @@ export function readProgramFile(text) {
     return refuse("Non è un JSON leggibile: controlla di aver copiato tutto il blocco, dalla prima { all'ultima }.");
   }
   if (file?.format !== FORMAT) return refuse(`Non è un programma FitWeek: manca "format": "${FORMAT}".`);
-  if (file.schemaVersion !== SCHEMA_VERSION) return refuse(`Versione del formato ${JSON.stringify(file.schemaVersion)} non supportata: questa app legge la versione ${SCHEMA_VERSION}.`);
-  const invalid = validate(SCHEMA, file);
+  if (!READABLE_VERSIONS.includes(file.schemaVersion)) return refuse(`Versione del formato ${JSON.stringify(file.schemaVersion)} non supportata: questa app legge le versioni ${READABLE_VERSIONS.join(" e ")}.`);
+  const invalid = validate(schemaFor(file.schemaVersion), file);
   if (invalid.length) return { errors: invalid.slice(0, 30).map((e) => issue(file, e.path, `${e.path}: ${e.message}`)) };
   const errors = referenceErrors(file);
   return errors.length ? { errors } : { file, ...reviewOf(file) };
@@ -163,6 +165,7 @@ export function toSavedProgram(file, checks, newId, newProgramId, today) {
       const rest = work[0]?.restSeconds;
       const sets = Array.from({ length: weeks }, (_, k) => Math.min(MAX_SETS, (prescriptionAt(o, k + 1)?.setGroups || []).filter(isWork).reduce((n, g) => n + g.count, 0)));
       const ex = { id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", notes: [c.notes, o.notes].filter(Boolean).join(" · ").slice(0, 500), of: null };
+      if (o.group && (d.exercises[d.exercises.indexOf(o) - 1]?.group === o.group || d.exercises[d.exercises.indexOf(o) + 1]?.group === o.group)) ex.group = `g-${r}-${o.group}`; // superserie della giornata (D-078, D-085)
       const main = first.get(o.exerciseKey);
       if (!main) first.set(o.exerciseKey, ex);
       else {
@@ -265,6 +268,11 @@ export function toProgramFile(prog) {
     }
     return movement.get(sign);
   };
+  // superserie: "s1", "s2"… per giornata, nell'ordine; null se l'esercizio è da solo
+  const groupKey = (list, ex) => {
+    const [a, b] = groupRun(list, list.indexOf(ex));
+    return a === b ? null : `s${list.slice(0, a + 1).filter((e, k) => groupRun(list, k)[0] === k && groupRun(list, k)[1] > k).length}`;
+  };
   const days = Object.entries(prog.routines).map(([r, list]) => ({
     key: uniqueKey(KEY_RE.test(r) ? r : slug(r), usedDay),
     title: dayLabel(prog, r).slice(0, 40),
@@ -277,6 +285,7 @@ export function toProgramFile(prog) {
       return {
         key: uniqueKey(KEY_RE.test(ex.id) ? ex.id : slug(ex.id), usedOcc),
         exerciseKey: catalogKey(ex),
+        group: groupKey(list, ex),
         prescriptions: [...byCount].map(([count, ws]) => ({
           weeks: ws,
           setGroups: count ? [{ count, kind: "normal", target: targetOf(ex.reps), restSeconds: ex.rest ?? null, load: null }] : [],

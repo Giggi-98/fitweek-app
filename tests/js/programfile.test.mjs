@@ -1,4 +1,4 @@
-// Formato `fitweek.program` v1 (F4, D-068): schema = contratto dell'importatore, esempio valido, file rifiutati con
+// Formato `fitweek.program` v2 (F4, D-068; v2 con le superserie, D-085): schema = contratto dell'importatore, esempio valido, file rifiutati con
 // un messaggio utile, punti da verificare, limiti dichiarati, round trip della scheda dell'autore senza perdite.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -32,7 +32,7 @@ test("il validatore non accetta parole chiave dello schema che non controlla", (
 test("file rifiutati con il motivo: non JSON, altro formato, altra versione, campi estranei, riferimenti rotti", () => {
   assert.match(messages(readProgramFile("ciao")), /JSON leggibile/);
   assert.match(messages(read({ ...EXAMPLE, format: "altro" })), /Non è un programma FitWeek/);
-  assert.match(messages(read({ ...EXAMPLE, schemaVersion: 2 })), /Versione del formato 2 non supportata/);
+  assert.match(messages(read({ ...EXAMPLE, schemaVersion: 3 })), /Versione del formato 3 non supportata: questa app legge le versioni 1 e 2/);
   assert.match(messages(read({ ...EXAMPLE, __proto__x: 1 })), /campo non previsto: __proto__x/);
   const bad = clone(EXAMPLE);
   bad.program.days[0].exercises[0].prescriptions[0].setGroups[0].target = { type: "reps", min: 8 };
@@ -161,4 +161,33 @@ test("id ripresi: prima nella stessa giornata, poi in un'altra; la seconda prese
   const out = keepIds(current, incoming);
   assert.deepEqual(out.B.map((e) => [e.id, e.of ?? null]), [["y", null], ["z", "y"], ["x", null]]);
   assert.equal(out.A[0].id, "n1");
+});
+
+test("v2: superserie importate tra esercizi vicini, esportate e rilette; un gruppo senza vicini è un limite dichiarato (D-085)", () => {
+  const f = clone(EXAMPLE);
+  f.program.days[0].exercises.forEach((o) => (o.group = "a"));
+  const r = read(f);
+  assert.deepEqual(r.limits.filter((l) => /superserie/.test(l.message)), []);
+  const p = toSavedProgram(r.file, r.checks, ids, () => "p", "x");
+  assert.deepEqual(p.routines.A.map((e) => e.group), ["g-A-a", "g-A-a"]);
+  const back = toProgramFile(p);
+  assert.deepEqual(back.program.days[0].exercises.map((o) => o.group), ["s1", "s1"]);
+  assert.equal(back.schemaVersion, 2);
+  const again = read(back);
+  assert.deepEqual(toSavedProgram(again.file, again.checks, ids, () => "p", "x").routines.A.map((e) => e.group), ["g-A-s1", "g-A-s1"]);
+  const lone = clone(EXAMPLE);
+  lone.program.days[0].exercises[0].group = "b";
+  const rl = read(lone);
+  assert.match(messages({ limits: rl.limits }), /superserie "b" senza un esercizio vicino/);
+  assert.equal(toSavedProgram(rl.file, rl.checks, ids, () => "p", "x").routines.A[0].group, undefined);
+});
+
+test("v1: un file della versione 1 (senza group) si legge ancora; con group è un campo non previsto", () => {
+  const v1 = clone(EXAMPLE);
+  v1.schemaVersion = 1;
+  v1.program.days[0].exercises.forEach((o) => delete o.group);
+  const r = read(v1);
+  assert.equal(r.errors, undefined);
+  assert.deepEqual(toSavedProgram(r.file, r.checks, ids, () => "p", "x").routines.A.map((e) => e.group), [undefined, undefined]);
+  assert.match(messages(read({ ...clone(EXAMPLE), schemaVersion: 1 })), /campo non previsto: group/);
 });
