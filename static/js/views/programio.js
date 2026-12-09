@@ -7,9 +7,9 @@ import { icon } from "../icons.js";
 import { esc, isoDate } from "../util.js";
 import { programNameOf } from "../workout/program.js";
 import { standalone } from "../platform.js";
-import { newExerciseId } from "../workout/exercise.js";
+import { newExerciseId, openExerciseEditor } from "../workout/exercise.js";
 import { conversionPrompt, FILE_SUFFIX } from "../workout/programformat.js";
-import { fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../workout/programfile.js";
+import { checkTarget, fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../workout/programfile.js";
 
 const MAX_PROGRAMS = 20; // come AppState.programs in app/schemas.py
 
@@ -152,8 +152,15 @@ export function openExport(prog) {
 }
 
 /** Punti da verificare del programma in uso, se è stato importato con dei dubbi. */
+/** "Apri" su un punto da verificare: l'editor del suo esercizio, dove si corregge (D-088). */
+export function openCheck(i) {
+  const target = checkTarget(app.state, app.state.programFile?.checks?.[i] || "");
+  const ex = target && app.state.routines[target.routine].find((e) => e.id === target.id);
+  if (ex) openExerciseEditor(target.routine, ex);
+}
+
 export function checksNote(state) {
   const checks = state.programFile?.checks || [];
   if (!checks.length) return "";
-  return `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul documento originale (${checks.length})</strong><div class="list">${checks.map((c, i) => `<div class="entry"><div class="entry-sub">${esc(c)}</div><button type="button" class="btn small" data-program-checked="${i}" aria-label="Verificato: ${esc(c)}">${icon("check", "sm")}</button></div>`).join("")}</div>${checks.length > 1 ? '<div class="button-row"><button type="button" class="btn small" data-program-checked="all">Verificati tutti</button></div>' : ""}</div></div>`;
+  return `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul documento originale (${checks.length})</strong><div class="list">${checks.map((c, i) => `<div class="entry"><div class="entry-sub">${esc(c)}</div>${checkTarget(state, c) ? `<button type="button" class="btn small" data-check-open="${i}" aria-label="Apri l'esercizio: ${esc(c)}">Apri</button>` : ""}<button type="button" class="btn small" data-program-checked="${i}" aria-label="Verificato: ${esc(c)}">${icon("check", "sm")}</button></div>`).join("")}</div>${checks.length > 1 ? '<div class="button-row"><button type="button" class="btn small" data-program-checked="all">Verificati tutti</button></div>' : ""}</div></div>`;
 }

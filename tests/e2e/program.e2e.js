@@ -327,6 +327,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await saved();
     await page.waitForSelector('[data-program-checked="0"]');
     await page.screenshot({ path: `${SHOTS}/program-import-checks.png` });
+    await page.click('[data-check-open="0"]');
+    await page.waitForSelector('#xe-name');
+    const opened = await page.inputValue('#xe-name');
+    await page.click('#modal [data-m=close]');
+    await closed();
+    check('Punto da verificare (D-088): "Apri" porta all\'editor del suo esercizio', opened === 'Lat machine', opened);
     await page.click('[data-program-checked="0"]');
     const active = await serverState((st) => st.programFile?.checks?.length === 0);
     check('Import: usato, i punti si vedono e "Ho verificato" li toglie',

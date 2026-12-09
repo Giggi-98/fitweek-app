@@ -11,7 +11,7 @@ import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid 
 import { dropRejected, enqueue, flush, pendingCount, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
-import { checksNote, openExport, openImport } from "./programio.js";
+import { checksNote, openCheck, openExport, openImport } from "./programio.js";
 import { prefs, setPrefs } from "../workout/timer.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
@@ -394,6 +394,7 @@ export async function onClick(t) {
     const p = t.dataset.programExport ? app.state.programs.find((x) => x.id === t.dataset.programExport) : { ...app.state, name: programNameOf(app.state) };
     return openExport(p), false;
   }
+  if (t.dataset.checkOpen) return openCheck(Number(t.dataset.checkOpen)), false;
   if (t.dataset.programChecked) {
     const all = t.dataset.programChecked === "all";
     const checks = all ? [] : app.state.programFile.checks.filter((_, i) => i !== Number(t.dataset.programChecked));

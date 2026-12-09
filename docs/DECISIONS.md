@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-088 — Punti da verificare collegati all'esercizio · Implementata (1.27.8, 2026-12-09, F4)
+
+**Contesto**: piano §6.6 ("una lista breve degli elementi da verificare, ciascuno collegato al campo corretto"). Dopo l'importazione i punti restavano testo, da cercare a mano nel programma.
+**Decisione**: accanto a ogni punto del programma in uso (Impostazioni → Programma) "Apri" porta all'editor dell'esercizio a cui si riferisce, dove si corregge; "✓" resta per segnarlo verificato. Il collegamento si ricava dal testo, che comincia con "Giornata → Esercizio" (`checkTarget` in `programfile.js`, vince il nome più lungo); nessun campo nuovo nei dati. Se giornata o esercizio sono stati rinominati o tolti il punto resta senza "Apri".
+**Limiti**: i punti sulla durata o sul catalogo non hanno un esercizio da aprire; la correzione dentro l'anteprima, prima di salvare, non c'è: si importa e si corregge nell'editor.
+**Verifica**: JS (`checkTarget`: nome più lungo, prefisso parziale rifiutato, giornata rinominata, punto senza esercizio), e2e `program` ("Apri" apre l'editor di Lat machine).
+
 ## D-087 — Bozza dell'editor dell'esercizio; uscita che cancella anche le scelte di oggi · Implementata (1.27.7, 2026-12-09, F3)
 
 **Contesto**: piano §5.2 ("bozze salvate: uscire dall'editor non perde mezz'ora di lavoro"). Ogni modifica al programma si salva già subito, ma l'editor dell'esercizio è una finestra: un tocco sullo sfondo o il tasto indietro la chiudeva perdendo quello che era scritto. Verificando l'uscita è emerso che `fitweek.workoutEdits.v1` (scelte "solo per oggi") restava sul dispositivo dopo "Esci".

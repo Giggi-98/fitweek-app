@@ -191,3 +191,13 @@ test("v1: un file della versione 1 (senza group) si legge ancora; con group è u
   assert.deepEqual(toSavedProgram(r.file, r.checks, ids, () => "p", "x").routines.A.map((e) => e.group), [undefined, undefined]);
   assert.match(messages(read({ ...clone(EXAMPLE), schemaVersion: 1 })), /campo non previsto: group/);
 });
+
+test("punti da verificare collegati all'esercizio del programma in uso (D-088)", async () => {
+  const { checkTarget } = await import("../../static/js/workout/programfile.js");
+  const state = { dayNames: { A: "Seduta A" }, routines: { A: [{ id: "p", name: "Panca" }, { id: "pp", name: "Panca piana" }] } };
+  assert.deepEqual(checkTarget(state, "Seduta A → Panca piana → settimane 1–2: ripetizioni da verificare"), { routine: "A", id: "pp" });
+  assert.deepEqual(checkTarget(state, "Seduta A → Panca: serie da verificare"), { routine: "A", id: "p" });
+  assert.equal(checkTarget(state, "Seduta A → Pancake: altro"), null);
+  assert.equal(checkTarget(state, "Seduta B → Panca: giornata rinominata"), null);
+  assert.equal(checkTarget(state, "Durata non indicata"), null);
+});

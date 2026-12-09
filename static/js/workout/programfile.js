@@ -148,6 +148,20 @@ export function fingerprint(file) {
 
 export const checkText = (c) => [c.where, c.message].filter(Boolean).join(": ").slice(0, 300);
 
+/** L'esercizio del programma in uso a cui si riferisce un punto da verificare (piano §6.6, D-088): il testo
+ *  comincia con "Giornata → Esercizio" (`describePath`). Vince il nome più lungo ("Panca piana" su "Panca");
+ *  null se giornata o esercizio nel frattempo sono stati rinominati o tolti. */
+export function checkTarget(state, text) {
+  let found = null, len = 0;
+  for (const [routine, list] of Object.entries(state.routines)) {
+    for (const ex of list) {
+      const prefix = `${dayLabel(state, routine)} → ${ex.name}`;
+      if (prefix.length > len && text.startsWith(prefix) && /^(:| →|$)/.test(text.slice(prefix.length))) (found = { routine, id: ex.id }), (len = prefix.length);
+    }
+  }
+  return found;
+}
+
 /** Il file come programma salvato, da attivare dopo (piano §6.1: l'importazione non sostituisce quello in uso).
  *  Ids nuovi per giornate ed esercizi; la seconda presenza di un movimento nella giornata ha `of` (D-063). */
 export function toSavedProgram(file, checks, newId, newProgramId, today) {
