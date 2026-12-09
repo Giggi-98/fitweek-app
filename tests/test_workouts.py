@@ -339,3 +339,13 @@ def test_program_revisions_are_kept_and_validated(auth_client):
     assert auth_client.put("/api/state", json=s).status_code == 422
     s["data"]["programRevisions"] = [{**rev, "id": f"r-{i}"} for i in range(31)]
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_a_missed_day_is_created_already_skipped_and_never_counts(auth_client):
+    """D-065: una giornata non fatta si registra "saltata" in una sola scrittura: nessun inizio, mai seduta in corso."""
+    body = {"id": "skip-1", "routine": "A", "week": 1, "date": "2026-12-07", "status": "skipped"}
+    s = auth_client.post("/api/v1/workout-sessions", json=body).json()
+    assert (s["status"], s["started_at"]) == ("skipped", None)
+    today = auth_client.get("/api/v1/today").json()
+    assert today["active_session"] is None
+    assert auth_client.post("/api/v1/workout-sessions", json={**body, "id": "bad", "status": "done"}).status_code == 422

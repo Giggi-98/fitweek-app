@@ -269,6 +269,8 @@ class SessionCreate(Strict):
     week: int = Field(ge=1, le=52)
     date: IsoDate
     plan: Optional[SessionPlan] = None  # assente nelle app fino alla 1.25.2
+    # D-065: una giornata del calendario non fatta si registra già "saltata" (in una sola scrittura, anche senza rete)
+    status: Literal["in_progress", "skipped"] = "in_progress"
 
 
 class SessionPatch(Strict):

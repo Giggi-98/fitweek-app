@@ -103,3 +103,22 @@ export function niceTicks(min, max, maxTicks = 5) {
 
 /** Errori di rete o del server passeggeri: l'operazione in coda va ritentata, non scartata. */
 export const isTransient = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
+
+// ---- giornate del calendario non fatte (D-065) ----
+export const MISSED_LOOKBACK = 6; // giorni guardati all'indietro: oltre la settimana una giornata non è più "da recuperare"
+/**
+ * Giornate previste dal calendario negli ultimi giorni e non fatte: quel giorno nessuna seduta (anche saltata o di
+ * un'altra giornata) e nessuna seduta della stessa giornata dopo. Mai prima dell'inizio del programma.
+ * @param schedule {weekday(0=lun): giornata}; @param sessions in qualsiasi ordine
+ * @returns [{date, routine}] dalla più recente
+ */
+export function missedDays(schedule, sessions, todayIso, startIso) {
+  const out = [];
+  for (let i = 1; i <= MISSED_LOOKBACK; i++) {
+    const date = addDays(todayIso, -i);
+    if (date < startIso) break;
+    const routine = schedule[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7];
+    if (routine && !sessions.some((s) => s.date === date || (s.routine === routine && s.date > date))) out.push({ date, routine });
+  }
+  return out;
+}

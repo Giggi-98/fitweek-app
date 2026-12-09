@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestLoads, consistency, exerciseHistory, isRecord, isTransient, mondayOf, movingAverage, niceTicks,
+  bestLoads, consistency, exerciseHistory, isRecord, isTransient, missedDays, mondayOf, movingAverage, niceTicks,
 } from "../../static/js/stats.js";
 import { DEFAULT_SCHEDULE, routineDays, scheduleOf } from "../../static/js/constants.js";
 
@@ -145,4 +145,12 @@ test("nome della giornata: quello scelto, altrimenti la lettera (D-059)", async 
   assert.equal(dayLabel({ dayNames: { A: "Spinta" } }, "A"), "Spinta");
   assert.equal(dayLabel({ dayNames: { A: "Spinta" } }, "B"), "Giorno B");
   assert.equal(dayLabel({}, "C"), "Giorno C");
+});
+
+test("giornate non fatte (D-065): né seduta quel giorno né la stessa giornata dopo; mai prima dell'inizio", () => {
+  const schedule = { 0: "A", 2: "B", 4: "C" }; // giovedì 10/12: guardati ven 4, lun 7, mer 9
+  const sessions = [session("s1", "2026-12-08", 1, "A", []), session("s2", "2026-12-04", 1, "C", [], "skipped")];
+  assert.deepEqual(missedDays(schedule, sessions, "2026-12-10", "2026-11-01"), [{ date: "2026-12-09", routine: "B" }]);
+  assert.deepEqual(missedDays(schedule, [], "2026-12-10", "2026-12-08").map((m) => m.date), ["2026-12-09"]);
+  assert.deepEqual(missedDays(schedule, [session("s3", "2026-12-09", 1, "C", [], "in_progress")], "2026-12-10", "2026-12-08"), []); // quel giorno ha fatto altro
 });

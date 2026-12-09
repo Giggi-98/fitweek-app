@@ -225,6 +225,34 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('Giorni della palestra: la scelta è salvata e oggi propone la giornata scelta', same(sched, { [wd]: 'C' }) && todayRoutine === 'C' && chosenDay.includes(['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'][wd]), JSON.stringify([sched, todayRoutine, chosenDay]));
   await page.screenshot({ path: `${SHOTS}/ux-schedule.png` });
 
+  // D-065: la giornata del calendario non fatta ieri compare in Palestra; si segna saltata (con Annulla) o si fa oggi
+  {
+    const localIso = (daysAgo) => { const d = new Date(Date.now() - daysAgo * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const yd = String((new Date(Date.now() - 864e5).getDay() + 6) % 7);
+    const st = await api('/api/state');
+    st.data.schedule = { [wd]: 'C', [yd]: 'B' };
+    st.data.profile.startDate = localIso(3);
+    await api('/api/state', 'PUT', st);
+    await page.reload();
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.click('.bottom-nav [data-view=training]');
+    await page.waitForSelector('.missed-note [data-missed-skip]');
+    const note = await page.textContent('.missed-note');
+    await page.screenshot({ path: `${SHOTS}/ux-missed.png` });
+    const skippedYesterday = async () => (await api('/api/v1/workout-sessions?limit=200')).items.filter((x) => x.status === 'skipped' && x.date === localIso(1));
+    const until = async (cond) => { for (let i = 0; i < 200 && !(await cond()); i++) await page.waitForTimeout(50); return cond(); };
+    await page.click('.missed-note [data-missed-skip]');
+    const skipped = await until(async () => (await skippedYesterday()).length === 1);
+    const gone = (await page.locator('.missed-note').count()) === 0;
+    await page.click('#toast .toast-action');
+    const undone = await until(async () => (await skippedYesterday()).length === 0);
+    await page.waitForSelector('.missed-note [data-missed-do=B]');
+    await page.click('.missed-note [data-missed-do=B]');
+    const picked = await page.getAttribute('[data-pick-routine=B]', 'aria-checked');
+    check('Giornata non fatta (D-065): si vede, si segna saltata, si annulla e si fa oggi',
+      /Da recuperare/.test(note) && /nessuna seduta/.test(note) && skipped && gone && undone && picked === 'true', JSON.stringify([note.slice(0, 80), skipped, gone, undone, picked]));
+  }
+
   // D-054: in rotazione libera oggi propone la giornata dopo l'ultima fatta (qui nessuna: la prima), non quella del calendario
   await page.click('.topbar [data-view=settings]');
   await page.click('[data-tab=general]');

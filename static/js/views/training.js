@@ -14,6 +14,8 @@ import { newExerciseId, openExerciseEditor, openExercisePage, openPicker, origin
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
+import { missedDays } from "../stats.js";
+import { programWeek } from "../sync.js";
 import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
@@ -162,6 +164,33 @@ setInterval(() => {
   if (el && s?.started_at) el.textContent = elapsed(s.started_at);
 }, 30_000);
 
+/** Giornate del calendario non fatte (D-065): si recuperano oggi o si segnano saltate; ignorarle non cambia nulla. */
+const missedOf = (t) => (app.state.rotation || t.paused ? []
+  : missedDays(scheduleOf(app.state), app.sessions, t.date, app.state.profile.startDate).filter((m) => app.state.routines[m.routine]));
+function missedNote(t) {
+  const missed = missedOf(t);
+  if (!missed.length) return "";
+  const row = (m) => `<div class="entry"><div><div class="entry-title">${esc(dayLabel(app.state, m.routine))}</div><div class="entry-sub">${esc(fmtDate(m.date))}, nessuna seduta</div></div><div class="button-row"><button type="button" class="btn small" data-missed-do="${esc(m.routine)}">Fai oggi</button><button type="button" class="btn small ghost" data-missed-skip="${esc(m.date)}">Saltata</button></div></div>`;
+  return `<section class="missed-note"><span class="eyebrow">Da recuperare</span><div class="list">${missed.map(row).join("")}</div><p class="subtle">Le settimane del programma non cambiano. Puoi anche lasciarle così: dopo una settimana non compaiono più.</p></section>`;
+}
+
+/** Una giornata non fatta segnata come saltata: una seduta "saltata" in quella data, mai contata come allenamento. */
+function skipMissed(date) {
+  const m = missedOf(app.today).find((x) => x.date === date);
+  const week = programWeek(app.state.profile.startDate, date, weeksOf(app.state));
+  const s = { id: uid(), routine: m.routine, week, date, status: "skipped", started_at: null, ended_at: null, duration_min: null, cardio_min: null, notes: "", sets: [], plan: null };
+  enqueue("POST", "/api/v1/workout-sessions", { id: s.id, routine: m.routine, week, date, status: "skipped" }, `create:${s.id}`);
+  app.sessions = [s, ...app.sessions];
+  toast(`Seduta del ${fmtDate(date)} (${dayLabel(app.state, m.routine)}) segnata come saltata`, {
+    action: "Annulla",
+    onAction: () => {
+      enqueue("DELETE", sessionPath(s), undefined, `delete:${s.id}`);
+      app.sessions = app.sessions.filter((x) => x.id !== s.id);
+      app.render();
+    },
+  });
+}
+
 function renderStart() {
   const t = app.today;
   const routine = startRoutine();
@@ -192,6 +221,7 @@ function renderStart() {
   ${doneToday ? `<div class="inline-note ok">${icon("circle-check")}<div>${esc(dayLabel(app.state, routine))} già completata oggi (${doneToday.sets.filter((x) => x.completed).length} serie).</div></div>` : ""}
   ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
   ${t.program_over ? programEndNote(t) : ""}
+  ${missedNote(t)}
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
     ${choices(Object.keys(app.state.routines).map((r) => [r, dayLabel(app.state, r), null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
@@ -822,6 +852,8 @@ export async function onClick(t) {
     return true;
   }
   if (t.dataset.pickRoutine) return (ui.routine = t.dataset.pickRoutine), true;
+  if (t.dataset.missedDo) return (ui.routine = t.dataset.missedDo), true;
+  if (t.dataset.missedSkip) return skipMissed(t.dataset.missedSkip), true;
   if (t.dataset.pickWeek) return (ui.week = num(t.dataset.pickWeek)), true;
   if (t.matches("[data-step]")) {
     step(t);

@@ -189,8 +189,9 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         with connect(settings.db_path) as c, transaction(c):
             c.execute(
                 "INSERT OR IGNORE INTO workout_sessions (id, routine, week, date, status, started_at,"
-                " created_at, updated_at, plan) VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?, ?)",
-                (body.id, body.routine, body.week, body.date, now, now, now,
+                " created_at, updated_at, plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (body.id, body.routine, body.week, body.date, body.status,
+                 now if body.status == "in_progress" else None, now, now,
                  json.dumps(body.plan.model_dump(), ensure_ascii=False) if body.plan else None),
             )
             return get_one(c, body.id)
