@@ -59,10 +59,38 @@ Esposizione solo LAN. Per uso fuori casa: VPN (WireGuard/Tailscale) oppure rever
 - Versione APK = `APP_VERSION` (`app/__init__.py`), versionCode = MAJOR·10000 + MINOR·100 + PATCH.
 - Cambio indirizzo (es. VPN): ricompilare con il nuovo URL e reinstallare l'APK sopra il precedente.
 
-## Rete in uscita (dalla 1.8)
-Il container fa una sola chiamata verso l'esterno: `https://search.openfoodfacts.org` quando l'utente cerca un prodotto (D-018). Se la rete in uscita è bloccata l'app funziona ugualmente, senza i risultati online.
+## Rete in uscita
+Dalla 1.23.3 (D-051) il container non chiama alcun servizio esterno: la ricerca prodotti su Open Food Facts (1.8, D-018) è stata tolta con le funzioni alimentari. Nemmeno l'app sul telefono chiama altri indirizzi oltre al server configurato.
 
 ## APK: due canali (dalla 1.9)
 - `scripts/build-apk.sh [URL] stable` → `mobile/dist/fitweek.apk`: guscio che carica la webapp dal server (D-016).
 - `scripts/build-apk.sh [URL] next` → `mobile/dist/fitweek-next.apk`: app autonoma con le pagine dentro (D-021), appId `app.fitweek.personal.next`, installabile accanto alla stable. Va ricompilata a ogni modifica del frontend, perché le pagine non arrivano più dal server.
 L'indirizzo del server si può cambiare dalla schermata di accesso dell'app (utile con una VPN), senza ricompilare.
+
+## Rilascio e distribuzione (F7, piano §13)
+
+**Cos'è un rilascio.** Un commit su `main` portato in produzione da `scripts/deploy.sh` (solo dall'utente, D-048):
+test, backup coerente, build, riavvio, verifica di `/api/health` e, se il server risponde con la stessa versione di
+`app/__init__.py`, compilazione dell'APK `next` della stessa versione in `mobile/dist` (`SKIP_APK=1` per saltarla).
+Ogni rilascio è annotato in `docs/ROADMAP.md` con le verifiche fatte (confronto dei backup prima e dopo).
+
+**Come arriva sui telefoni.** L'APK in `mobile/dist` è servito dal server stesso, solo dopo l'accesso
+(`/api/v1/app/android`). L'app lo trova all'apertura e al ritorno in primo piano (D-033) e, su Wi-Fi, anche ad app
+chiusa ogni ora (D-066): lo scarica, ne verifica lo SHA-256 e propone "Installa ora". Android chiede sempre conferma.
+Il primo APK si installa a mano (Impostazioni → App Android, oppure adb). Compilare in `mobile/dist` = pubblicare.
+
+**Versione e `versionCode`.** Versione = `APP_VERSION`; `versionCode` = MAJOR·10000 + MINOR·100 + PATCH, quindi
+**PATCH deve restare sotto 100** (1.27.100 avrebbe lo stesso codice di 1.28.0 e Android rifiuterebbe l'aggiornamento):
+arrivati a .99 si passa alla MINOR successiva. Un `versionCode` non può mai scendere. Le migrazioni del DB sono legate
+alla versione del server, non a quella dell'APK: l'APK va compilato solo dopo il deploy del server che gli serve.
+
+**Chiave di firma.** `/opt/fitweek-secrets/fitweek-release.jks` + `android-keystore.env` (permessi 600, root), mai
+nel repository. `scripts/backup-offsite.sh` ne fa una copia cifrata fuori dal disco insieme al DB (`OFFSITE_DEST` è
+ancora da configurare). Persa la chiave, nessun aggiornamento si installa sopra l'app esistente: bisogna
+disinstallarla e reinstallare, perdendo solo ciò che non era ancora arrivato al server.
+
+**Altre persone.** Oggi non esiste un canale pubblico: chi vuole l'app installa il proprio server e compila il
+proprio APK con la propria chiave (`docs/INSTALL.md`), e gli aggiornamenti arrivano dal suo server come sopra. Un
+canale pubblico (per esempio APK firmati allegati alle release del repository) richiede prima due decisioni del
+titolare: la licenza del codice e i contenuti dell'APK (oggi contiene i testi della scheda dell'autore, mostrati solo
+con quella scheda; piano §13, "Minimizzazione").
