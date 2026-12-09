@@ -168,6 +168,15 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.25.9 (2026-12-09) — diario dell'app (D-067)
+
+| Metodo | Percorso | Corpo / risposta |
+|---|---|---|
+| POST | `/api/v1/client-logs` | `{client_id, app_version, platform: "web"\|"app"\|"shell", entries: [{at, level: "info"\|"warn"\|"error", source ≤ 40, message ≤ 500, detail ≤ 4000, count ≥ 1}]}` (1–200 voci) → `{stored}` |
+| GET | `/api/v1/client-logs?limit=200&level=` | `{items: [...]}` dalla più recente, con `id` e `received_at` |
+
+Con sessione; nessun avviso in tempo reale; fuori dal backup. Il server tiene 30 giorni e al massimo 20.000 voci.
+
 ## API 1.23.3 (2026-12-08) — alimentazione dismessa (D-051)
 
 | Metodo | Percorso | Dalla 1.23.3 |

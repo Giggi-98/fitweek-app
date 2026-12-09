@@ -19,6 +19,7 @@ def test_domain_of_write_paths():
     assert domain_of("/api/v1/sleep/2026-11-10") == "sleep"
     assert domain_of("/api/v1/sessions/xyz") is None, "dispositivi collegati: non sono dati dell'utente"
     assert domain_of("/api/login") is None
+    assert domain_of("/api/v1/client-logs") is None, "diario dell'app: diagnosi, non dati dell'utente (D-067)"
 
 
 def test_successful_write_notifies_with_the_writer_id_and_reads_or_failures_do_not(auth_client):

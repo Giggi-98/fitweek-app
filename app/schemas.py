@@ -273,6 +273,23 @@ class SessionCreate(Strict):
     status: Literal["in_progress", "skipped"] = "in_progress"
 
 
+class ClientLogEntry(Strict):
+    """Una voce del diario dell'app (D-067): mai token, password o dati personali, solo cosa è successo."""
+    at: IsoDateTime
+    level: Literal["info", "warn", "error"]
+    source: Text(40)
+    message: Text(500)
+    detail: Text(4000) = ""
+    count: int = Field(default=1, ge=1, le=100_000)  # voci uguali di fila contate in una
+
+
+class ClientLogBatch(Strict):
+    client_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+    app_version: Text(20)
+    platform: Literal["web", "app", "shell"]
+    entries: list[ClientLogEntry] = Field(min_length=1, max_length=200)
+
+
 class SessionPatch(Strict):
     status: Optional[SessionStatus] = None
     routine: Optional[Key] = None

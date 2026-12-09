@@ -21,7 +21,8 @@ export class ApiError extends Error {
  *  qui non fanno ricaricare nulla. Solo un numero a caso, nuovo a ogni apertura. */
 export const clientId = Math.random().toString(36).slice(2, 12);
 
-export const net = { offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined };
+// onFail: richiesta fallita (status 0 = rete), per il diario dell'app (applog.js, D-067)
+export const net = { offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {} };
 function setOffline(since) {
   if (net.offlineSince === since) return;
   const wasOffline = net.offlineSince != null;
@@ -94,12 +95,14 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
     const own = cacheable ? net.localRead(path) : undefined;
     const hit = cacheable ? cache.get(path) : null;
     if (standalone) setOffline(net.offlineSince ?? hit?.at ?? Date.now());
+    net.onFail(method, path, 0);
     if (own !== undefined) return own;
     if (hit) return hit.data;
     throw new ApiError("Rete non raggiungibile", 0);
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    net.onFail(method, path, res.status, typeof data.detail === "string" ? data.detail : "");
     throw new ApiError(data.detail || `HTTP ${res.status}`, res.status, data.errors?.[0]?.field);
   }
   const renewed = res.headers?.get?.("X-Renewed-Token");

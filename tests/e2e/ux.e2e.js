@@ -394,6 +394,28 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('Installazione nuova: nessun dato dell\'autore in Palestra, giornate aggiunte e tolte', authorBits === 0 && /Nessun esercizio/.test(view) && same(days, ['A', 'B']) && same(after, ['A']), JSON.stringify([authorBits, days, after]));
   }
 
+  // D-067: il diario dell'app arriva al server e si vede in Impostazioni → Dati e accesso (una voce scritta dal test:
+  // un errore vero farebbe fallire il controllo "nessun errore JS")
+  {
+    const sent = await page.evaluate(async () => {
+      const m = await import('/static/js/applog.js');
+      m.log('error', 'e2e', 'prova del diario', 'pila finta');
+      return m.sendLogs();
+    });
+    const onServer = (await api('/api/v1/client-logs?level=error')).items.find((i) => i.message === 'prova del diario');
+    const started = (await api('/api/v1/client-logs?level=info')).items.some((i) => /^Avvio web /.test(i.message));
+    await page.click('.topbar [data-view=settings]');
+    await page.click('[data-tab=data]');
+    await page.waitForSelector('.app-log');
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    await page.locator('.app-log').scrollIntoViewIfNeeded();
+    const panelText = await page.textContent('.app-log');
+    await page.screenshot({ path: `${SHOTS}/ux-applog.png` });
+    check('Diario dell\'app (D-067): voce inviata al server con versione e piattaforma, avvio registrato, visibile in Impostazioni',
+      sent && onServer?.platform === 'web' && onServer.detail === 'pila finta' && /^\d+\.\d+\.\d+$/.test(onServer.app_version) && started && /prova del diario/.test(panelText),
+      JSON.stringify([sent, onServer, started]));
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

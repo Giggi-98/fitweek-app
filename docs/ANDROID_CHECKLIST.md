@@ -113,3 +113,9 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 - Versione APK provata: `1.10.2` (`next`) — le voci aggiunte con la 1.10.3 richiedono un APK `next` ricompilato dopo il deploy
 - Osservazioni:
 
+
+## 13. Diario dell'app (1.25.9, D-067)
+
+- [ ] Dopo l'apertura dell'app, `scripts/app-logs.sh 20` sul server mostra "Avvio app 1.25.9" con l'id del dispositivo.
+- [ ] Senza rete l'app continua a funzionare; tornata la rete, le voci "→ rete" arrivano al server (Impostazioni → Dati e accesso → Diario dell'app: "Tutto inviato").
+- [ ] Dopo un aggiornamento in background, nel diario compaiono i passi del lavoro nativo (`android-update`: "Scaricata e verificata …").

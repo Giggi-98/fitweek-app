@@ -235,7 +235,7 @@ def test_migration_15_adds_the_session_plan_and_keeps_old_sessions(tmp_path):
         c.execute("INSERT INTO workout_sessions (id, routine, week, date, status, created_at, updated_at)"
                   " VALUES ('s1', 'A', 3, '2026-11-09', 'done', 't', 't')")
     before = db_state(db)
-    assert run_migrations(db, tmp_path / "backups") == len(MIGRATIONS) == 15
+    assert run_migrations(db, tmp_path / "backups") == len(MIGRATIONS)
     assert db_state(db) == before
     c = sqlite3.connect(db)
     assert c.execute("SELECT id, routine, week, status, plan FROM workout_sessions").fetchall() == [("s1", "A", 3, "done", None)]

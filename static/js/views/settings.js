@@ -1,5 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
+import { logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
@@ -305,6 +306,22 @@ function scheduleForm() {
   return `<form id="schedule-form" class="stack"><p class="eyebrow">Giorni della palestra</p><label class="check"><input type="checkbox" name="rotation" ${app.state.rotation ? "checked" : ""}> Rotazione libera: dopo ogni seduta propone la giornata successiva, in qualunque giorno</label><div class="form-grid two">${DAYS.map(row).join("")}</div><div class="field-row"><p class="subtle">${app.state.rotation ? "In rotazione i giorni contano solo le sedute previste nella settimana." : "Decide la giornata proposta ogni giorno in Oggi e in Palestra."}</p><button class="btn" type="submit">Salva giorni</button></div></form>`;
 }
 
+/** Diario dell'app (D-067): cosa è successo su questo dispositivo, mandato al server per capire i problemi. */
+const LOG_SHOWN = 30;
+const LOG_ICON = { error: "x", warn: "triangle-alert", info: "info" };
+function appLogPanel() {
+  const items = logEntries().slice(-LOG_SHOWN).reverse();
+  const time = (iso) => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const rows = items.map((e) => `<div class="summary-row${e.level === "info" ? "" : ` is-${e.level}`}"><i>${icon(LOG_ICON[e.level], "sm")}</i><div><strong>${esc(e.message)}${e.count > 1 ? ` <span class="pill">×${e.count}</span>` : ""}</strong><small>${esc(time(e.at))} · ${esc(e.source)}${e.sent ? "" : " · da inviare"}</small></div></div>`).join("");
+  const unsent = unsentCount();
+  return panel(
+    `${icon("list-checks")}Diario dell'app`,
+    `<p class="subtle">Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va. Niente password né dati dei tuoi allenamenti.</p>
+    ${rows ? `<div class="summary-list app-log">${rows}</div>` : '<p class="subtle">Ancora nulla.</p>'}
+    <div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>`,
+  );
+}
+
 export function render() {
   const p = app.state.profile;
   const pr = prefs();
@@ -334,7 +351,7 @@ export function render() {
       standalone
         ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p>`
         : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
-    )}${notSentPanel()}${sessionPanel()}${panel(
+    )}${notSentPanel()}${sessionPanel()}${appLogPanel()}${panel(
       `${icon("info")}Privacy`,
       `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div></div>`,
     )}</div>`;
@@ -399,6 +416,10 @@ export async function onClick(t) {
     await importHealth({ force: true });
     toast(healthStatus.error ? `Importazione non riuscita: ${healthStatus.error}` : healthStatus.imported ? `${healthStatus.imported} valori importati` : "Nessun dato nuovo");
     return false; // il riquadro si ridisegna con "fitweek:health-status"
+  }
+  if (t.matches("[data-applog-send]")) {
+    toast((await sendLogs()) ? "Diario inviato" : "Invio non riuscito: riprovo da solo");
+    return true;
   }
   if (t.dataset.native === "update") return startUpdate(), false;
   if (t.dataset.native === "install-ready") return startReadyInstall(), false;

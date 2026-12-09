@@ -26,7 +26,7 @@ from .security import (
     password_matches,
     request_token,
 )
-from . import daily, events, legacy, mirror, tracking
+from . import clientlog, daily, events, legacy, mirror, tracking
 from .workouts import build_router, heart_curve_json, load_sessions, now_iso
 
 log = logging.getLogger("fitweek.http")
@@ -357,6 +357,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(daily.build_router(settings, require_session))
     app.include_router(tracking.build_router(settings, require_session))
     app.include_router(legacy.build_router(require_session))
+    app.include_router(clientlog.build_router(settings, require_session))
     app.include_router(mirror.build_router(settings, require_session))
     app.include_router(events.build_router(hub, require_session, lambda r: sessions.verify(request_token(r))[0] is not None))
 

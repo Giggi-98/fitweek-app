@@ -193,7 +193,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class UpdateCheck {
@@ -204,6 +206,7 @@ final class UpdateCheck {
     private static final int NOTIFICATION_ID = 7301;
     private static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final int MAX_INFO_BYTES = 64 * 1024;
+    private static final int MAX_EVENTS = 50;
 
     private UpdateCheck() {}
 
@@ -251,17 +254,44 @@ final class UpdateCheck {
         prefs(ctx).edit().remove("ready_code").remove("ready_version").remove("ready_sha").apply();
     }
 
+    /** Passi del lavoro in background per il diario dell'app (D-067): il JS li legge con events() all'apertura. */
+    static synchronized void event(Context ctx, String level, String message) {
+        SharedPreferences p = prefs(ctx);
+        try {
+            JSONArray all = new JSONArray(p.getString("events", "[]"));
+            all.put(new JSONObject().put("at", Instant.now().toString()).put("level", level).put("message", message));
+            JSONArray kept = new JSONArray();
+            for (int i = Math.max(0, all.length() - MAX_EVENTS); i < all.length(); i++) kept.put(all.get(i));
+            p.edit().putString("events", kept.toString()).apply();
+        } catch (Exception e) {
+            p.edit().remove("events").apply();
+        }
+    }
+
+    static synchronized String drainEvents(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String out = p.getString("events", "[]");
+        p.edit().remove("events").apply();
+        return out;
+    }
+
     /** Il lavoro in background. @return false se va ritentato (rete o server non raggiungibili) */
     static boolean run(Context ctx) {
         SharedPreferences p = prefs(ctx);
         String token = SecureTokenPlugin.read(ctx);
         String info = p.getString("info", null);
         String download = p.getString("download", null);
-        if (token == null || info == null || download == null) return true; // nessun accesso: niente da chiedere
+        if (token == null || info == null || download == null) { // nessun accesso: niente da chiedere
+            event(ctx, "info", "Controllo saltato: nessun accesso o indirizzo del server");
+            return true;
+        }
         try {
             String auth = "Bearer " + token;
             JSONObject meta = pick(ctx, new JSONObject(getText(info, auth)));
-            if (meta == null) return true;
+            if (meta == null) {
+                event(ctx, "info", "Controllo: nessuna versione nuova");
+                return true;
+            }
             long code = meta.getLong("version_code");
             if (readyCode(ctx) == code) return true; // già scaricato e già annunciato
             String sha = meta.getString("sha256");
@@ -271,9 +301,11 @@ final class UpdateCheck {
             target.delete();
             if (!tmp.renameTo(target)) throw new IOException("APK non salvato");
             p.edit().putLong("ready_code", code).putString("ready_version", meta.optString("version")).putString("ready_sha", sha).apply();
+            event(ctx, "info", "Scaricata e verificata " + meta.optString("version"));
             notifyReady(ctx, meta.optString("version"));
             return true;
         } catch (Exception e) {
+            event(ctx, "warn", "Controllo o scaricamento non riuscito (si riprova): " + e);
             return false;
         }
     }
@@ -371,7 +403,10 @@ final class UpdateCheck {
     /** Notifica "pronta": toccandola si apre l'app, che propone l'installazione. Senza permesso, solo la finestra. */
     private static void notifyReady(Context ctx, String version) {
         NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
-        if (!nm.areNotificationsEnabled()) return;
+        if (!nm.areNotificationsEnabled()) {
+            event(ctx, "info", "Notifica non mostrata: notifiche dell'app disattivate");
+            return;
+        }
         ctx.getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel(CHANNEL, "Aggiornamenti dell'app", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
@@ -468,6 +503,18 @@ public class AppUpdatePlugin extends Plugin {
         }
         UpdateCheck.schedule(getContext(), info, download);
         call.resolve();
+    }
+
+    /** Passi del lavoro in background dall'ultima lettura (D-067): { items: [{ at, level, message }] }. */
+    @PluginMethod
+    public void events(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            ret.put("items", new com.getcapacitor.JSArray(UpdateCheck.drainEvents(getContext())));
+        } catch (Exception e) {
+            ret.put("items", new com.getcapacitor.JSArray());
+        }
+        call.resolve(ret);
     }
 
     @PluginMethod

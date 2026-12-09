@@ -497,6 +497,27 @@ def _m015_session_plan(c: sqlite3.Connection) -> None:
         c.execute("ALTER TABLE workout_sessions ADD COLUMN plan TEXT")
 
 
+def _m016_client_logs(c: sqlite3.Connection) -> None:
+    """Diario dell'app (1.25.9, D-067): errori ed eventi mandati dai dispositivi, per capire come si comporta l'app
+    sul telefono. Dati di diagnosi, non dell'utente: fuori dal backup, i più vecchi si eliminano da soli."""
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS client_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            received_at TEXT NOT NULL,
+            at TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            app_version TEXT NOT NULL,
+            platform TEXT NOT NULL,
+            level TEXT NOT NULL,
+            source TEXT NOT NULL,
+            message TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            count INTEGER NOT NULL DEFAULT 1
+        )"""
+    )
+    c.execute("CREATE INDEX IF NOT EXISTS idx_client_logs_received ON client_logs(received_at)")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -513,6 +534,7 @@ MIGRATIONS: list[Migration] = [
     (13, "heart_curve", _m013_heart_curve),
     (14, "reminder_tombstones", _m014_reminder_tombstones),
     (15, "session_plan", _m015_session_plan),
+    (16, "client_logs", _m016_client_logs),
 ]
 
 

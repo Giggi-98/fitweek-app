@@ -235,6 +235,11 @@ body.has-rest .toast { bottom: calc(var(--nav-h) + 110px + env(safe-area-inset-b
 .entry-sub { color: var(--color-text-muted); font-size: var(--text-sm); }
 .entry details summary { cursor: pointer; color: var(--color-accent); font-size: var(--text-sm); margin-top: var(--space-1); min-height: 32px; display: flex; align-items: center; font-weight: 600; }
 .summary-list { display: grid; gap: var(--space-3); }
+/* diario dell'app (D-067): messaggi lunghi (indirizzi, pile) vanno a capo, l'elenco scorre */
+.app-log { max-height: 24rem; overflow-y: auto; }
+.app-log strong { overflow-wrap: anywhere; font-weight: 600; }
+.app-log .is-error > i { background: var(--color-danger-soft); color: var(--color-danger); }
+.app-log .is-warn > i { background: var(--color-warning-soft); color: var(--color-warning); }
 .summary-row { display: flex; gap: var(--space-3); align-items: flex-start; }
 .summary-row > i { font-style: normal; flex: 0 0 34px; height: 34px; border-radius: 11px; background: var(--color-accent-soft); color: var(--color-accent); display: grid; place-items: center; font-weight: 800; }
 .summary-row small { display: block; color: var(--color-text-muted); }

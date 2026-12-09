@@ -190,3 +190,13 @@ workout_heart(session_id PK → workout_sessions ON DELETE CASCADE, avg_bpm, max
 - Una notte con `source = 'health_connect'` è dell'orologio: un'importazione successiva la aggiorna. Una notte `manual`, o eliminata (`deleted_at`), è dell'utente: l'importazione non la tocca mai.
 - Il battito della seduta è in una tabella a parte (non tocca la sincronizzazione delle serie) ma nell'API e nel backup viaggia dentro la seduta (`heart`).
 - Nessun campione grezzo è salvato: il telefono invia solo i riassunti.
+
+## Stato dopo 1.25.9 (schema 16, 2026-12-09)
+
+Diario dell'app (D-067). Migrazione 16, solo aggiunta:
+```
+client_logs(id INTEGER PK AUTOINCREMENT, received_at, at, client_id, app_version, platform, level, source, message, detail, count)
+  + idx_client_logs_received(received_at)
+```
+Dati di diagnosi, non dell'utente: fuori dal backup e dal ripristino; il server elimina le voci più vecchie di 30 giorni e oltre le 20.000.
+Sul dispositivo: `fitweek.applog.v1` (al massimo 300 voci, `sent` = già inviata).

@@ -21,7 +21,7 @@ PING_S = 20  # commento periodico: tiene viva la connessione e ricontrolla la se
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 # Scritture che non cambiano i dati dell'utente: nessun avviso.
-QUIET = {"login", "logout", "sessions", "events"}
+QUIET = {"login", "logout", "sessions", "events", "client-logs"}
 
 
 def domain_of(path: str) -> str | None:

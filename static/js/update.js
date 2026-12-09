@@ -8,6 +8,7 @@
 // consumo, anche ad app chiusa) scarica e verifica l'APK e lo notifica; all'apertura l'app propone di installarlo.
 // L'installazione resta sempre confermata dall'utente nella finestra di Android.
 import { request } from "./api.js";
+import { log } from "./applog.js";
 import { apiUrl, token } from "./platform.js";
 
 const cap = () => globalThis.Capacitor;
@@ -47,8 +48,21 @@ let scheduled = false;
 function background(installed, available) {
   if (!Updater()?.schedule || !token()) return;
   const channel = installed.id === STABLE_ID ? "stable" : "next";
-  if (!scheduled) Updater().schedule({ infoUrl: absolute("/api/v1/app/android"), downloadUrl: absolute(downloadPath(channel)) }).then(() => (scheduled = true), () => {});
-  if (available) Updater().downloadSoon().catch(() => {});
+  if (!scheduled) {
+    Updater().schedule({ infoUrl: absolute("/api/v1/app/android"), downloadUrl: absolute(downloadPath(channel)) })
+      .then(() => (scheduled = true), (e) => log("warn", "update", `Lavoro in background non programmato: ${e.message || e}`));
+  }
+  if (available) Updater().downloadSoon().catch((e) => log("warn", "update", `Scaricamento in background non chiesto: ${e.message || e}`));
+  drainNativeEvents();
+}
+
+/** Cosa ha fatto il lavoro in background (anche ad app chiusa): passa nel diario dell'app, con l'orario vero. */
+async function drainNativeEvents() {
+  try {
+    for (const e of (await Updater().events?.())?.items || []) log(e.level === "warn" ? "warn" : "info", "android-update", String(e.message || ""), "", e.at);
+  } catch {
+    /* plugin precedente alla 1.25.9: nessun evento */
+  }
 }
 
 /** L'APK già scaricato e verificato in background, se c'è. @returns { version, version_code } o null */
@@ -57,6 +71,7 @@ export async function readyUpdate() {
   try {
     const r = await Updater().ready();
     updateStatus.ready = r?.version_code ? { version: String(r.version || ""), version_code: Number(r.version_code) } : null;
+    if (updateStatus.ready) log("info", "update", `Pronta ${updateStatus.ready.version}`);
   } catch {
     updateStatus.ready = null; // plugin senza risposta: si resta al pulsante "Aggiorna"
   }
@@ -71,6 +86,7 @@ export async function installReady() {
     return true;
   } catch (e) {
     updateStatus.error = e.message || String(e);
+    log("warn", "update", `Installazione dell'APK pronto non riuscita: ${updateStatus.error}`);
     changed();
     return false;
   }
@@ -91,8 +107,10 @@ export async function checkForUpdate({ force = true } = {}) {
       error: null,
     });
     background(installed, updateStatus.available);
+    if (updateStatus.available) log("info", "update", `Disponibile ${updateStatus.available.version} (installata ${installed.version})`);
   } catch (e) {
     updateStatus.error = e.message || String(e);
+    log("warn", "update", `Controllo non riuscito: ${updateStatus.error}`);
   }
   changed();
   return updateStatus.available;
@@ -113,6 +131,7 @@ export async function installUpdate() {
     return true;
   } catch (e) {
     updateStatus.error = e.message || String(e);
+    log("warn", "update", `Aggiornamento non riuscito: ${updateStatus.error}`);
     return false;
   } finally {
     updateStatus.busy = false;
