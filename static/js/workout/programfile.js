@@ -102,7 +102,6 @@ function reviewOf(file) {
       if (work.some((g) => g.kind !== "normal")) lost.add("tipo delle serie (drop, cedimento: si sceglie in seduta)");
       if (work.some((g) => g.target.type === "time")) lost.add("durata al posto delle ripetizioni (resta come testo)");
       if (o.prescriptions.some((p) => p.setGroups.filter(isWork).reduce((n, g) => n + g.count, 0) > MAX_SETS)) lost.add(`più di ${MAX_SETS} serie in una settimana`);
-      if (o.notes) lost.add("note");
       if (lost.size) limits.push(issue(file, path, [...lost].join("; ")));
     }),
   );
@@ -164,7 +163,7 @@ export function toSavedProgram(file, checks, newId, newProgramId, today) {
       const work = o.prescriptions.flatMap((p) => p.setGroups).filter(isWork);
       const rest = work[0]?.restSeconds;
       const sets = Array.from({ length: weeks }, (_, k) => Math.min(MAX_SETS, (prescriptionAt(o, k + 1)?.setGroups || []).filter(isWork).reduce((n, g) => n + g.count, 0)));
-      const ex = { id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", of: null };
+      const ex = { id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", notes: [c.notes, o.notes].filter(Boolean).join(" · ").slice(0, 500), of: null };
       const main = first.get(o.exerciseKey);
       if (!main) first.set(o.exerciseKey, ex);
       else {
@@ -283,7 +282,7 @@ export function toProgramFile(prog) {
           weeks: ws,
           setGroups: count ? [{ count, kind: "normal", target: targetOf(ex.reps), restSeconds: ex.rest ?? null, load: null }] : [],
         })),
-        notes: "",
+        notes: ex.notes || "",
       };
     }),
   }));

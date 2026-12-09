@@ -82,8 +82,10 @@ test("ciò che FitWeek non rappresenta ancora è dichiarato, non perso in silenz
   f.program.days[0].exercises[0].prescriptions[1].setGroups[0].target = { type: "reps", min: 6, max: 8 };
   f.program.days[0].exercises[0].notes = "gomiti stretti";
   const lat = read(f).limits.find((l) => l.where === "Seduta A → Lat machine");
-  for (const what of [/ripetizioni diverse .* 8–10/, /carichi indicati/, /serie di riscaldamento/, /note/]) assert.match(lat.message, what);
+  for (const what of [/ripetizioni diverse .* 8–10/, /carichi indicati/, /serie di riscaldamento/]) assert.match(lat.message, what);
+  assert.doesNotMatch(lat.message, /note/, "le note diventano istruzioni del programma (D-074)");
   const r = read(f);
+  assert.equal(toSavedProgram(r.file, r.checks, ids, () => "p", "x").routines.A[0].notes, "gomiti stretti");
   assert.deepEqual(toSavedProgram(r.file, r.checks, ids, () => "p", "x").routines.A[0].sets, [3, 4], "il riscaldamento non conta tra le serie");
 });
 
@@ -102,13 +104,13 @@ test("scheda dell'autore: esportata e reimportata senza perdite (serie per setti
 });
 
 test("lo stesso movimento due volte nella giornata resta tale (D-063); il file non porta ids o dati personali", () => {
-  const prog = { name: "Due volte", routines: { A: [{ id: "a", name: "Panca", reps: "8", sets: [3] }, { id: "b", name: "Panca · 2ª", reps: "12", sets: [2], of: "a" }] }, programWeeks: 1 };
+  const prog = { name: "Due volte", routines: { A: [{ id: "a", name: "Panca", reps: "8", sets: [3], notes: "fermo al petto" }, { id: "b", name: "Panca · 2ª", reps: "12", sets: [2], of: "a" }] }, programWeeks: 1 };
   const file = toProgramFile(prog);
   assert.deepEqual(file.catalog.map((c) => c.name), ["Panca"]);
   assert.deepEqual(file.program.days[0].exercises.map((o) => o.exerciseKey), ["panca", "panca"]);
   const back = toSavedProgram(read(file).file, [], ids, () => "p", "x").routines.A;
   assert.equal(back[1].of, back[0].id);
-  assert.deepEqual(back.map((e) => e.name), ["Panca", "Panca · 2ª"]);
+  assert.deepEqual(back.map((e) => [e.name, e.notes]), [["Panca", "fermo al petto"], ["Panca · 2ª", ""]]);
   assert.doesNotMatch(JSON.stringify(file), /startDate|sessions|serverUrl|profile/);
 });
 

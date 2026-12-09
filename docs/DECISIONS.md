@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-074 — Istruzioni del programma per esercizio · Implementata (1.26.7, 2026-12-09, quinto incremento di F5)
+
+**Contesto**: piano §7.2 "note distinte: impostazione della macchina, nota di oggi, istruzione del programma". C'erano la nota personale per esercizio (`exercise_notes`, sedile, presa) e la nota della seduta, ma non le istruzioni scritte nella scheda (tecnica, tempo, presa); l'importazione di `fitweek.program` le dichiarava "non importate".
+**Decisione**: campo `notes` dell'esercizio nel programma (`app/schemas.py`, testo fino a 500 caratteri), scritto dall'editor ("Istruzioni del programma") e mostrato in seduta sotto il nome, sopra la nota personale e con un aspetto diverso. L'importazione unisce le `notes` del catalogo e dell'esercizio; l'esportazione le scrive nelle `notes` dell'esercizio. Conta nelle differenze dal PDF e nelle versioni del programma.
+**Limiti**: la scheda del PDF non ha istruzioni (nessuna è stata inventata); la fotografia del programma salvata con la seduta non le porta.
+**Verifica**: JS (importazione: note non più tra i limiti, unite nel programma; esportazione andata e ritorno), e2e `program` (scritte dall'editor e salvate; visibili in seduta accanto alla nota personale).
+
 ## D-073 — Confronto tra periodi in Progressi · Implementata (1.26.6, 2026-12-09, quarto incremento di F5)
 
 **Contesto**: piano §7.6: "frequenza e volume di lavoro, con regole esplicite per riscaldamento, drop set e serie non confermate", "confronto tra periodi omogenei e tabella alternativa ai grafici", "un periodo senza dati non è una serie di zeri".

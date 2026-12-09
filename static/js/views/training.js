@@ -106,6 +106,9 @@ function goalLine(session, ex, ed, last, count) {
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
 
+/** Istruzioni del programma (D-074), sopra la nota personale: cosa dice la scheda, non cosa ricordi tu. */
+const programNote = (ex) => (ex.notes ? `<p class="ex-instr">${icon("list-checks", "sm")}<span>${esc(ex.notes)}</span></p>` : "");
+
 function exerciseNote(ex) {
   const note = app.exNotes[ex.id];
   return `<button type="button" class="ex-note ${note ? "has" : ""}" data-note-ex="${esc(ex.id)}">${icon("notebook-pen", "sm")}<span>${note ? esc(note) : "Aggiungi una nota (sedile, presa, fastidi…)"}</span></button>`;
@@ -335,7 +338,7 @@ function renderActive(session) {
         ${open ? `
         ${last ? `<div class="ex-last">Ultima volta (${esc(fmtDate(last.date))}, W${esc(last.week)}): ${esc(prev.map(fmtSet).join(" · "))}</div>` : '<div class="ex-last">Prima volta: scegli un carico con cui completi le ripetizioni con buona tecnica.</div>'}
         ${goalLine(session, ex, ed, last, count)}
-        ${exerciseNote(ex)}
+        ${programNote(ex)}${exerciseNote(ex)}
         <div class="set-legend" aria-hidden="true"><span>#</span><span>kg</span><span>rip.</span><span></span></div>
         ${Array.from({ length: count }, (_, k) => setRow(session, ex, k + 1, prev, ed, bests)).join("")}
         <div class="ex-foot">

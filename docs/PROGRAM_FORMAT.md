@@ -38,7 +38,8 @@ misure, account, server) appartiene al file.
 3. **Non importato**, dichiarato nell'anteprima, perché il programma di FitWeek oggi ha per esercizio un solo testo di
    ripetizioni, un recupero e il numero di serie per settimana: carichi, serie di riscaldamento, tipo delle serie,
    ripetizioni o recuperi diversi tra serie o settimane (resta il primo), durata al posto delle ripetizioni (resta
-   come testo, es. "30 s"), più di 20 serie in una settimana, note.
+   come testo, es. "30 s"), più di 20 serie in una settimana. Le `notes` dell'esercizio (e del catalogo) diventano le
+   istruzioni del programma (D-074).
 4. L'importazione crea un **programma salvato, non attivo**, con ids nuovi; la seconda presenza dello stesso movimento
    nella giornata diventa un'altra occorrenza (`of`, D-063). Lo stesso contenuto importato di nuovo è riconosciuto
    dall'impronta (`programFile.fingerprint`) e si può importare solo come copia.

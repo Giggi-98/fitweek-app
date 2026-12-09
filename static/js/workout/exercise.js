@@ -142,6 +142,7 @@ export function openExerciseEditor(routine, ex) {
       ${field("xe-muscle", "Gruppo muscolare", `<select id="xe-muscle">${option("", muscleOf({ id: ex.id }) ? `${muscleOf({ id: ex.id })} (predefinito)` : "Non indicato", !ex.muscle)}${MUSCLES.map((m) => option(m, m, ex.muscle === m)).join("")}</select>`)}
       ${field("xe-video", "Video (link https)", `<input id="xe-video" inputmode="url" maxlength="300" value="${esc(ex.video || "")}" placeholder="https://…">`)}
     </div>
+    ${field("xe-notes", "Istruzioni del programma", `<textarea id="xe-notes" maxlength="500" rows="2" placeholder="Come scritto nella scheda: tecnica, tempo, presa…">${esc(ex.notes || "")}</textarea>`)}
     <button type="button" class="btn primary xl full" data-m="save">${icon("check")}${inRoutine ? "Salva" : `Aggiungi a ${esc(dayLabel(app.state, routine))}`}</button>
     <div class="modal-secondary">
       ${inRoutine ? '<button type="button" data-m="replace">Sostituisci</button><button type="button" data-m="remove">Rimuovi</button>' : ""}
@@ -176,7 +177,7 @@ export function openExerciseEditor(routine, ex) {
       if (weeks.some((n) => !(n >= 0 && n <= 20))) return toast("Le serie per settimana vanno da 0 a 20"), false;
       if (video && !safeUrl(video)) return toast("Il video deve essere un link https://"), false;
       const { replaces, ...rest } = ex;
-      const saved = { ...rest, name, reps: $("#xe-reps").value.trim(), sets: weeks, video, rest: Number($("#xe-rest").value) || null, muscle: $("#xe-muscle").value };
+      const saved = { ...rest, name, reps: $("#xe-reps").value.trim(), sets: weeks, video, rest: Number($("#xe-rest").value) || null, muscle: $("#xe-muscle").value, notes: $("#xe-notes").value.trim() };
       commit(replaces ? replaceExercise(app.state, routine, replaces, saved) : saveExercise(app.state, routine, saved), inRoutine ? "Esercizio aggiornato" : `${name} aggiunto a ${dayLabel(app.state, routine)}`);
       return true;
     },

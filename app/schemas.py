@@ -73,6 +73,9 @@ class Exercise(Strict):
     of: Optional[Id] = None
     # Passo dei pulsanti +/− del carico per questo esercizio (D-072, es. manubri da 2 kg); None = preferenza generale.
     step: Optional[float] = Field(default=None, ge=0.25, le=50)
+    # Istruzioni del programma per questo esercizio (D-074: tecnica, tempo, presa scritti nella scheda); diverse dalla
+    # nota personale della macchina (`exercise_notes`) e dalla nota della seduta.
+    notes: Text(500) = ""
 
     @model_validator(mode="after")
     def _not_of_itself(self):

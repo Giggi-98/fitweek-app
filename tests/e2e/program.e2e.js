@@ -68,11 +68,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.click('#modal [data-m=save]');
   await page.locator('#toast', { hasText: 'https' }).waitFor();
   await page.fill('#xe-video', '');
+  await page.fill('#xe-notes', 'Scapole indietro, petto alto');
   await page.screenshot({ path: `${SHOTS}/v113-2-editor.png` });
   await page.click('#modal [data-m=save]');
   await closed(); await saved();
   let a1 = (await state()).routines.A[0];
-  check('editor: serie della settimana 1 e recupero salvati; link non https rifiutato', a1.sets[0] === 5 && a1.sets[1] === 3 && a1.rest === 120 && a1.video === '', JSON.stringify(a1));
+  check('editor: serie della settimana 1, recupero e istruzioni (D-074) salvati; link non https rifiutato', a1.sets[0] === 5 && a1.sets[1] === 3 && a1.rest === 120 && a1.video === '' && a1.notes === 'Scapole indietro, petto alto', JSON.stringify(a1));
   await page.locator('#program-panel .ex-line', { hasText: 'modificato' }).waitFor();
   check('programma: esercizio segnato come modificato rispetto al PDF', /diversa da quella del PDF/.test(await page.textContent('#program-panel')));
 
@@ -106,16 +107,18 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
   // 5. Seduta: obiettivo della serie, tipo di serie, recupero dell'esercizio, record
-  await api('/api/state').then(async (s) => { s.data.routines.A[0].rest = 120; await api('/api/state', 'PUT', s); });
+  await api('/api/state').then(async (s) => { Object.assign(s.data.routines.A[0], { rest: 120, notes: 'Scapole indietro' }); await api('/api/state', 'PUT', s); });
   await page.reload();
   await page.click('.bottom-nav [data-view=training]');
   await page.click('[data-pick-routine=A]');
   await page.click('[data-start]');
+  await page.waitForSelector('#ex-a1');
+  check('logger: istruzioni del programma sotto il nome, distinte dalla nota personale (D-074)', (await page.textContent('#ex-a1 .ex-instr'))?.trim() === 'Scapole indietro' && (await page.locator('#ex-a1 .ex-note').count()) === 1);
   await page.waitForSelector('#ex-a1 .ex-goal');
   const goal = (await page.textContent('#ex-a1 .ex-goal')).replace(/\s+/g, ' ');
   check('obiettivo: eri in cima alle ripetizioni → +2,5 kg dal minimo', /42,5 kg × 8/.test(goal) && /cima/.test(goal), goal);
