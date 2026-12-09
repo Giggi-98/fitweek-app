@@ -19,7 +19,7 @@ Sullo stesso host girano altri servizi (vaultwarden, jellyfin, homeassistant, gi
 
 ## Procedura di aggiornamento (da eseguire solo con autorizzazione)
 
-Automatizzata in `scripts/deploy.sh` (test → backup `pre-deploy-<commit>` → build → `up -d` → verifica healthcheck e migrazioni). Passi equivalenti manuali:
+Automatizzata in `scripts/deploy.sh` (test → backup `pre-deploy-<commit>` → build → `up -d` → verifica healthcheck e migrazioni → APK `next` con `scripts/build-apk.sh`, solo se il server live risponde con la versione di `app/__init__.py`; dal 2026-12-09 su richiesta dell'utente, `SKIP_APK=1` per aggiornare solo il server). Passi equivalenti manuali:
 
 1. `git status` pulito nel repo dedicato; tag della versione precedente.
 2. Backup coerente (vedi sotto) e verifica che il file sia leggibile (`PRAGMA integrity_check`).
