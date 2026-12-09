@@ -5,8 +5,10 @@ import { request } from "./api.js";
 import { activeReminder } from "./constants.js";
 import { buildSchedule } from "./schedule.js";
 import { app } from "./store.js";
-import { closeModal, modalOpen, toast } from "./ui.js";
-import { checkForUpdate, installUpdate, updateStatus } from "./update.js";
+import { icon } from "./icons.js";
+import { closeModal, modalOpen, openModal, toast } from "./ui.js";
+import { checkForUpdate, installReady, installUpdate, readyUpdate, updateStatus } from "./update.js";
+import { esc } from "./util.js";
 import { importHealth, startLiveHeart } from "./watch.js";
 import { restEnd } from "./workout/timer.js";
 
@@ -98,10 +100,42 @@ export async function startUpdate() {
   else toast(`Aggiornamento non riuscito: ${updateStatus.error || "riprova"}`, { timeout: 8000 });
 }
 
-let announced = 0; // version_code già annunciato in questa apertura dell'app: un avviso per versione, non uno a ogni ritorno
-/** Controlla se il server ha una versione più recente dell'app e lo dice una volta, con il pulsante per installarla. */
+/** Apre l'installatore con l'APK già scaricato in background (D-066). */
+export async function startReadyInstall() {
+  if (await installReady()) toast("Conferma l'installazione nella finestra di Android", { timeout: 8000 });
+  else toast(`Installazione non riuscita: ${updateStatus.error || "riprova"}`, { timeout: 8000 });
+}
+
+/** APK pronto: una finestra, ma non sopra un'altra finestra né durante una seduta (lì basta un avviso). */
+function offerReady(r) {
+  if (modalOpen() || app.today?.active_session) {
+    toast(`FitWeek ${r.version} è pronta`, { action: "Installa", timeout: 12000, onAction: startReadyInstall });
+    return;
+  }
+  openModal(
+    `<h2 id="modal-title">FitWeek ${esc(r.version)} è pronta</h2>
+    <p class="subtle">L'aggiornamento è già scaricato e verificato. I tuoi dati e l'accesso restano; Android ti chiederà di confermare l'installazione.</p>
+    <button type="button" class="btn primary xl full" data-m="install">${icon("download")}Installa ora</button>
+    <div class="modal-secondary"><button type="button" data-m="close">Più tardi</button></div>`,
+    (t) => {
+      if (t.dataset.m === "install") return startReadyInstall(), true;
+      return t.dataset.m === "close";
+    },
+  );
+}
+
+// version_code già annunciati in questa apertura dell'app: un avviso per versione, non uno a ogni ritorno; "pronta"
+// ha il suo, perché la stessa versione prima si annuncia disponibile e poi, scaricata, pronta
+let announced = 0, announcedReady = 0;
+/** Controlla se il server ha una versione più recente dell'app e lo dice una volta: se è già scaricata propone di
+ *  installarla, altrimenti offre di scaricarla subito (il lavoro in background la scarica solo su rete non a consumo). */
 async function announceUpdate(force) {
   const up = await checkForUpdate({ force });
+  const ready = await readyUpdate();
+  if (ready && announcedReady !== ready.version_code) {
+    announcedReady = announced = ready.version_code;
+    return offerReady(ready);
+  }
   if (!up || announced === up.version_code) return;
   announced = up.version_code;
   if (updateStatus.canInstall) toast(`FitWeek ${up.version} è disponibile`, { action: "Aggiorna", timeout: 12000, onAction: startUpdate });

@@ -98,6 +98,16 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 
 ---
 
+## 12. Aggiornamento in background (1.25.8, D-066)
+
+- [ ] Dalla 1.25.8 installata e con accesso fatto: dopo un deploy di una versione più recente, entro un paio d'ore **su Wi-Fi e con l'app chiusa** arriva la notifica "FitWeek X è pronta" (Android decide l'orario del controllo; con i dati mobili non scarica).
+- [ ] Toccando la notifica si apre l'app con la finestra "Installa ora"; "Installa ora" apre l'installatore di Android, che chiede conferma; dati e accesso restano.
+- [ ] "Più tardi": la finestra non ricompare finché l'app resta aperta; si ripresenta alla riapertura; in Impostazioni → App Android c'è "Installa la X".
+- [ ] Con una seduta aperta la finestra non compare: c'è solo l'avviso con "Installa".
+- [ ] Con l'app aperta su Wi-Fi, un aggiornamento appena visto viene scaricato da solo e proposto al ritorno nell'app.
+- [ ] Dopo l'installazione la finestra non ricompare (il file scaricato viene eliminato).
+- [ ] Con le notifiche dell'app disattivate: nessuna notifica, la finestra all'apertura c'è comunque.
+
 ### Note / esito della prova
 - Data prova:
 - Versione APK provata: `1.10.2` (`next`) — le voci aggiunte con la 1.10.3 richiedono un APK `next` ricompilato dopo il deploy

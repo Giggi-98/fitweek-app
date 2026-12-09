@@ -10,7 +10,7 @@ import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workou
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
 import { prefs, setPrefs } from "../workout/timer.js";
-import { isNative, nativeStatus, openExactAlarmSettings, startUpdate, syncNotifications, testNotification } from "../native.js";
+import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
 import { serverUrl, standalone } from "../platform.js";
 import { canReadHealth, connectHealth, healthStatus, importHealth, openHealthSettings, refreshHealthStatus } from "../watch.js";
@@ -83,8 +83,11 @@ function updateRow() {
   const up = u.available;
   const head = `<div class="summary-row"><i>${icon("download", "sm")}</i><div><strong>${up ? `Versione ${esc(up.version)} disponibile` : "App aggiornata"}</strong><small>Installata: ${esc(u.installed.version)}${up ? ` · download ${mb(up.size)}` : ""}</small></div></div>`;
   if (!up) return head;
-  const action = u.canInstall
-    ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dal server, lo verifica e apre l'installatore di Android: conferma lì. La prima volta Android chiede di consentire a FitWeek di installare app. I tuoi dati e l'accesso restano.</p>`
+  const ready = u.ready?.version_code === up.version_code;
+  const action = ready
+    ? `<button class="btn primary full" data-native="install-ready">${icon("download")}Installa la ${esc(up.version)}</button><p class="subtle">Già scaricata e verificata in background: Android chiede di confermare l'installazione. I tuoi dati e l'accesso restano.</p>`
+    : u.canInstall
+    ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dal server, lo verifica e apre l'installatore di Android: conferma lì. La prima volta Android chiede di consentire a FitWeek di installare app. I tuoi dati e l'accesso restano. Su Wi-Fi lo scarica anche da sola, ogni ora, e te lo notifica.</p>`
     : `<div class="inline-note">${icon("info")}<div>Questa versione dell'app non sa ancora aggiornarsi da sola: per questa volta apri FitWeek dal browser del telefono, vai in Impostazioni → App Android e scarica l'APK. Dalla prossima basterà un tocco qui.</div></div>`;
   return `${head}${action}${u.error ? `<div class="inline-note warn">${esc(u.error)}</div>` : ""}`;
 }
@@ -398,6 +401,7 @@ export async function onClick(t) {
     return false; // il riquadro si ridisegna con "fitweek:health-status"
   }
   if (t.dataset.native === "update") return startUpdate(), false;
+  if (t.dataset.native === "install-ready") return startReadyInstall(), false;
   if (t.dataset.native === "check") {
     const up = await checkForUpdate();
     toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `FitWeek ${up.version} è disponibile` : "L'app è aggiornata");

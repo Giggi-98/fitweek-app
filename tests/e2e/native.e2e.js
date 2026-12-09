@@ -194,6 +194,23 @@ const FAKE_CAPACITOR = () => {
   await page.waitForTimeout(300);
   check('un indirizzo che non è una scorciatoia non fa nulla', (await page.locator('#modal[open]').count()) === 0);
 
+  // D-066: APK già scaricato in background → al ritorno nell'app una finestra; "Installa ora" chiama il plugin, una volta per versione
+  await page.evaluate(() => {
+    document.querySelector('#modal')?.close();
+    window.Capacitor.Plugins.AppUpdate = { ready: async () => ({ version: '9.9.9', version_code: 99999 }), installReady: async () => { window.__ln.readyInstalls = (window.__ln.readyInstalls || 0) + 1; } };
+  });
+  await page.evaluate(() => window.__ln.listeners['app:resume']());
+  await page.waitForSelector('#modal[open] [data-m=install]', { timeout: 5000 });
+  const readyText = await page.textContent('#modal');
+  await page.screenshot({ path: `${SHOTS}/native-update-ready.png` });
+  await page.click('#modal [data-m=install]');
+  await page.locator('#toast', { hasText: "Conferma l'installazione" }).waitFor();
+  const readyInstalls = await page.evaluate(() => window.__ln.readyInstalls);
+  await page.evaluate(() => window.__ln.listeners['app:resume']());
+  await page.waitForTimeout(500);
+  check('aggiornamento scaricato in background: finestra al ritorno, installazione dal plugin, non ripetuta',
+    /9\.9\.9 è pronta/.test(readyText) && readyInstalls === 1 && (await page.locator('#modal[open]').count()) === 0, readyText.slice(0, 120));
+
   // Tappa 8: tasti rapidi sul computer
   await wp.evaluate(() => (location.hash = '#dashboard'));
   await wp.keyboard.press('3');

@@ -4,7 +4,9 @@
 // Installazione: il plugin nativo `AppUpdate` scarica l'APK dal server, ne controlla l'impronta SHA-256 e apre
 // l'installatore di Android. Android chiede sempre conferma all'utente e accetta l'aggiornamento solo se è
 // firmato con la stessa chiave dell'app installata: è questa la protezione contro un file manomesso in rete.
-// Niente si scarica da solo: il download parte solo quando l'utente tocca "Aggiorna".
+// In background (1.25.8, D-066): il lavoro periodico di Android (UpdateWorker, ogni ora, solo su rete non a
+// consumo, anche ad app chiusa) scarica e verifica l'APK e lo notifica; all'apertura l'app propone di installarlo.
+// L'installazione resta sempre confermata dall'utente nella finestra di Android.
 import { request } from "./api.js";
 import { apiUrl, token } from "./platform.js";
 
@@ -16,7 +18,7 @@ const RECHECK_MS = 60 * 60 * 1000; // al ritorno in primo piano non si richiede 
 
 /** installed = { id, version, build } dell'app in uso; available = APK più recente sul server o null;
  *  canInstall = l'app ha il plugin per installarlo da sola (le versioni fino alla 1.10 non lo hanno). */
-export const updateStatus = { installed: null, available: null, canInstall: false, busy: false, error: null, checkedAt: 0 };
+export const updateStatus = { installed: null, available: null, ready: null, canInstall: false, busy: false, error: null, checkedAt: 0 };
 
 /** Regola pura: quale APK del server aggiorna l'app installata. Vale solo lo stesso canale (stesso `app_id`:
  *  la versione di prova non sostituisce la stabile) e solo un `version_code` più alto.
@@ -36,6 +38,43 @@ export function pickUpdate(installed, info) {
 }
 
 const changed = () => globalThis.dispatchEvent?.(new Event("fitweek:update-status"));
+const absolute = (path) => new URL(apiUrl(path), globalThis.location?.origin).href; // guscio: stesso server della pagina
+const downloadPath = (channel) => `/api/v1/app/android/download?channel=${channel}`;
+
+let scheduled = false;
+/** Lavoro in background (D-066): una volta per apertura gli passa gli indirizzi del server; se l'app aperta ha visto
+ *  un aggiornamento, chiede di scaricarlo appena c'è una rete non a consumo. Solo con l'app autonoma (token). */
+function background(installed, available) {
+  if (!Updater()?.schedule || !token()) return;
+  const channel = installed.id === STABLE_ID ? "stable" : "next";
+  if (!scheduled) Updater().schedule({ infoUrl: absolute("/api/v1/app/android"), downloadUrl: absolute(downloadPath(channel)) }).then(() => (scheduled = true), () => {});
+  if (available) Updater().downloadSoon().catch(() => {});
+}
+
+/** L'APK già scaricato e verificato in background, se c'è. @returns { version, version_code } o null */
+export async function readyUpdate() {
+  if (!Updater()?.ready) return null;
+  try {
+    const r = await Updater().ready();
+    updateStatus.ready = r?.version_code ? { version: String(r.version || ""), version_code: Number(r.version_code) } : null;
+  } catch {
+    updateStatus.ready = null; // plugin senza risposta: si resta al pulsante "Aggiorna"
+  }
+  changed();
+  return updateStatus.ready;
+}
+
+/** Apre l'installatore di Android con l'APK pronto. @returns true se è stato aperto */
+export async function installReady() {
+  try {
+    await Updater().installReady();
+    return true;
+  } catch (e) {
+    updateStatus.error = e.message || String(e);
+    changed();
+    return false;
+  }
+}
 
 /** Chiede al server se c'è un APK più recente di quello installato. Senza rete o senza sessione non cambia nulla.
  *  @param force false = al massimo una volta l'ora  @returns l'aggiornamento disponibile o null */
@@ -51,6 +90,7 @@ export async function checkForUpdate({ force = true } = {}) {
       checkedAt: Date.now(),
       error: null,
     });
+    background(installed, updateStatus.available);
   } catch (e) {
     updateStatus.error = e.message || String(e);
   }
@@ -65,9 +105,8 @@ export async function installUpdate() {
   Object.assign(updateStatus, { busy: true, error: null });
   changed();
   try {
-    const path = `/api/v1/app/android/download?channel=${up.channel}`;
     await Updater().install({
-      url: new URL(apiUrl(path), globalThis.location?.origin).href, // guscio: stesso server della pagina
+      url: absolute(downloadPath(up.channel)),
       authorization: token() ? `Bearer ${token()}` : "", // guscio: nessun token, il plugin usa il cookie della WebView
       sha256: up.sha256,
     });

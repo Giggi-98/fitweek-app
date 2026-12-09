@@ -83,7 +83,7 @@ public class SecureTokenPlugin extends Plugin {
     private static final String KEY_DATA = "token_gcm";
     private static final String KEY_IV = "token_iv";
 
-    private SecretKey secretKey() throws Exception {
+    private static SecretKey secretKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if (!ks.containsAlias(ALIAS)) {
@@ -103,27 +103,28 @@ public class SecureTokenPlugin extends Plugin {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    @PluginMethod
-    public void get(PluginCall call) {
-        JSObject ret = new JSObject();
+    /** Il token per il lavoro in background (UpdateCheck, D-066), senza il JS; null se assente o illeggibile. */
+    static String read(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String enc = p.getString(KEY_DATA, null);
+        String iv = p.getString(KEY_IV, null);
+        if (enc == null || iv == null) return null;
         try {
-            String enc = prefs().getString(KEY_DATA, null);
-            String iv = prefs().getString(KEY_IV, null);
-            if (enc == null || iv == null) {
-                ret.put("value", JSObject.NULL);
-                call.resolve(ret);
-                return;
-            }
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, secretKey(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
-            byte[] plain = c.doFinal(Base64.decode(enc, Base64.NO_WRAP));
-            ret.put("value", new String(plain, StandardCharsets.UTF_8));
-            call.resolve(ret);
+            return new String(c.doFinal(Base64.decode(enc, Base64.NO_WRAP)), StandardCharsets.UTF_8);
         } catch (Exception e) {
-            prefs().edit().clear().apply();
-            ret.put("value", JSObject.NULL);
-            call.resolve(ret);
+            return null;
         }
+    }
+
+    @PluginMethod
+    public void get(PluginCall call) {
+        String value = read(getContext());
+        if (value == null) prefs().edit().clear().apply(); // illeggibile (es. chiave del Keystore persa): come assente
+        JSObject ret = new JSObject();
+        ret.put("value", value == null ? JSObject.NULL : value);
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -156,14 +157,268 @@ public class SecureTokenPlugin extends Plugin {
 }
 JAVA
 
-# Plugin nativo AppUpdate: scarica dal server l'APK più recente, controlla l'impronta SHA-256 attesa e apre
-# l'installatore di Android (che chiede conferma e accetta solo un APK firmato con la stessa chiave).
-cat > "$PKG_DIR/AppUpdatePlugin.java" <<JAVA
-package ${APP_ID};
+# Aggiornamento dell'app (1.11, D-033; in background dalla 1.25.8, D-066). UpdateCheck: regole comuni (scelta
+# dell'APK, scaricamento con verifica SHA-256, APK pronto, notifica). UpdateWorker: il lavoro periodico di Android
+# (ogni ora, solo su rete non a consumo, anche ad app chiusa) che scarica l'APK e avvisa. AppUpdatePlugin: i comandi
+# per il JS. L'installazione la conferma sempre l'utente nella finestra di Android, che accetta solo un APK
+# firmato con la stessa chiave dell'app installata.
+cat > "$PKG_DIR/UpdateCheck.java" <<'JAVA'
+package __APP_ID__;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.webkit.CookieManager;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.pm.PackageInfoCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+final class UpdateCheck {
+    private static final String PREFS = "fitweek_update";
+    private static final String WORK = "fitweek-update";
+    private static final String WORK_SOON = "fitweek-update-soon";
+    private static final String CHANNEL = "fitweek-update";
+    private static final int NOTIFICATION_ID = 7301;
+    private static final long MAX_BYTES = 100L * 1024 * 1024;
+    private static final int MAX_INFO_BYTES = 64 * 1024;
+
+    private UpdateCheck() {}
+
+    static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static File readyFile(Context ctx) {
+        return new File(new File(ctx.getCacheDir(), "update"), "fitweek-ready.apk");
+    }
+
+    static long installedCode(Context ctx) throws Exception {
+        return PackageInfoCompat.getLongVersionCode(ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0));
+    }
+
+    private static Constraints unmetered() {
+        return new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build();
+    }
+
+    /** Indirizzi del server (dal JS) e lavoro periodico: ogni ora, solo su rete non a consumo, anche ad app chiusa. */
+    static void schedule(Context ctx, String infoUrl, String downloadUrl) {
+        prefs(ctx).edit().putString("info", infoUrl).putString("download", downloadUrl).apply();
+        PeriodicWorkRequest every = new PeriodicWorkRequest.Builder(UpdateWorker.class, 1, TimeUnit.HOURS).setConstraints(unmetered()).build();
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, every);
+    }
+
+    /** Lo stesso lavoro appena la rete lo consente: quando l'app aperta ha visto un aggiornamento. */
+    static void runSoon(Context ctx) {
+        OneTimeWorkRequest once = new OneTimeWorkRequest.Builder(UpdateWorker.class).setConstraints(unmetered()).build();
+        WorkManager.getInstance(ctx).enqueueUniqueWork(WORK_SOON, ExistingWorkPolicy.KEEP, once);
+    }
+
+    /** versionCode dell'APK scaricato e ancora valido (più recente dell'app installata, impronta giusta), altrimenti 0. */
+    static long readyCode(Context ctx) throws Exception {
+        SharedPreferences p = prefs(ctx);
+        long code = p.getLong("ready_code", 0);
+        File f = readyFile(ctx);
+        if (code > installedCode(ctx) && f.isFile() && sha256(f).equals(p.getString("ready_sha", ""))) return code;
+        forget(ctx);
+        return 0;
+    }
+
+    static void forget(Context ctx) {
+        readyFile(ctx).delete();
+        prefs(ctx).edit().remove("ready_code").remove("ready_version").remove("ready_sha").apply();
+    }
+
+    /** Il lavoro in background. @return false se va ritentato (rete o server non raggiungibili) */
+    static boolean run(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String token = SecureTokenPlugin.read(ctx);
+        String info = p.getString("info", null);
+        String download = p.getString("download", null);
+        if (token == null || info == null || download == null) return true; // nessun accesso: niente da chiedere
+        try {
+            String auth = "Bearer " + token;
+            JSONObject meta = pick(ctx, new JSONObject(getText(info, auth)));
+            if (meta == null) return true;
+            long code = meta.getLong("version_code");
+            if (readyCode(ctx) == code) return true; // già scaricato e già annunciato
+            String sha = meta.getString("sha256");
+            File target = readyFile(ctx);
+            File tmp = new File(target.getParentFile(), "fitweek-download.apk");
+            fetch(download, auth, tmp, sha);
+            target.delete();
+            if (!tmp.renameTo(target)) throw new IOException("APK non salvato");
+            p.edit().putLong("ready_code", code).putString("ready_version", meta.optString("version")).putString("ready_sha", sha).apply();
+            notifyReady(ctx, meta.optString("version"));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Come pickUpdate in static/js/update.js: stesso app_id dell'app installata, versionCode più alto, impronta presente. */
+    static JSONObject pick(Context ctx, JSONObject info) throws Exception {
+        String id = ctx.getPackageName();
+        JSONObject next = info.optJSONObject("next");
+        JSONObject meta = null;
+        if (next != null && id.equals(next.optString("app_id"))) meta = next;
+        else if (info.optBoolean("available") && id.equals(info.optString("app_id", "app.fitweek.personal"))) meta = info;
+        if (meta == null || !meta.optString("sha256").matches("[0-9a-f]{64}") || meta.optLong("version_code", 0) <= installedCode(ctx)) return null;
+        return meta;
+    }
+
+    private static HttpURLConnection open(String url, String authorization) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        conn.setInstanceFollowRedirects(false);
+        if (authorization != null && !authorization.isEmpty()) {
+            conn.setRequestProperty("Authorization", authorization);
+        } else { // guscio stable: la sessione è il cookie della WebView
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null) conn.setRequestProperty("Cookie", cookie);
+        }
+        int status = conn.getResponseCode();
+        if (status != 200) {
+            conn.disconnect();
+            throw new IOException("HTTP " + status);
+        }
+        return conn;
+    }
+
+    private static String getText(String url, String authorization) throws IOException {
+        HttpURLConnection conn = open(url, authorization);
+        try (InputStream in = conn.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (out.size() + n > MAX_INFO_BYTES) throw new IOException("risposta troppo grande");
+                out.write(buf, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    /** Scarica in `file` e controlla l'impronta: se non corrisponde il file viene eliminato e l'errore lo dice. */
+    static void fetch(String url, String authorization, File file, String expected) throws Exception {
+        File dir = file.getParentFile();
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cartella temporanea non disponibile");
+        HttpURLConnection conn = open(url, authorization);
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long total = 0;
+        try (InputStream in = conn.getInputStream(); OutputStream out = new FileOutputStream(file)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_BYTES) throw new IOException("file troppo grande");
+                digest.update(buf, 0, n);
+                out.write(buf, 0, n);
+            }
+        } catch (Exception e) {
+            file.delete();
+            throw e;
+        } finally {
+            conn.disconnect();
+        }
+        if (!hex(digest.digest()).equals(expected)) {
+            file.delete();
+            throw new IOException("Il file scaricato non corrisponde all'impronta attesa: aggiornamento annullato");
+        }
+    }
+
+    static String sha256(File f) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) digest.update(buf, 0, n);
+        }
+        return hex(digest.digest());
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : bytes) out.append(String.format("%02x", b));
+        return out.toString();
+    }
+
+    /** Notifica "pronta": toccandola si apre l'app, che propone l'installazione. Senza permesso, solo la finestra. */
+    private static void notifyReady(Context ctx, String version) {
+        NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
+        if (!nm.areNotificationsEnabled()) return;
+        ctx.getSystemService(NotificationManager.class).createNotificationChannel(
+            new NotificationChannel(CHANNEL, "Aggiornamenti dell'app", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+        PendingIntent tap = PendingIntent.getActivity(ctx, NOTIFICATION_ID, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_fitweek)
+            .setContentTitle("FitWeek " + version + " è pronta")
+            .setContentText("Scaricata e verificata: apri l'app per installarla")
+            .setContentIntent(tap)
+            .setAutoCancel(true);
+        try {
+            nm.notify(NOTIFICATION_ID, b.build());
+        } catch (SecurityException e) {
+            /* permesso tolto nel frattempo: resta la finestra all'apertura */
+        }
+    }
+}
+JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/UpdateCheck.java"
+
+cat > "$PKG_DIR/UpdateWorker.java" <<'JAVA'
+package __APP_ID__;
+
+import android.content.Context;
+import androidx.annotation.NonNull;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+public class UpdateWorker extends Worker {
+    public UpdateWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        return UpdateCheck.run(getApplicationContext()) ? Result.success() : Result.retry();
+    }
+}
+JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/UpdateWorker.java"
+
+cat > "$PKG_DIR/AppUpdatePlugin.java" <<'JAVA'
+package __APP_ID__;
 
 import android.content.Intent;
 import android.net.Uri;
-import android.webkit.CookieManager;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -171,98 +426,100 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
-    private static final long MAX_BYTES = 100L * 1024 * 1024;
+    private static boolean validUrl(String url) {
+        return url != null && (url.startsWith("http://") || url.startsWith("https://"));
+    }
 
+    /** Scarica subito l'APK (pulsante "Aggiorna", qualsiasi rete) e apre l'installatore. */
     @PluginMethod
     public void install(final PluginCall call) {
         final String url = call.getString("url", "");
         final String expected = call.getString("sha256", "");
         final String authorization = call.getString("authorization", "");
-        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))
-                || expected == null || !expected.matches("[0-9a-f]{64}")) {
+        if (!validUrl(url) || expected == null || !expected.matches("[0-9a-f]{64}")) {
             call.reject("Parametri non validi");
             return;
         }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                download(call, url, expected, authorization);
+        new Thread(() -> {
+            File apk = new File(new File(getContext().getCacheDir(), "update"), "fitweek-update.apk");
+            try {
+                UpdateCheck.fetch(url, authorization, apk, expected);
+                openInstaller(apk);
+                JSObject ret = new JSObject();
+                ret.put("started", true);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Download o installazione non riusciti: " + e.getMessage(), e);
             }
         }).start();
     }
 
-    private void download(PluginCall call, String url, String expected, String authorization) {
-        File dir = new File(getContext().getCacheDir(), "update");
-        File apk = new File(dir, "fitweek-update.apk");
-        HttpURLConnection conn = null;
-        try {
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cartella temporanea non disponibile");
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(30000);
-            conn.setInstanceFollowRedirects(false);
-            if (authorization != null && !authorization.isEmpty()) {
-                conn.setRequestProperty("Authorization", authorization);
-            } else {
-                String cookie = CookieManager.getInstance().getCookie(url);
-                if (cookie != null) conn.setRequestProperty("Cookie", cookie);
-            }
-            int status = conn.getResponseCode();
-            if (status != 200) {
-                call.reject("Download non riuscito (HTTP " + status + ")");
-                return;
-            }
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long total = 0;
-            InputStream in = conn.getInputStream();
-            OutputStream out = new FileOutputStream(apk);
-            try {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    total += n;
-                    if (total > MAX_BYTES) throw new IOException("file troppo grande");
-                    digest.update(buf, 0, n);
-                    out.write(buf, 0, n);
-                }
-            } finally {
-                out.close();
-                in.close();
-            }
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest.digest()) hex.append(String.format("%02x", b));
-            if (!hex.toString().equals(expected)) {
-                apk.delete();
-                call.reject("Il file scaricato non corrisponde all'impronta attesa: aggiornamento annullato");
-                return;
-            }
-            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(uri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-            JSObject ret = new JSObject();
-            ret.put("started", true);
-            call.resolve(ret);
-        } catch (Exception e) {
-            apk.delete();
-            call.reject("Download o installazione non riusciti: " + e.getMessage(), e);
-        } finally {
-            if (conn != null) conn.disconnect();
+    /** Lavoro in background (D-066): indirizzi da usare ad app chiusa, ricontrollo ogni ora su rete non a consumo. */
+    @PluginMethod
+    public void schedule(PluginCall call) {
+        String info = call.getString("infoUrl", "");
+        String download = call.getString("downloadUrl", "");
+        if (!validUrl(info) || !validUrl(download)) {
+            call.reject("Parametri non validi");
+            return;
         }
+        UpdateCheck.schedule(getContext(), info, download);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void downloadSoon(PluginCall call) {
+        UpdateCheck.runSoon(getContext());
+        call.resolve();
+    }
+
+    /** L'APK già scaricato e verificato in background, se c'è: { version, version_code }, altrimenti {}. */
+    @PluginMethod
+    public void ready(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            long code = UpdateCheck.readyCode(getContext());
+            if (code > 0) {
+                ret.put("version_code", code);
+                ret.put("version", UpdateCheck.prefs(getContext()).getString("ready_version", ""));
+            }
+        } catch (Exception e) {
+            /* app installata non leggibile: nessun aggiornamento pronto */
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void installReady(PluginCall call) {
+        try {
+            if (UpdateCheck.readyCode(getContext()) == 0) {
+                call.reject("Nessun aggiornamento pronto");
+                return;
+            }
+            openInstaller(UpdateCheck.readyFile(getContext()));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Installazione non riuscita: " + e.getMessage(), e);
+        }
+    }
+
+    private void openInstaller(File apk) {
+        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
     }
 }
 JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/AppUpdatePlugin.java"
+# UpdateWorker estende Worker, che in Java richiede ListenableFuture in compilazione. Health Connect porta già
+# Guava 31.1-android nell'APK (e con lei il listenablefuture "vuoto"): la si dichiara, nessun peso in più.
+sed -i "s#^dependencies {#dependencies {\n    implementation 'androidx.work:work-runtime:2.9.1'\n    implementation 'com.google.guava:guava:31.1-android'#" android/app/build.gradle
+grep -q 'work-runtime' android/app/build.gradle || { echo "build.gradle non riconosciuto: WorkManager non aggiunto" >&2; exit 1; }
 
 # Plugin nativo HealthConnect (D-040, 1.15): legge da Health Connect sonno, passi, battito a riposo, battito, HRV,
 # SpO2 e peso, solo
