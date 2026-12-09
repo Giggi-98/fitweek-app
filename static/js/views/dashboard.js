@@ -6,8 +6,9 @@ import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
 import { app } from "../store.js";
 import { modalOpen, tabId, tabs } from "../ui.js";
 import { clock, countdown, gapFor, nextEvent, nowAction, positionNow, toMinutes } from "../timeline.js";
-import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
+import { esc, fmtDate, fmtDuration, isoDate, num } from "../util.js";
 import { todayStatus } from "./training.js";
+import { fmtW, massUnit, toUnit } from "../units.js";
 
 const KIND_ICON = { workout: "dumbbell", weigh_in: "scale", sleep: "moon", custom: "bell" };
 const ui = { tab: "day" }; // solo su telefono: su schermo largo giornata e settimana stanno affiancate
@@ -89,8 +90,8 @@ function tiles() {
     </button>` : ""}${weightOn ? `
     <button type="button" class="metric tile" data-weigh aria-label="Registra il peso">
       <div class="metric-label">${icon("scale", "sm")}Peso</div>
-      <div class="metric-value">${last ? `<span data-count="${last.weight}" data-decimals="1">${fmtNum(last.weight)}</span><small> kg</small>` : "—"}</div>
-      <div class="metric-sub">${delta == null ? (last ? esc(fmtDate(last.date)) : "tocca per la prima pesata") : `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${fmtNum(Math.abs(delta))} sulla media precedente`}</div>
+      <div class="metric-value">${last ? `<span data-count="${toUnit(last.weight)}" data-decimals="1">${fmtW(last.weight)}</span><small> ${massUnit()}</small>` : "—"}</div>
+      <div class="metric-sub">${delta == null ? (last ? esc(fmtDate(last.date)) : "tocca per la prima pesata") : `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${fmtW(Math.abs(delta))} sulla media precedente`}</div>
     </button>` : ""}
   </div>`;
 }

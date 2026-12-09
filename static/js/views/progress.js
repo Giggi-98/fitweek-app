@@ -14,6 +14,7 @@ import { openExercisePage } from "../workout/exercise.js";
 import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
 import { addDays } from "../stats.js";
 import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
+import { fmtW, fromUnit, inputW, massUnit, toUnit, typedKg } from "../units.js";
 
 const ui = { exercise: null, tab: "weight", list: "readings", loads: "trend", month: null };
 
@@ -39,9 +40,9 @@ function weightTiles(arr) {
   const nowAvg = avg[avg.length - 1];
   const change = nowAvg.value - avg[0].value;
   return `<div class="tiles three">
-      ${stat(`${icon("scale", "sm")}Ultima pesata`, `${fmtNum(last.weight)}<small> kg</small>`, esc(fmtDate(last.date)))}
-      ${stat(`${icon("chart-line", "sm")}Media 7 giorni`, `${fmtNum(nowAvg.value)}<small> kg</small>`, `su ${nowAvg.n} ${nowAvg.n === 1 ? "pesata" : "pesate"}`, { calc: true })}
-      ${stat(`${icon("trending-up", "sm")}Dall'inizio`, arr.length > 1 ? `${signed(change)}<small> kg</small>` : "—", arr.length > 1 ? `media, dal ${esc(fmtDate(arr[0].date))}` : "serve una seconda pesata", { calc: true })}
+      ${stat(`${icon("scale", "sm")}Ultima pesata`, `${fmtW(last.weight)}<small> ${massUnit()}</small>`, esc(fmtDate(last.date)))}
+      ${stat(`${icon("chart-line", "sm")}Media 7 giorni`, `${fmtW(nowAvg.value)}<small> ${massUnit()}</small>`, `su ${nowAvg.n} ${nowAvg.n === 1 ? "pesata" : "pesate"}`, { calc: true })}
+      ${stat(`${icon("trending-up", "sm")}Dall'inizio`, arr.length > 1 ? `${signed(toUnit(change))}<small> ${massUnit()}</small>` : "—", arr.length > 1 ? `media, dal ${esc(fmtDate(arr[0].date))}` : "serve una seconda pesata", { calc: true })}
     </div>`;
 }
 
@@ -51,11 +52,11 @@ function weightPanel(arr) {
   const withAvg = arr.length >= 3; // con una o due pesate la media coincide con i punti: non aggiunge nulla
   const last = arr[arr.length - 1];
   return `${lineChart({
-      points: arr.map((a) => ({ date: a.date, value: num(a.weight), tip: a.note || "" })),
-      overlay: withAvg ? { name: "media 7 gg", points: avg } : null,
+      points: arr.map((a) => ({ date: a.date, value: toUnit(num(a.weight)), tip: a.note || "" })),
+      overlay: withAvg ? { name: "media 7 gg", points: avg.map((p) => ({ ...p, value: toUnit(p.value) })) } : null,
       dots: withAvg ? "raw" : "series",
-      unit: "kg",
-      label: `Peso da ${fmtNum(arr[0].weight)} a ${fmtNum(last.weight)} kg in ${arr.length} pesate. Valori nella tabella accanto.`,
+      unit: massUnit(),
+      label: `Peso da ${fmtW(arr[0].weight)} a ${fmtW(last.weight)} ${massUnit()} in ${arr.length} pesate. Valori nella tabella accanto.`,
       legend: withAvg ? [["raw", "Pesata"], ["line", 'Media mobile 7 giorni <span class="badge-calc">calcolata</span>']] : [],
     })}
     <p class="subtle">Le oscillazioni da un giorno all'altro sono normali (acqua, sale, orario): guarda la media.</p>`;
@@ -198,19 +199,19 @@ function exercisePanel() {
     .join("");
   return `<div class="field-row"><div class="field"><label for="ex-pick">Esercizio</label><select id="ex-pick" data-ex-pick>${options}</select></div><button type="button" class="btn" data-ex-page="${esc(ex.id)}">Storia e record</button></div>
     <div class="metrics three">
-      ${stat("Ultima", `${fmtNum(last.kg)}<small> kg</small>`, `× ${esc(last.reps ?? "—")} rip. · ${esc(fmtDate(last.date))}`)}
-      ${stat("Carico massimo", `${fmtNum(best.kg)}<small> kg</small>`, esc(fmtDate(best.date)))}
-      ${stat("Dalla prima", hist.length > 1 ? `${signed(last.kg - hist[0].kg)}<small> kg</small>` : "—", `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`, { calc: true })}
+      ${stat("Ultima", `${fmtW(last.kg)}<small> ${massUnit()}</small>`, `× ${esc(last.reps ?? "—")} rip. · ${esc(fmtDate(last.date))}`)}
+      ${stat("Carico massimo", `${fmtW(best.kg)}<small> ${massUnit()}</small>`, esc(fmtDate(best.date)))}
+      ${stat("Dalla prima", hist.length > 1 ? `${signed(toUnit(last.kg - hist[0].kg))}<small> ${massUnit()}</small>` : "—", `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`, { calc: true })}
     </div>
     ${hist.length > 1
       ? lineChart({
-          points: hist.map((h) => ({ date: h.date, value: h.kg, tip: `× ${h.reps ?? "—"} rip. · W${h.week}` })),
-          unit: "kg",
-          label: `${ex.name}: serie più pesante per seduta, da ${fmtNum(hist[0].kg)} a ${fmtNum(last.kg)} kg in ${hist.length} sedute. Valori nella tabella sotto.`,
+          points: hist.map((h) => ({ date: h.date, value: toUnit(h.kg), tip: `× ${h.reps ?? "—"} rip. · W${h.week}` })),
+          unit: massUnit(),
+          label: `${ex.name}: serie più pesante per seduta, da ${fmtW(hist[0].kg)} a ${fmtW(last.kg)} ${massUnit()} in ${hist.length} sedute. Valori nella tabella sotto.`,
         })
       : '<p class="subtle">Il grafico dell\'andamento compare dalla seconda seduta.</p>'}
     <p class="subtle">Serie più pesante di ogni seduta. Il carico sale quando completi le ripetizioni con buona tecnica.</p>
-    <div class="table-scroll"><table><thead><tr><th>Seduta</th><th>Serie più pesante</th><th>Volume <span class="badge-calc">calc.</span></th></tr></thead><tbody>${[...hist].reverse().slice(0, 4).map((h) => `<tr><td>${esc(fmtDate(h.date))}<small>W${esc(h.week)} · ${h.sets} serie</small></td><td>${fmtNum(h.kg)} kg × ${esc(h.reps ?? "—")}</td><td>${fmtNum(h.volume, 0)} kg</td></tr>`).join("")}</tbody></table></div>`;
+    <div class="table-scroll"><table><thead><tr><th>Seduta</th><th>Serie più pesante</th><th>Volume <span class="badge-calc">calc.</span></th></tr></thead><tbody>${[...hist].reverse().slice(0, 4).map((h) => `<tr><td>${esc(fmtDate(h.date))}<small>W${esc(h.week)} · ${h.sets} serie</small></td><td>${fmtW(h.kg)} ${massUnit()} × ${esc(h.reps ?? "—")}</td><td>${fmtW(h.volume, 0)} ${massUnit()}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function loadsTable() {
@@ -222,7 +223,7 @@ function loadsTable() {
       const last = hist[hist.length - 1];
       const prev = hist[hist.length - 2];
       const delta = prev ? last.kg - prev.kg : null;
-      rows.push(`<tr><td>${esc(ex.name)}<small>${esc(dayLabel(app.state, routine))}</small></td><td>${fmtNum(last.kg)} kg<small>${esc(fmtDate(last.date))}</small></td><td>${delta == null ? "—" : `${signed(delta)} kg`}</td></tr>`);
+      rows.push(`<tr><td>${esc(ex.name)}<small>${esc(dayLabel(app.state, routine))}</small></td><td>${fmtW(last.kg)} ${massUnit()}<small>${esc(fmtDate(last.date))}</small></td><td>${delta == null ? "—" : `${signed(toUnit(delta))} ${massUnit()}`}</td></tr>`);
     }
   }
   return rows.length
@@ -241,12 +242,12 @@ function weightTab() {
     `${tabs([["readings", "Misurazioni", null, weigh.length], ["weekly", "Medie settimanali"]], ui.list, "Elenco", "list", "progress-list-panel")}
     ${tabpanel("progress-list-panel", "Elenco", ui.list, ui.list === "weekly"
       ? weekly.length
-        ? `<div class="table-scroll"><table><thead><tr><th>Settimana dal</th><th>Media <span class="badge-calc">calc.</span></th><th>Pesate</th></tr></thead><tbody>${weekly.slice(0, 8).map((w) => `<tr><td>${esc(fmtDate(w.week))}</td><td>${fmtNum(w.avg)} kg</td><td>${w.n}</td></tr>`).join("")}</tbody></table></div>`
+        ? `<div class="table-scroll"><table><thead><tr><th>Settimana dal</th><th>Media <span class="badge-calc">calc.</span></th><th>Pesate</th></tr></thead><tbody>${weekly.slice(0, 8).map((w) => `<tr><td>${esc(fmtDate(w.week))}</td><td>${fmtW(w.avg)} ${massUnit()}</td><td>${w.n}</td></tr>`).join("")}</tbody></table></div>`
         : empty("Nessuna media", "Servono alcune pesate.")
       : weigh.length
-        ? `<div class="table-scroll"><table><thead><tr><th>Data</th><th>Peso</th><th>Vita</th><th></th></tr></thead><tbody>${weigh.slice(0, 7).map((a) => `<tr class="clickable" role="button" tabindex="0" data-edit-weight="${esc(a.id)}" aria-label="Modifica pesata del ${esc(fmtDate(a.date))}"><td>${esc(fmtDate(a.date))}${a.source === "health_connect" ? ` <span class="subtle" title="Dalla bilancia" aria-label="dalla bilancia">${icon("watch", "sm")}</span>` : ""}</td><td>${fmtNum(a.weight)} kg</td><td>${a.waist ? fmtNum(a.waist) + " cm" : "—"}</td><td class="cell-action"><button type="button" class="icon-btn" data-del-weight="${esc(a.id)}" aria-label="Elimina misurazione">${icon("trash-2", "sm")}</button></td></tr>`).join("")}</tbody></table></div>${weigh.length > 7 ? `<p class="subtle">Ultime 7 di ${weigh.length} misurazioni.</p>` : ""}`
+        ? `<div class="table-scroll"><table><thead><tr><th>Data</th><th>Peso</th><th>Vita</th><th></th></tr></thead><tbody>${weigh.slice(0, 7).map((a) => `<tr class="clickable" role="button" tabindex="0" data-edit-weight="${esc(a.id)}" aria-label="Modifica pesata del ${esc(fmtDate(a.date))}"><td>${esc(fmtDate(a.date))}${a.source === "health_connect" ? ` <span class="subtle" title="Dalla bilancia" aria-label="dalla bilancia">${icon("watch", "sm")}</span>` : ""}</td><td>${fmtW(a.weight)} ${massUnit()}</td><td>${a.waist ? fmtNum(a.waist) + " cm" : "—"}</td><td class="cell-action"><button type="button" class="icon-btn" data-del-weight="${esc(a.id)}" aria-label="Elimina misurazione">${icon("trash-2", "sm")}</button></td></tr>`).join("")}</tbody></table></div>${weigh.length > 7 ? `<p class="subtle">Ultime 7 di ${weigh.length} misurazioni.</p>` : ""}`
         : empty("Ancora nessuna pesata", "Registra la prima qui sotto."))}
-    <details class="free"><summary>${icon("plus", "sm")}Registra peso e girovita</summary><form id="weight-form" class="stack"><div class="form-grid"><div class="field"><label for="w-date">Giorno</label><select id="w-date" name="date">${dayOptions()}</select></div><div class="field"><label for="w-kg">Peso (kg)</label><input id="w-kg" type="number" name="weight" min="20" max="500" step="0.1" required inputmode="decimal" placeholder="es. 89,4"></div><div class="field"><label for="w-waist">Girovita (cm) · facoltativo</label><input id="w-waist" type="number" name="waist" min="20" max="250" step="0.1" inputmode="decimal"></div><div class="field"><label for="w-note">Nota · facoltativa</label><input id="w-note" name="note" maxlength="500" placeholder="es. mattina a digiuno"></div></div><button class="btn primary" type="submit">${icon("scale", "sm")}Registra misurazione</button></form></details>`,
+    <details class="free"><summary>${icon("plus", "sm")}Registra peso e girovita</summary><form id="weight-form" class="stack"><div class="form-grid"><div class="field"><label for="w-date">Giorno</label><select id="w-date" name="date">${dayOptions()}</select></div><div class="field"><label for="w-kg">Peso (${massUnit()})</label><input id="w-kg" type="number" name="weight" min="${Math.floor(toUnit(20))}" max="${Math.ceil(toUnit(500))}" step="0.1" required inputmode="decimal" placeholder="es. ${massUnit() === "lb" ? "197,1" : "89,4"}"></div><div class="field"><label for="w-waist">Girovita (cm) · facoltativo</label><input id="w-waist" type="number" name="waist" min="20" max="250" step="0.1" inputmode="decimal"></div><div class="field"><label for="w-note">Nota · facoltativa</label><input id="w-note" name="note" maxlength="500" placeholder="es. mattina a digiuno"></div></div><button class="btn primary" type="submit">${icon("scale", "sm")}Registra misurazione</button></form></details>`,
   )}</div>`;
 }
 
@@ -270,14 +271,14 @@ function periodPanel() {
   const rows = [
     ["Sedute", (p) => p.sessions],
     ["Serie di lavoro", (p) => p.sets],
-    ["Volume", (p) => `${fmtNum(p.volume, 0)} kg`],
+    ["Volume", (p) => `${fmtW(p.volume, 0)} ${massUnit()}`],
     ["Tempo", (p) => time(p.minutes)],
   ];
   const weeks = PERIOD_DAYS / 7;
   const col = (p, f) => esc(p ? f(p) : "—");
   return `<div class="table-scroll"><table><thead><tr><th scope="col"><span class="sr-only">Misura</span></th><th scope="col">Ultime ${weeks} settimane</th><th scope="col">${weeks} settimane prima</th></tr></thead>
     <tbody>${rows.map(([label, f]) => `<tr><th scope="row">${label}</th><td>${col(current, f)}</td><td>${col(previous, f)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con le ripetizioni, senza riscaldamento, anche a corpo libero; il volume è kg × ripetizioni delle serie con carico. Il tempo somma le sedute con la durata.</p>`;
+    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con le ripetizioni, senza riscaldamento, anche a corpo libero; il volume è ${massUnit()} × ripetizioni delle serie con carico. Il tempo somma le sedute con la durata.</p>`;
 }
 
 /** Calendario del mese (piano §7.6): i giorni con una seduta conclusa la aprono, per vederla o correggerla. */
@@ -342,7 +343,7 @@ function editWeight(w) {
     `<div class="modal-ic">${icon("scale")}</div><h2 id="modal-title">Modifica pesata</h2>
     <div class="form-grid">
       <div class="field"><label for="ew-date">Giorno</label><select id="ew-date">${dayOptions(w.date, 60)}</select></div>
-      <div class="field"><label for="ew-kg">Peso (kg)</label><input id="ew-kg" inputmode="decimal" value="${esc(String(w.weight).replace(".", ","))}"></div>
+      <div class="field"><label for="ew-kg">Peso (${massUnit()})</label><input id="ew-kg" inputmode="decimal" value="${esc(inputW(w.weight))}"></div>
       <div class="field"><label for="ew-waist">Girovita (cm)</label><input id="ew-waist" inputmode="decimal" value="${esc(w.waist == null ? "" : String(w.waist).replace(".", ","))}"></div>
       <div class="field"><label for="ew-note">Nota</label><input id="ew-note" maxlength="500" value="${esc(w.note || "")}"></div>
     </div>
@@ -354,7 +355,7 @@ function editWeight(w) {
         if (!confirm("Eliminare questa pesata?")) return false;
         app.state.weights = app.state.weights.filter((x) => x.id !== w.id);
       } else if (t.dataset.m === "save") {
-        const kg = parse(document.getElementById("ew-kg").value);
+        const kg = typedKg(parse(document.getElementById("ew-kg").value), w.weight);
         if (!kg || kg < 20 || kg > 500) return toast("Peso non valido"), false;
         Object.assign(w, {
           date: document.getElementById("ew-date").value, weight: kg,
@@ -385,11 +386,11 @@ export function editSession(s) {
     </div>
     <div class="es-list">${sets.map((x) => `<div class="es-row" data-ex="${esc(x.exercise_id)}" data-idx="${x.set_index}" data-rir="${x.rir ?? ""}" data-kind="${esc(x.kind || "normal")}">
       <span class="es-name">${esc(nameOf(x.exercise_id) || x.exercise_id)} <small>#${x.set_index}</small></span>
-      <input name="kg" inputmode="decimal" aria-label="kg" value="${esc(x.kg == null ? "" : String(x.kg).replace(".", ","))}"><span class="es-x">kg ×</span>
+      <input name="kg" inputmode="decimal" aria-label="${massUnit()}" value="${esc(inputW(x.kg))}" data-kg="${esc(x.kg ?? "")}"><span class="es-x">${massUnit()} ×</span>
       <input name="reps" inputmode="numeric" aria-label="ripetizioni" value="${esc(x.reps ?? "")}">
       <button type="button" class="icon-btn" data-m="remove" aria-label="Togli serie">${icon("x", "sm")}</button>
     </div>`).join("") || '<p class="subtle">Nessuna serie registrata.</p>'}</div>
-    <div class="tray-total"><span>Volume</span><strong id="es-vol">${fmtNum(volume() || s.sets.reduce((v, x) => v + (x.kg ?? 0) * (x.reps ?? 0), 0), 0)} kg</strong><small>calcolato · Σ kg × ripetizioni</small></div>
+    <div class="tray-total"><span>Volume</span><strong id="es-vol">${fmtNum(volume() || toUnit(s.sets.reduce((v, x) => v + (x.kg ?? 0) * (x.reps ?? 0), 0)), 0)} ${massUnit()}</strong><small>calcolato · Σ ${massUnit()} × ripetizioni</small></div>
     <div class="field"><label for="es-notes">Note</label><textarea id="es-notes" rows="2" maxlength="5000">${esc(s.notes || "")}</textarea></div>
     <button type="button" class="btn primary xl full" data-m="save">${icon("check")}Salva modifiche</button>
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
@@ -398,7 +399,7 @@ export function editSession(s) {
       if (t.dataset.m === "remove") {
         const row = t.closest(".es-row");
         row.classList.toggle("removed");
-        document.getElementById("es-vol").textContent = `${fmtNum(volume(), 0)} kg`;
+        document.getElementById("es-vol").textContent = `${fmtNum(volume(), 0)} ${massUnit()}`;
         return false;
       }
       if (t.dataset.m !== "save") return false;
@@ -409,7 +410,8 @@ export function editSession(s) {
         else {
           const reps = parse(row.querySelector("[name=reps]").value);
           if (reps == null) return toast("Ogni serie ha bisogno delle ripetizioni"), false;
-          enqueue("PUT", path, { kg: parse(row.querySelector("[name=kg]").value), reps, rir: parse(row.dataset.rir), completed: true, kind: row.dataset.kind }, `set:${row.dataset.ex}:${row.dataset.idx}:${s.id}`);
+          const kgIn = row.querySelector("[name=kg]");
+          enqueue("PUT", path, { kg: typedKg(parse(kgIn.value), kgIn.dataset.kg === "" ? null : Number(kgIn.dataset.kg)), reps, rir: parse(row.dataset.rir), completed: true, kind: row.dataset.kind }, `set:${row.dataset.ex}:${row.dataset.idx}:${s.id}`);
         }
       }
       const dur = parse(document.getElementById("es-dur").value);
@@ -427,7 +429,7 @@ export function editSession(s) {
   );
   // ricalcolo dal vivo del volume mentre si scrive
   document.querySelector(".es-list")?.addEventListener("input", () => {
-    document.getElementById("es-vol").textContent = `${fmtNum(volume(), 0)} kg`;
+    document.getElementById("es-vol").textContent = `${fmtNum(volume(), 0)} ${massUnit()}`;
   });
 }
 
@@ -478,7 +480,7 @@ export function onChange(t) {
 
 export async function onSubmit(form, data) {
   if (form.id !== "weight-form") return false;
-  const weight = num(String(data.weight).replace(",", "."));
+  const weight = fromUnit(num(String(data.weight).replace(",", ".")));
   if (weight <= 0) {
     toast("Inserisci un peso valido");
     return false;

@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-094 — kg o lb solo per mostrare e scrivere; i dati restano in kg · Implementata (1.27.14, 2026-12-10, F5)
+
+**Contesto**: piano §7.3: "kg/lb convertiti per visualizzazione senza riscritture ripetute e arrotondamenti distruttivi".
+**Decisione**: preferenza del dispositivo `massUnit` (`kg` predefinito, `lb`) in Impostazioni → Allenamento. Server, backup, CSV, file del programma e orologio restano in kg; le regole sono in `static/js/units.js` (`toUnit`, `fromUnit` con 4 decimali, `fmtW`, `inputW`). Un campo di peso porta i kg da cui è partito (`data-kg`): se il valore non viene cambiato si salvano quei kg (`typedKg`), quindi confermare una serie proposta, correggere una seduta o una pesata senza toccare il peso non riscrive nulla. Il passo del peso vale solo nella sua unità (`stepOfUnit`): in lb 1 / 2,5 / 5 / 10 lb (predefinito 5), un passo scelto in kg non diventa 5,51 lb; cambiando unità il passo predefinito torna quello tipico. Valgono in lb: seduta (campi, legenda, ultima volta, obiettivo, riepilogo e volume), scheda dell'esercizio e grafici, Progressi (carichi, confronto tra periodi, pesate e media, correzione di sedute e pesate), riquadro del peso in Oggi, pesata rapida.
+**Limiti**: il calcolo dei dischi non c'è in lb (dischi e bilancieri in libbre sono altri); l'app sull'orologio mostra kg; lo storico CSV e i file del programma restano in kg; la preferenza è per dispositivo.
+**Verifica**: JS (`units`: conversione, valore confermato che resta in kg, passo per unità), e2e `program` (in lb campo 93,7 e server con 42,5 kg esatti, Progressi in lb, ritorno a kg), schermata delle Impostazioni a 390 px.
+
 ## D-093 — Regola dell'obiettivo per esercizio; i programmi importati partono senza obiettivi · Implementata (1.27.13, 2026-12-10, F5)
 
 **Contesto**: piano §7.5 ("regole iniziali limitate e dichiarative… condizione esplicita di completamento"; "una scheda importata non riceve una progressione automatica per il solo fatto che l'app sa calcolarla"). L'obiettivo della serie (D-075) aveva una sola regola, serie per serie, per ogni esercizio, importati compresi.

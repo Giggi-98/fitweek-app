@@ -11,6 +11,7 @@ import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, storage, uid } from "..
 import { exerciseSessions } from "./calc.js";
 import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
+import { fmtW, massUnit, toUnit } from "../units.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
 const NEW_SETS = 3, NEW_REPS = "8–10"; // punto di partenza di un esercizio creato dall'utente: lo cambia nell'editor
@@ -31,7 +32,7 @@ export function originalProgram() {
 
 export const restLabel = (ex) => fmtClock(ex.rest || prefs().restSeconds);
 export const routinesOf = (id) => Object.keys(app.state.routines).filter((r) => app.state.routines[r].some((e) => e.id === id));
-const fmtSet = (s) => `${fmtNum(s.kg)}×${s.reps}`;
+const fmtSet = (s) => `${fmtW(s.kg)}×${s.reps}`;
 
 async function commit(state, message) {
   app.state = state;
@@ -41,9 +42,9 @@ async function commit(state, message) {
 
 // ---- scheda dell'esercizio -------------------------------------------------------------------
 const METRICS = {
-  kg: { label: "Carico", unit: "kg", value: (h) => h.top.kg, tip: (h) => `× ${h.top.reps} rip.` },
-  e1rm: { label: "Massimale", unit: "kg", value: (h) => h.e1rm, tip: (h) => `stimato da ${fmtSet(h.top)}` },
-  volume: { label: "Volume", unit: "kg", value: (h) => h.volume, tip: (h) => `${h.sets.length} serie` },
+  kg: { label: "Carico", value: (h) => h.top.kg, tip: (h) => `× ${h.top.reps} rip.` },
+  e1rm: { label: "Massimale", value: (h) => h.e1rm, tip: (h) => `stimato da ${fmtSet(h.top)}` },
+  volume: { label: "Volume", value: (h) => h.volume, tip: (h) => `${h.sets.length} serie` },
 };
 
 /** @param routine giornata da cui è stato aperto (per "Modifica"); null = sola lettura (es. durante la seduta) */
@@ -57,7 +58,7 @@ export function openExercisePage(id, routine = null) {
     const best = (pick) => hist.reduce((m, h) => Math.max(m, pick(h) ?? 0), 0);
     const days = routinesOf(id);
     const m = METRICS[metric];
-    const points = hist.filter((h) => m.value(h) != null).map((h) => ({ date: h.date, value: m.value(h), tip: `${m.tip(h)} · W${h.week}` }));
+    const points = hist.filter((h) => m.value(h) != null).map((h) => ({ date: h.date, value: toUnit(m.value(h)), tip: `${m.tip(h)} · W${h.week}` }));
     const note = app.exNotes[id];
     const video = safeUrl(ex.video);
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
@@ -66,13 +67,13 @@ export function openExercisePage(id, routine = null) {
       <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", ex.of ? `un'altra volta di ${exerciseName(ex.of)}` : "", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
       ${hist.length
         ? `<div class="metrics three">
-            ${tile("Carico massimo", `${fmtNum(best((h) => h.top.kg))}<small> kg</small>`, `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`)}
-            ${tile("Massimale", best((h) => h.e1rm) ? `~${fmtNum(best((h) => h.e1rm))}<small> kg</small>` : "—", "su una ripetizione", ' <span class="badge-calc">stima</span>')}
-            ${tile("Miglior volume", `${fmtNum(best((h) => h.volume), 0)}<small> kg</small>`, "in una seduta", ' <span class="badge-calc">calc.</span>')}
+            ${tile("Carico massimo", `${fmtW(best((h) => h.top.kg))}<small> ${massUnit()}</small>`, `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`)}
+            ${tile("Massimale", best((h) => h.e1rm) ? `~${fmtW(best((h) => h.e1rm))}<small> ${massUnit()}</small>` : "—", "su una ripetizione", ' <span class="badge-calc">stima</span>')}
+            ${tile("Miglior volume", `${fmtW(best((h) => h.volume), 0)}<small> ${massUnit()}</small>`, "in una seduta", ' <span class="badge-calc">calc.</span>')}
           </div>
           ${choices(Object.entries(METRICS).map(([k, v]) => [k, v.label]), metric, "Grafico", "metric")}
           ${points.length > 1
-            ? lineChart({ points, unit: m.unit, label: `${ex.name}, ${m.label.toLowerCase()} per seduta: da ${fmtNum(points[0].value)} a ${fmtNum(points[points.length - 1].value)} ${m.unit} in ${points.length} sedute.` })
+            ? lineChart({ points, unit: massUnit(), label: `${ex.name}, ${m.label.toLowerCase()} per seduta: da ${fmtNum(points[0].value)} a ${fmtNum(points[points.length - 1].value)} ${massUnit()} in ${points.length} sedute.` })
             : '<p class="subtle">Il grafico compare dalla seconda seduta.</p>'}
           <ul class="ex-history">${[...hist].reverse().slice(0, 5).map((h) => `<li><span>${esc(fmtDate(h.date))}<small>W${esc(h.week)}</small></span><strong>${esc(h.sets.map(fmtSet).join(" · "))}</strong></li>`).join("")}</ul>
           <p class="subtle">Serie di lavoro (senza riscaldamento)${unitsOf(ex).note ? `, registrate come ${unitsOf(ex).note}: i numeri sono quelli scritti, mai raddoppiati` : ""}. Il massimale è stimato con la formula di Epley fino a 12 ripetizioni: serve a confrontare serie diverse, non è una prova.</p>`
@@ -158,7 +159,7 @@ export function openExerciseEditor(routine, given) {
       ${field("xe-reps", "Ripetizioni", `<input id="xe-reps" maxlength="20" value="${esc(ex.reps)}" placeholder="es. 8–10">`)}
       ${field("xe-rest", "Recupero", `<select id="xe-rest">${option("", `Predefinito (${fmtClock(prefs().restSeconds)})`, !ex.rest)}${REST_CHOICES.map((s) => option(s, fmtClock(s), ex.rest === s)).join("")}</select>`)}
     </div>
-    <div class="stack"><label class="check"><input type="checkbox" id="xe-dumbbell" ${ex.load === "perDumbbell" ? "checked" : ""}> Scrivo i kg di un manubrio, non il totale</label><label class="check"><input type="checkbox" id="xe-side" ${ex.perSide ? "checked" : ""}> Ripetizioni per lato</label></div>
+    <div class="stack"><label class="check"><input type="checkbox" id="xe-dumbbell" ${ex.load === "perDumbbell" ? "checked" : ""}> Scrivo i ${massUnit()} di un manubrio, non il totale</label><label class="check"><input type="checkbox" id="xe-side" ${ex.perSide ? "checked" : ""}> Ripetizioni per lato</label></div>
     <fieldset class="week-sets"><legend>Serie per settimana</legend>
       ${sets.map((n, w) => `<label><span>W${w + 1}</span><input data-week="${w}" inputmode="numeric" maxlength="2" value="${n}" aria-label="Serie nella settimana ${w + 1}"></label>`).join("")}
     </fieldset>

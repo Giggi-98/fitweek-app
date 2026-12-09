@@ -15,6 +15,7 @@ import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
+import { defaultStep, fmtW, fromUnit, inputW, massUnit, stepOfUnit, toUnit, typedKg } from "../units.js";
 import { programWeek } from "../sync.js";
 import { archiveExercise, copyWeek, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, unitsOf, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
@@ -49,9 +50,10 @@ const setsOf = (session, exId) =>
   (session?.sets || []).filter((s) => s.exercise_id === exId).sort((a, b) => a.set_index - b.set_index);
 const logged = (session, exId, idx) => (session?.sets || []).find((s) => s.exercise_id === exId && s.set_index === idx);
 /** Passo di +/− del carico: quello dell'esercizio, altrimenti la preferenza generale (D-072). */
-const kgStepOf = (exId) => findExercise(app.state, exId)?.step || prefs().kgStep;
+/** Passo del peso in kg: quello dell'esercizio o delle preferenze, se è dell'unità scelta (D-094). */
+const kgStepOf = (exId) => stepOfUnit(findExercise(app.state, exId)?.step) || stepOfUnit(prefs().kgStep) || defaultStep();
 const parseNum = (v) => (String(v ?? "").trim() === "" ? null : num(String(v).replace(",", "."), null));
-const fmtSet = (s) => `${s.kg == null ? "—" : fmtNum(s.kg)}×${s.reps ?? "—"}`;
+const fmtSet = (s) => `${s.kg == null ? "—" : fmtW(s.kg)}×${s.reps ?? "—"}`;
 
 function edits(sessionId) {
   const e = storage.get(EDITS_KEY, null);
@@ -109,13 +111,13 @@ function goalLine(session, ex, ed, last, count) {
   const typed = ed.values[`${ex.id}:${idx}`];
   if (!goal || (typed && typed.kg === goal.kg && typed.reps === goal.reps)) return "";
   // Da quali dati nasce la proposta (piano §7.5): le serie dell'ultima volta e la regola dell'esercizio (D-093).
-  const step = `+${fmtNum(kgStepOf(ex.id), 2)} kg dal minimo`;
+  const step = `+${fmtW(kgStepOf(ex.id), 2)} ${massUnit()} dal minimo`;
   const why = goal.all ? `l'ultima volta tutte le ${goal.all} serie in cima a ${ex.reps}: ${step}`
     : goal.step === "load" ? `l'ultima volta ${fmtSet(from)}, in cima a ${ex.reps}: ${step}`
     : goal.step === "hold" ? `l'ultima volta ${fmtSet(from)}: il carico sale quando tutte le serie arrivano in cima`
     : `l'ultima volta ${fmtSet(from)}: una ripetizione in più`;
   return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${esc(why)}</small></span>
-    <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
+    <strong>${fmtW(goal.kg)} ${massUnit()} × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
 
 /** Programma vuoto (installazione nuova, D-058): i tre modi di cominciare (piano §13, "Scoperta"). Sparisce da sola
@@ -310,7 +312,7 @@ function setRow(session, ex, idx, prev, ed, bests) {
   const label = `Serie ${idx}, ${KIND_NAME[kind]}${records.length ? `, record di ${records.map((r) => RECORD_LABEL[r]).join(" e ")}` : ""}: tocca per cambiare tipo`;
   return `<div class="set-row ${done ? "done" : ""} ${idx > ex.planned ? "extra" : ""} ${kind} ${just}" data-ex="${esc(ex.id)}" data-idx="${idx}">
     <button type="button" class="set-num ${records.length ? "pr" : ""}" data-kind aria-label="${esc(label)}" title="${esc(label)}">${records.length ? icon("trophy", "sm") : KIND_MARK[kind] || idx}</button>
-    <div class="stepper"><button type="button" data-step="kg" data-dir="-1" aria-label="Meno peso">${icon("minus")}</button><input data-field="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="${unitsOf(ex).kg === "kg" ? "Peso" : "Peso per manubrio"} serie ${idx} ${esc(ex.name)}" placeholder="${ex.load === "perDumbbell" ? "kg/man." : "kg"}" value="${esc(v.kg == null ? "" : String(v.kg).replace(".", ","))}"><button type="button" data-step="kg" data-dir="1" aria-label="Più peso">${icon("plus")}</button></div>
+    <div class="stepper"><button type="button" data-step="kg" data-dir="-1" aria-label="Meno peso">${icon("minus")}</button><input data-field="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="${unitsOf(ex).kg === "kg" ? "Peso" : "Peso per manubrio"} serie ${idx} ${esc(ex.name)}" placeholder="${massUnit()}${ex.load === "perDumbbell" ? "/man." : ""}" value="${esc(inputW(v.kg))}" data-kg="${esc(v.kg ?? "")}"><button type="button" data-step="kg" data-dir="1" aria-label="Più peso">${icon("plus")}</button></div>
     <div class="stepper"><button type="button" data-step="reps" data-dir="-1" aria-label="Meno ripetizioni">${icon("minus")}</button><input data-field="reps" type="text" inputmode="numeric" autocomplete="off" aria-label="Ripetizioni${ex.perSide ? " per lato" : ""} serie ${idx} ${esc(ex.name)}" placeholder="${esc(String(ex.reps).split(/[–-]/)[0])}" value="${esc(v.reps ?? "")}"><button type="button" data-step="reps" data-dir="1" aria-label="Più ripetizioni">${icon("plus")}</button></div>
     <button type="button" class="set-check" data-check aria-pressed="${done ? "true" : "false"}" aria-label="${done ? "Annulla serie" : "Serie fatta"} ${idx}">${icon("check")}</button>
   </div>`;
@@ -359,7 +361,7 @@ function renderActive(session) {
           <button type="button" class="ex-toggle" ${isDone ? `data-toggle-ex="${esc(ex.id)}" aria-expanded="${open}"` : 'tabindex="-1"'}>
             <span class="ex-num">${isDone ? icon("check", "sm") : i + 1}</span>
             <span class="ex-main"><span class="ex-name">${esc(ex.name)}${supersetMark(exs, i)}</span>
-            <span class="ex-meta">${p} × ${esc(ex.reps)} ${unitsOf(ex).reps}${ex.load === "perDumbbell" ? " · kg di un manubrio" : ""} · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
+            <span class="ex-meta">${p} × ${esc(ex.reps)} ${unitsOf(ex).reps}${ex.load === "perDumbbell" ? ` · ${massUnit()} di un manubrio` : ""} · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
             <span class="ex-dots" aria-label="${completed} serie su ${p}">${dots}</span></span>
           </button>
           ${video ? `<a href="${esc(video)}" target="_blank" rel="noopener noreferrer" class="icon-link" aria-label="Video esecuzione">${icon("circle-play")}</a>` : ""}
@@ -369,7 +371,7 @@ function renderActive(session) {
         ${last ? `<div class="ex-last">Ultima volta (${esc(fmtDate(last.date))}${last.routine !== session.routine ? `, ${esc(dayLabel(app.state, last.routine))}` : ""}, W${esc(last.week)}): ${esc(prev.map(fmtSet).join(" · "))}</div>` : '<div class="ex-last">Prima volta: scegli un carico con cui completi le ripetizioni con buona tecnica.</div>'}
         ${goalLine(session, ex, ed, last, count)}
         ${programNote(ex)}${exerciseNote(ex)}
-        <div class="set-legend" aria-hidden="true"><span>#</span><span>kg</span><span>rip.</span><span></span></div>
+        <div class="set-legend" aria-hidden="true"><span>#</span><span>${massUnit()}</span><span>rip.</span><span></span></div>
         ${Array.from({ length: count }, (_, k) => setRow(session, ex, k + 1, prev, ed, bests)).join("")}
         <div class="ex-foot">
           <button type="button" class="link-btn" data-add-set="${esc(ex.id)}">${icon("plus", "sm")}Serie extra</button>
@@ -411,7 +413,7 @@ function summaryText(s) {
   const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(history(), s, ex.id) })).filter((x) => x.sum);
   return [
     `FitWeek · ${sessionLabel(app.state, s)} · W${s.week} · ${fmtDate(s.date)}`,
-    `${done} serie${s.duration_min != null ? ` · ${Math.round(s.duration_min)}′` : ""} · volume ${fmtNum(volume(s), 0)} kg`,
+    `${done} serie${s.duration_min != null ? ` · ${Math.round(s.duration_min)}′` : ""} · volume ${fmtW(volume(s), 0)} ${massUnit()}`,
     ...rows.map(({ ex, sum }) => `${ex.name}: ${fmtSet(sum.top)}${sum.records.length ? " · record" : ""}`),
     s.heart ? `Battito medio ${s.heart.avg_bpm}, massimo ${s.heart.max_bpm} bpm` : "",
   ].filter(Boolean).join("\n");
@@ -437,16 +439,16 @@ function renderSummary(summary) {
   const diff = prevVol ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
   const rows = exercisesOf(s).map((ex) => ({ ex, sum: exerciseSummary(history(), s, ex.id) })).filter((x) => x.sum);
   const records = rows.filter((x) => x.sum.records.length);
-  const delta = (sum) => (sum.prev ? `${sum.volume >= sum.prev.volume ? "+" : "−"}${fmtNum(Math.abs(sum.volume - sum.prev.volume), 0)} kg` : "prima volta");
+  const delta = (sum) => (sum.prev ? `${sum.volume >= sum.prev.volume ? "+" : "−"}${fmtW(Math.abs(sum.volume - sum.prev.volume), 0)} ${massUnit()}` : "prima volta");
   return `<section class="hero finish">
     <div class="trophy">${icon("trophy")}</div>
     <div><span class="eyebrow">Seduta completata · ${esc(fmtDate(s.date))}</span><h2>${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</h2></div>
     <div class="metrics">
       <div class="metric"><div class="metric-label">Serie</div><div class="metric-value"><span data-count="${done}">${done}</span><small>/${planned}</small></div></div>
       <div class="metric"><div class="metric-label">Durata</div><div class="metric-value">${s.duration_min != null ? `<span data-count="${Math.round(s.duration_min)}">${esc(Math.round(s.duration_min))}</span><small>′</small>` : "—"}</div></div>
-      <div class="metric"><div class="metric-label">Volume <span class="badge-calc">calc.</span></div><div class="metric-value"><span data-count="${Math.round(vol)}">${fmtNum(vol, 0)}</span><small> kg</small></div></div>
+      <div class="metric"><div class="metric-label">Volume <span class="badge-calc">calc.</span></div><div class="metric-value"><span data-count="${Math.round(toUnit(vol))}">${fmtW(vol, 0)}</span><small> ${massUnit()}</small></div></div>
     </div>
-    <p class="subtle">${diff == null ? "Volume = Σ kg × ripetizioni delle serie di lavoro." : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultima seduta di ${esc(sessionLabel(app.state, s))}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
+    <p class="subtle">${diff == null ? `Volume = Σ ${massUnit()} × ripetizioni delle serie di lavoro.` : `Volume ${diff >= 0 ? "+" : ""}${diff}% rispetto all'ultima seduta di ${esc(sessionLabel(app.state, s))}${prev.duration_min && s.duration_min ? ` (durata ${esc(Math.round(s.duration_min))}′, l'ultima ${esc(Math.round(prev.duration_min))}′)` : ""}.`} ${done < planned ? `${planned - done} serie non segnate: va bene, conta la costanza.` : "Tutte le serie fatte."}${s.cardio_min ? " Cardio ✓." : ""}</p>
     ${heartSummaryBlock(s)}
     ${records.length ? `<div class="record-note">${icon("trophy", "sm")}<span>${records.length === 1 ? "Record" : `${records.length} record`}: ${esc(records.map((x) => `${x.ex.name} (${x.sum.records.map((k) => RECORD_LABEL[k]).join(", ")})`).join(" · "))}</span></div>` : ""}
     ${rows.length ? `<div class="table-scroll"><table class="sum-table"><thead><tr><th>Esercizio</th><th>Serie migliore</th><th>Volume vs ultima <span class="badge-calc">calc.</span></th></tr></thead><tbody>${rows
@@ -542,7 +544,9 @@ function startSession(routine, week, date = isoDate()) {
 /** Valori della riga. Ripetizioni lasciate vuote = quelle proposte (il segnaposto): la serie si segna con un tocco. */
 function rowValues(row) {
   const reps = $("[data-field=reps]", row);
-  return { kg: parseNum($("[data-field=kg]", row).value), reps: parseNum(reps.value) ?? parseNum(reps.placeholder) };
+  const kg = $("[data-field=kg]", row);
+  // il campo mostra l'unità scelta; i kg di partenza restano se il valore non è stato cambiato (D-094)
+  return { kg: typedKg(parseNum(kg.value), kg.dataset.kg === "" ? null : Number(kg.dataset.kg)), reps: parseNum(reps.value) ?? parseNum(reps.placeholder) };
 }
 
 /** Registra o aggiorna una serie. RIR e tipo vanno rimandati a ogni modifica, altrimenti il server li azzera. */
@@ -615,7 +619,7 @@ function setExerciseClosed(exId, closed) {
 function step(btn) {
   const row = btn.closest(".set-row");
   const input = $(`[data-field=${btn.dataset.step}]`, row);
-  const delta = btn.dataset.step === "kg" ? kgStepOf(row.dataset.ex) : 1;
+  const delta = btn.dataset.step === "kg" ? toUnit(kgStepOf(row.dataset.ex)) : 1; // il campo è nell'unità scelta
   // Campo vuoto: parte dal valore suggerito (es. ripetizioni minime della scheda), non da zero.
   const current = parseNum(input.value) ?? (num(btn.dataset.dir) > 0 ? parseNum(input.placeholder) ?? 0 : 0);
   if (parseNum(input.value) == null && num(btn.dataset.dir) > 0 && parseNum(input.placeholder) != null) {
@@ -759,7 +763,7 @@ function addToday() {
 }
 
 const REST_QUICK = [60, 90, 120, 180];
-const KG_STEPS = [1, 2, 2.5, 5]; // manubri, dischi piccoli, bilanciere, pacco pesi
+const QUICK_STEPS = { kg: [1, 2, 2.5, 5], lb: [1, 2.5, 5, 10] }; // manubri, dischi piccoli, bilanciere, pacco pesi
 function openExerciseMenu(exId) {
   const s = active();
   const list = exercisesOf(s);
@@ -772,14 +776,14 @@ function openExerciseMenu(exId) {
     `<h2 id="modal-title">${esc(ex.name)}</h2>
     <div class="pick-list">
       ${item("page", "chart-line", "Storia e record")}
-      ${ex.load === "perDumbbell" ? "" : item("plates", "dumbbell", "Dischi da caricare", nextKg(ex.id) ? `${fmtNum(nextKg(ex.id))} kg` : "")}
+      ${ex.load === "perDumbbell" || massUnit() === "lb" ? "" : item("plates", "dumbbell", "Dischi da caricare", nextKg(ex.id) ? `${fmtNum(nextKg(ex.id))} kg` : "")}
       ${started ? "" : ex.added ? item("skip", "x", "Togli da questa seduta") : `${item("swap", "refresh-cw", "Sostituisci solo oggi", "macchina occupata")}${item("skip", "skip-forward", "Salta oggi")}`}
       ${at > 0 ? item("up", "arrow-up", "Sposta prima") : ""}${at < list.length - 1 ? item("down", "arrow-down", "Sposta dopo") : ""}
     </div>
     <div class="pick-group"><span class="eyebrow">Recupero di questo esercizio</span>
       <div class="chips" role="group" aria-label="Recupero">${[null, ...REST_QUICK].map((sec) => `<button type="button" class="chip ${(ex.rest || null) === sec ? "active" : ""}" aria-pressed="${(ex.rest || null) === sec}" data-rest="${sec ?? ""}">${sec ? fmtClock(sec) : `Predefinito ${fmtClock(prefs().restSeconds)}`}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Passo del peso (+/−)</span>
-      <div class="chips" role="group" aria-label="Passo del peso">${[null, ...KG_STEPS].map((kg) => `<button type="button" class="chip ${(ex.step || null) === kg ? "active" : ""}" aria-pressed="${(ex.step || null) === kg}" data-kgstep="${kg ?? ""}">${kg ? `${fmtNum(kg, 2)} kg` : `Predefinito ${fmtNum(prefs().kgStep, 2)} kg`}</button>`).join("")}</div></div>
+      <div class="chips" role="group" aria-label="Passo del peso">${[null, ...QUICK_STEPS[massUnit()].map((v) => fromUnit(v))].map((kg) => `<button type="button" class="chip ${(stepOfUnit(ex.step) || null) === kg ? "active" : ""}" aria-pressed="${(stepOfUnit(ex.step) || null) === kg}" data-kgstep="${kg ?? ""}">${kg ? "" : "Predefinito "}${fmtW(kg || stepOfUnit(prefs().kgStep) || defaultStep(), 2)} ${massUnit()}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Obiettivo della serie</span>
       <div class="chips" role="group" aria-label="Obiettivo della serie">${[[null, "Serie per serie"], ["all", "Quando tutte sono in cima"], ["none", "Nessuno"]].map(([v, l]) => `<button type="button" class="chip ${(ex.progression || null) === v ? "active" : ""}" aria-pressed="${(ex.progression || null) === v}" data-progression="${v ?? ""}">${l}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Come registri le serie</span>

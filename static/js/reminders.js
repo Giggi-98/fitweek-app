@@ -2,11 +2,12 @@
 // Quando l'app è aperta controlla l'agenda ogni minuto: se un evento è scaduto e non ancora
 // fatto, apre il popup giusto (pesata, palestra…). Le notifiche a schermo spento
 // arriveranno con l'app per telefono (D-013), che userà gli stessi promemoria del server.
+import { fmtW, inputW, massUnit, typedKg } from "./units.js";
 import { request } from "./api.js";
 import { activeReminder } from "./constants.js";
 import { app, persistState, recordWeight } from "./store.js";
 import { closeModal, dayOptions, modalOpen, openModal, toast } from "./ui.js";
-import { $, TIME24, esc, fmtDuration, fmtNum, isoDate, normalizeTime, num } from "./util.js";
+import { $, TIME24, esc, fmtDuration, isoDate, normalizeTime, num } from "./util.js";
 import { icon } from "./icons.js";
 import { haptic } from "./motion.js";
 import { commit, enqueue } from "./workout/queue.js";
@@ -50,15 +51,15 @@ export function openWeighIn({ reminderId = null } = {}) {
   openModal(
     `<div class="modal-ic">${icon("scale")}</div>
     <h2 id="modal-title">Pesata</h2>
-    <p class="subtle">${today ? "Pesata di oggi già registrata: salvando la correggi." : `Stesse condizioni ogni volta: al mattino, a digiuno, dopo il bagno.${last ? ` Ultima: ${esc(fmtNum(last.weight))} kg.` : ""}`}</p>
-    <div class="field"><label for="m-weight">Peso (kg)</label><input id="m-weight" inputmode="decimal" autofocus value="${today ? esc(String(today.weight).replace(".", ",")) : ""}" placeholder="${last ? esc(String(last.weight).replace(".", ",")) : "es. 89,4"}"></div>
+    <p class="subtle">${today ? "Pesata di oggi già registrata: salvando la correggi." : `Stesse condizioni ogni volta: al mattino, a digiuno, dopo il bagno.${last ? ` Ultima: ${esc(fmtW(last.weight))} ${massUnit()}.` : ""}`}</p>
+    <div class="field"><label for="m-weight">Peso (${massUnit()})</label><input id="m-weight" inputmode="decimal" autofocus value="${today ? esc(inputW(today.weight)) : ""}" placeholder="${last ? esc(inputW(last.weight)) : massUnit() === "lb" ? "es. 197,1" : "es. 89,4"}"></div>
     <button type="button" class="btn primary full" data-m="save">Salva</button>
     ${laterButtons(reminderId)}`,
     async (t) => {
       const common = await handleCommon(t, reminderId);
       if (common !== null) return common;
       if (t.dataset.m !== "save") return false;
-      const w = num($("#m-weight").value.replace(",", "."));
+      const w = typedKg(num($("#m-weight").value.replace(",", ".")), today?.weight ?? null); // kg anche se scritto in lb (D-094)
       if (w < 20 || w > 500) return toast("Inserisci un peso valido"), false;
       const updated = recordWeight({ date: todayIso(), weight: w });
       if (await persistState()) toast(updated ? "Pesata di oggi aggiornata" : "Peso registrato");

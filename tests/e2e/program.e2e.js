@@ -206,6 +206,34 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const live = (await api('/api/v1/today')).active_session;
   check('server: tipo della serie salvato', live.sets.find((s) => s.set_index === 1).kind === 'warmup' && live.sets.find((s) => s.set_index === 2).kind === 'normal');
 
+  // D-094: in libbre si vede e si scrive in lb, ma una serie confermata com'era proposta resta con i suoi kg esatti
+  {
+    const unit = (u) => page.evaluate((x) => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), massUnit: x })), u);
+    await unit('lb');
+    await page.reload();
+    await page.waitForSelector('#ex-a1 .set-row');
+    const kgIn = row('a1', 2).locator('[data-field=kg]');
+    const shown = await kgIn.inputValue();
+    const original = Number(await kgIn.getAttribute('data-kg'));
+    const legend = (await page.textContent('#ex-a1 .set-legend')).replace(/\s+/g, ' ');
+    await row('a1', 2).locator('[data-check]').click();
+    await saved();
+    const third = (await api('/api/v1/today')).active_session.sets.find((x) => x.exercise_id === 'a1' && x.set_index === 3);
+    check('kg/lb (D-094): campo e legenda in lb, serie confermata salvata con gli stessi kg (nessun arrotondamento)',
+      /lb/.test(legend) && shown === String(Math.round(original / 0.45359237 * 100) / 100).replace('.', ',') && third?.kg === original,
+      JSON.stringify({ legend, shown, original, saved: third?.kg }));
+    await page.click('.bottom-nav [data-view=progress]');
+    await page.click('[data-tab=training]');
+    await page.waitForSelector('#ex-pick');
+    const loads = await page.textContent('#content');
+    await unit('kg');
+    await api(`/api/v1/workout-sessions/${(await api('/api/v1/today')).active_session.id}/sets/a1/3`, 'DELETE'); // il seguito conta il volume senza questa serie
+    await page.reload();
+    await page.click('.bottom-nav [data-view=training]');
+    await page.waitForSelector('#ex-a1 .set-row');
+    check('kg/lb: anche Progressi mostra lb; tornando a kg la seduta è di nuovo in kg', /\d lb/.test(loads) && /kg/.test(await page.textContent('#ex-a1 .set-legend')));
+  }
+
   // 6. Solo per oggi: sostituisci, salta, aggiungi, cambia il recupero dal menu
   await page.click('[data-ex-menu=a2]');
   await page.click('#modal [data-m=swap]');
