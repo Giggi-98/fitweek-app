@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-089 — Copia di una settimana · Implementata (1.27.9, 2026-12-09, F3)
+
+**Contesto**: piano §5.2 ("copia di un esercizio, di una giornata o di una settimana, con anteprima dell'ambito modificato") e §7.7 (Boostcamp). Le serie per settimana si cambiavano solo esercizio per esercizio.
+**Decisione**: nell'editor della giornata, "Copia una settimana" apre una finestra: settimana da copiare, settimane di destinazione (dalla… alla…), solo questa giornata o tutte. L'anteprima elenca gli esercizi che cambiano con le serie prima → dopo; "Applica" è spento se non cambia nulla. Si copiano solo le serie per settimana (ripetizioni e recupero sono uno per esercizio). Regola pura `copyWeek` in `program.js`; la modifica passa da `persistState`, quindi finisce nelle versioni del programma come ogni altra (D-064).
+**Limiti**: niente copia di un singolo esercizio su un altro; con 1 settimana il pulsante non compare.
+**Verifica**: JS (solo settimane e giornate scelte, esercizio con un solo valore intatto, anteprima, nessun cambiamento = stesso stato), e2e `program` (anteprima "2·5 → 5·5", server, altre giornate intatte).
+
 ## D-088 — Punti da verificare collegati all'esercizio · Implementata (1.27.8, 2026-12-09, F4)
 
 **Contesto**: piano §6.6 ("una lista breve degli elementi da verificare, ciascuno collegato al campo corretto"). Dopo l'importazione i punti restavano testo, da cercare a mano nel programma.

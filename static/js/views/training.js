@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, copyWeek, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
@@ -293,7 +293,7 @@ function programPanel(routine, week, exs, prev, info) {
       ${ui.editing || !info?.cardio ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
     </div>
     ${ui.editing ? `<form id="day-name-form" class="field-row"><input type="hidden" name="routine" value="${esc(routine)}"><div class="field"><label for="day-name">Nome della giornata</label><input id="day-name" name="name" maxlength="40" autocomplete="off" placeholder="Giorno ${esc(routine)}" value="${esc(app.state.dayNames?.[routine] || "")}"></div><button class="btn" type="submit">Rinomina</button></form>` : ""}
-    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${exs.length ? `<button type="button" class="btn ghost" data-copy-day>Duplica ${esc(dayLabel(app.state, routine))}</button>` : ""}${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>${dayOrder(routine)}` : ""}
+    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${exs.length ? `<button type="button" class="btn ghost" data-copy-day>Duplica ${esc(dayLabel(app.state, routine))}</button>` : ""}${exs.length && weeksOf(app.state) > 1 ? '<button type="button" class="btn ghost" data-copy-week>Copia una settimana</button>' : ""}${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>${dayOrder(routine)}` : ""}
   </section>`;
 }
 
@@ -884,6 +884,49 @@ async function shiftDay(dir) {
   return true;
 }
 
+/** Copia le serie di una settimana su altre (D-089): anteprima di cosa cambia, poi "Applica". */
+function openCopyWeek(routine) {
+  const weeks = weeksOf(app.state);
+  const weekOptions = (id, label, selected) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${Array.from({ length: weeks }, (_, k) => `<option value="${k + 1}" ${k + 1 === selected ? "selected" : ""}>Settimana ${k + 1}</option>`).join("")}</select></div>`;
+  const read = () => {
+    const [from, a, b] = ["#cw-from", "#cw-first", "#cw-last"].map((s) => Number($(s).value));
+    const days = $("#cw-all").checked ? Object.keys(app.state.routines) : [routine];
+    return copyWeek(app.state, days, from, Math.min(a, b), Math.max(a, b), weeks);
+  };
+  const preview = () => {
+    const { changed } = read();
+    $("#cw-preview").innerHTML = changed.length
+      ? `<p><strong>Cambiano ${changed.length === 1 ? "1 esercizio" : `${changed.length} esercizi`}</strong></p><div class="list">${changed.map((c) => `<div class="entry"><div><div class="entry-title">${esc(c.name)}</div><div class="entry-sub">${esc(dayLabel(app.state, c.routine))} · serie ${c.before.join("·")} → ${c.after.join("·")}</div></div></div>`).join("")}</div>`
+      : '<p class="subtle">Con queste scelte non cambia nulla.</p>';
+    $("#cw-apply").disabled = !changed.length;
+  };
+  openModal(
+    `<h2 id="modal-title">Copia una settimana</h2>
+    <p class="subtle">Le serie per esercizio della settimana scelta prendono il posto di quelle delle settimane di destinazione. Ripetizioni e recuperi non cambiano; le sedute fatte nemmeno.</p>
+    <div id="cw-form">
+      ${weekOptions("cw-from", "Copia la", 1)}
+      <div class="form-grid two">${weekOptions("cw-first", "nelle settimane dalla", Math.min(2, weeks))}${weekOptions("cw-last", "alla", weeks)}</div>
+      <label class="check"><input type="checkbox" id="cw-all"> Tutte le giornate, non solo ${esc(dayLabel(app.state, routine))}</label>
+    </div>
+    <div id="cw-preview" aria-live="polite"></div>
+    <button type="button" class="btn primary xl full" data-m="apply" id="cw-apply">Applica</button>
+    <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
+    (t) => {
+      if (t.dataset.m === "close") return true;
+      if (t.dataset.m !== "apply") return false;
+      const { state, changed } = read();
+      if (!changed.length) return false;
+      app.state = state;
+      persistState();
+      app.render();
+      toast(`Serie copiate in ${changed.length === 1 ? "1 esercizio" : `${changed.length} esercizi`}`);
+      return true;
+    },
+  );
+  $("#cw-form").addEventListener("change", preview);
+  preview();
+}
+
 async function copyDay() {
   const made = duplicateDay(app.state, startRoutine());
   if (!made) return toast("Hai già 20 giornate"), false;
@@ -938,6 +981,7 @@ async function chooseProgramEnd(choice) {
 export async function onClick(t) {
   if (t.matches("[data-add-day]")) return addDay();
   if (t.matches("[data-copy-day]")) return copyDay();
+  if (t.matches("[data-copy-week]")) return openCopyWeek(startRoutine()), false;
   if (t.dataset.draft === "drop") return dropDraft(), true;
   if (t.dataset.draft === "resume") return openExerciseEditor(exerciseDraft().routine, exerciseDraft().ex), false;
   if (t.matches("[data-move-day]")) return shiftDay(num(t.dataset.moveDay));

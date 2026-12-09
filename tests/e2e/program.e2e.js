@@ -509,6 +509,34 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.reload();
   }
 
+  // D-089: copia di una settimana, con l'anteprima
+  {
+    const before = (await api('/api/state')).data;
+    // serie note: la prima settimana diversa dall'ultima nel primo esercizio di A
+    const weeksN = before.programWeeks || 8;
+    await api('/api/state').then(async (x) => { x.data.routines.A[0].sets = Array.from({ length: weeksN }, (_, k) => (k === weeksN - 1 ? 5 : 2)); await api('/api/state', 'PUT', x); });
+    await page.reload();
+    await page.click('.bottom-nav [data-view=training]');
+    await page.click('[data-pick-routine=A]');
+    await page.click('[data-edit-program]');
+    await page.click('[data-copy-week]');
+    const lastWeek = String(await page.$$eval('#cw-from option', (o) => o.length));
+    await page.selectOption('#cw-from', lastWeek);
+    await page.selectOption('#cw-first', '1');
+    await page.selectOption('#cw-last', '1');
+    const preview = await page.textContent('#cw-preview');
+    await page.screenshot({ path: `${SHOTS}/v127-copia-settimana.png` });
+    await page.click('#modal [data-m=apply]');
+    await closed();
+    const after = await serverState((x) => Number(x.routines.A[0].sets[0]) === 5);
+    const ok = after.routines.A[0].sets.slice(1, -1).every((n) => Number(n) === 2) && Object.keys(before.routines).filter((k) => k !== 'A').every((k) => JSON.stringify(after.routines[k]) === JSON.stringify(before.routines[k]));
+    check('Copia di una settimana (D-089): anteprima di cosa cambia, poi la settimana 1 prende le serie dell\'ultima solo in questa giornata',
+      /Cambiano/.test(preview) && ok, JSON.stringify({ preview: preview.slice(0, 160), A: after.routines.A.map((e) => e.sets) }));
+    await page.click('[data-edit-program]');
+    await api('/api/state').then(async (x) => { x.data.routines = before.routines; x.data.exerciseArchive = before.exerciseArchive; await api('/api/state', 'PUT', x); });
+    await page.reload();
+  }
+
   // §7.6: confronto tra le ultime 4 settimane e le 4 prima, in tabella (le sedute di prova di ottobre sono più vecchie)
   {
     await page.click('.bottom-nav [data-view=progress]');

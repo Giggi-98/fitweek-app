@@ -249,3 +249,17 @@ test("ordine delle giornate: moveDay sposta la giornata e con lei la rotazione (
   assert.equal(moveDay(s, "C", 1), s);
   assert.deepEqual(Object.keys(s.routines), ["A", "B", "C"]);
 });
+
+test("copia di una settimana: solo le settimane scelte delle giornate scelte, con l'anteprima (D-089)", async () => {
+  const { copyWeek } = await import("../../static/js/workout/program.js");
+  const s = { routines: { A: [{ id: "a", name: "Panca", sets: [3, 3, 4, 4] }, { id: "b", name: "Rematore", sets: [2] }], B: [{ id: "c", name: "Squat", sets: [3, 3, 3, 3] }] }, exerciseArchive: [] };
+  const { state, changed } = copyWeek(s, ["A"], 3, 1, 2, 4);
+  assert.deepEqual(state.routines.A[0].sets, [4, 4, 4, 4]);
+  assert.equal(state.routines.A[1], s.routines.A[1]); // [2] vale per tutte: nulla da cambiare
+  assert.equal(state.routines.B, s.routines.B);
+  assert.deepEqual(changed, [{ routine: "A", name: "Panca", before: [3, 3, 4, 4], after: [4, 4, 4, 4] }]);
+  assert.deepEqual(s.routines.A[0].sets, [3, 3, 4, 4]);
+  const none = copyWeek(s, ["B"], 1, 2, 4, 4);
+  assert.equal(none.state, s);
+  assert.deepEqual(none.changed, []);
+});

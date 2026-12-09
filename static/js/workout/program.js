@@ -183,6 +183,24 @@ export function repeatExercise(state, routine, ex, id) {
 /** Serie previste per la settimana (oltre l'ultima colonna vale l'ultima). */
 export const plannedSets = (ex, week) => Number(ex.sets[Math.min(Math.max(week, 1), ex.sets.length) - 1]) || 0;
 
+/** Copia le serie della settimana `from` nelle settimane `first`–`last` delle giornate `days` (piano §5.2,
+ *  D-089). @returns { state, changed: [{ routine, name, before, after }] }: `changed` è l'anteprima, vuota se
+ *  non cambia nulla. Le altre settimane e le altre giornate restano come sono. */
+export function copyWeek(state, days, from, first, last, weeks) {
+  const changed = [];
+  const routines = { ...state.routines };
+  for (const r of days) {
+    routines[r] = state.routines[r].map((ex) => {
+      const sets = Array.from({ length: weeks }, (_, k) => plannedSets(ex, k + 1 >= first && k + 1 <= last ? from : k + 1));
+      const before = Array.from({ length: weeks }, (_, k) => plannedSets(ex, k + 1));
+      if (sets.join() === before.join()) return ex;
+      changed.push({ routine: r, name: ex.name, before, after: sets });
+      return { ...ex, sets };
+    });
+  }
+  return { state: changed.length ? withRoutines(state, routines) : state, changed };
+}
+
 /**
  * Esercizi di UNA seduta: la giornata della scheda con le scelte fatte solo per oggi.
  * @param plan {skipped: {id: true}, swapped: {id: idSostituto}, added: [id], order: [id]} (tutto facoltativo)
