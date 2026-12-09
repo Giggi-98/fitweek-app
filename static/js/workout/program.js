@@ -50,6 +50,23 @@ export function routineChanges(list, original) {
 
 /** Nuovo stato con la giornata `routine` sostituita da `list`; gli esercizi usciti dalle giornate vanno in
  *  archivio, quelli rientrati ne escono. */
+export const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // 20 giornate, come `days.maxItems` del formato e `routines` in app/schemas.py
+/** Prima lettera libera per una giornata nuova, o null se ce ne sono già 20. */
+export const freeDayKey = (state) => [...DAY_KEYS].find((k) => !state.routines[k]) || null;
+
+/** Una seduta (di solito l'allenamento libero) diventa una giornata nuova del programma (piano §7.1, D-077): gli
+ *  esercizi nell'ordine della seduta, con le serie fatte (confermate, senza riscaldamento) uguali in ogni settimana.
+ *  Gli esercizi restano gli stessi (stesso id): lo storico continua. @returns {{state, key}} o null. */
+export function dayFromSession(state, exercises, sets, weeks) {
+  const key = freeDayKey(state);
+  const done = (id) => sets.filter((s) => s.exercise_id === id && s.completed && s.kind !== "warmup").length;
+  const list = exercises
+    .map((ex) => ({ ex: findExercise(state, ex.id), count: done(ex.id) }))
+    .filter((x) => x.ex && x.count)
+    .map(({ ex, count }) => ({ ...ex, sets: Array(weeks).fill(count) }));
+  return key && list.length ? { state: withRoutine(state, key, list), key } : null;
+}
+
 const withRoutine = (state, routine, list) => withRoutines(state, { ...state.routines, [routine]: list });
 function withRoutines(state, routines) {
   const active = new Set(Object.values(routines).flat().map((e) => e.id));

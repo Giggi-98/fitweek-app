@@ -390,13 +390,25 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('Passo del peso per esercizio (D-072): scelto dal menu, salvato, il + avanza di 5 kg', stepped === '35' && stepSaved === 5, JSON.stringify([stepped, stepSaved]));
     await page.click('[data-finish]');
     await page.waitForSelector('.hero.finish');
-    await page.click('[data-close-summary]');
     await saved();
     const free = (await api('/api/v1/workout-sessions?limit=5')).items.find((x) => x.routine === 'libero');
     check('Allenamento libero (D-071): seduta senza giornata, esercizio scelto, serie registrata e conclusa',
       /Allenamento libero/.test(head) && free?.status === 'done' && free.plan.day === 'Allenamento libero' && free.sets.some((x) => x.exercise_id === pickId && x.kg === 30 && x.completed),
       JSON.stringify(free && { status: free.status, plan: free.plan, sets: free.sets }));
     check('Allenamento libero: la giornata proposta oggi non cambia', (await api('/api/v1/today')).routine === todayBefore, todayBefore);
+    // D-077: dal riepilogo diventa una giornata nuova, con lo stesso esercizio e le serie fatte
+    const daysBefore = Object.keys((await api('/api/state')).data.routines);
+    await page.click('[data-save-as-day]');
+    await page.locator('#toast', { hasText: 'Salvato come' }).waitFor();
+    const after = await serverState((st) => Object.keys(st.routines).length > daysBefore.length);
+    const newKey = Object.keys(after.routines).find((k) => !daysBefore.includes(k));
+    check('Allenamento libero salvato come giornata (D-077): esercizio con il suo id e 1 serie fatta per settimana',
+      newKey && after.routines[newKey].length === 1 && after.routines[newKey][0].id === pickId && after.routines[newKey][0].sets.every((n) => n === 1),
+      JSON.stringify(newKey && after.routines[newKey]));
+    await page.click('[data-close-summary]');
+    // la giornata di prova si toglie, perché i passi seguenti contano sulle giornate di prima
+    await api('/api/state').then(async (st) => { delete st.data.routines[newKey]; await api('/api/state', 'PUT', st); });
+    await page.reload();
   }
 
   // §7.6: confronto tra le ultime 4 settimane e le 4 prima, in tabella (le sedute di prova di ottobre sono più vecchie)

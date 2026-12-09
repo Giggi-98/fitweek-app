@@ -3,10 +3,9 @@
 // convertirlo in un programma salvato (mai attivo) e convertire un programma in file.
 import { validate } from "../jsonschema.js";
 import { dayLabel, weeksOf } from "../constants.js";
-import { muscleOf, norm, plannedSets, restoreRevision, revisionChanges } from "./program.js";
+import { DAY_KEYS, muscleOf, norm, plannedSets, restoreRevision, revisionChanges } from "./program.js";
 import { FORMAT, MAX_FILE_CHARS, SCHEMA, SCHEMA_VERSION } from "./programformat.js";
 
-const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // 20 giornate, come `days.maxItems` e `routines` in app/schemas.py
 const MAX_SETS = 20; // serie per settimana, come Exercise.sets in app/schemas.py
 const REST = [15, 600]; // recupero ammesso, come Exercise.rest in app/schemas.py
 const MAX_CHECKS = 200; // come ProgramFileInfo.checks in app/schemas.py

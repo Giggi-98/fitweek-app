@@ -179,3 +179,22 @@ test("duplica: copia del programma in uso tra i salvati, stessi esercizi e id (s
   assert.notEqual(copy.routines, state.routines, "una copia vera, non lo stesso oggetto");
   assert.equal(out.programId, "p1");
 });
+
+test("allenamento libero salvato come giornata: ordine della seduta, serie fatte senza riscaldamento, stesso id (D-077)", async () => {
+  const { dayFromSession } = await import("../../static/js/workout/program.js");
+  const state = { routines: { A: [{ id: "a1", name: "Panca", reps: "8", sets: [3, 3] }] }, exerciseArchive: [{ id: "x9", name: "Curl", reps: "12", sets: [2, 2] }] };
+  const sets = [
+    { exercise_id: "a1", set_index: 1, completed: true, kind: "warmup" },
+    { exercise_id: "a1", set_index: 2, completed: true, kind: "normal" },
+    { exercise_id: "a1", set_index: 3, completed: false, kind: "normal" },
+    { exercise_id: "x9", set_index: 1, completed: true, kind: "drop" },
+    { exercise_id: "x9", set_index: 2, completed: true },
+    { exercise_id: "zz", set_index: 1, completed: false },
+  ];
+  const r = dayFromSession(state, [{ id: "x9" }, { id: "a1" }, { id: "zz" }], sets, 2);
+  assert.equal(r.key, "B");
+  assert.deepEqual(r.state.routines.B.map((e) => [e.id, e.sets]), [["x9", [2, 2]], ["a1", [1, 1]]]);
+  assert.deepEqual(r.state.routines.A, state.routines.A, "la giornata da cui viene l'esercizio non cambia");
+  assert.deepEqual(r.state.exerciseArchive, [], "l'esercizio archiviato torna nel programma");
+  assert.equal(dayFromSession(state, [{ id: "zz" }], sets, 2), null, "nessuna serie fatta: nessuna giornata");
+});

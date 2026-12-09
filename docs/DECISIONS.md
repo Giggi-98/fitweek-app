@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-077 — Allenamento libero salvato come giornata · Implementata (1.26.10, 2026-12-09, ottavo incremento di F5)
+
+**Contesto**: piano §7.1: "posso allenarmi senza aver creato una scheda; al termine posso salvarlo come modello". Rimandato in D-071.
+**Decisione**: nel riepilogo di un allenamento libero, "Salva come giornata del programma" aggiunge al programma in uso una giornata nuova (prima lettera libera, `freeDayKey`) con gli esercizi nell'ordine della seduta; ogni esercizio ha, in ogni settimana, tante serie quante quelle fatte (confermate, senza riscaldamento). Gli esercizi restano gli stessi (stesso id, come quando il selettore riusa un esercizio di un'altra giornata): lo storico continua; uno archiviato torna nel programma. Regola pura `dayFromSession` in `program.js`; `DAY_KEYS` ora sta solo lì.
+**Limiti**: ripetizioni e recupero restano quelli dell'esercizio, non quelli fatti nella seduta; il nome della giornata è quello predefinito ("Giorno D"), da cambiare in Programma; la seduta resta "Allenamento libero" nello storico. Con il calendario la giornata nuova non ha un giorno della settimana finché l'utente non lo sceglie.
+**Verifica**: JS (ordine, conteggio delle serie, giornata d'origine intatta, archivio, nessuna serie = nessuna giornata), e2e `program` (dal riepilogo, sul server).
+
 ## D-076 — L'obiettivo della serie dice da dove nasce e si può spegnere · Implementata (1.26.9, 2026-12-09, settimo incremento di F5)
 
 **Contesto**: piano §7.5: "ogni proposta deve spiegare l'effetto" e "separare la regola del programma dalla preferenza dell'utente". L'obiettivo della serie (progressione doppia, `setTarget`) diceva solo "eri in cima alle ripetizioni" o "una ripetizione in più", e compariva sempre.

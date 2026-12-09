@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, dayFromSession, findExercise, freeDayKey, moveExercise, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -432,6 +432,7 @@ function renderSummary(summary) {
       .join("")}</tbody></table></div>` : ""}
     <button class="btn primary xl full" data-close-summary>Fatto</button>
     <button class="btn ghost full" data-share-summary>${icon("arrow-up", "sm")}Condividi il riepilogo</button>
+    ${s.routine === FREE_ROUTINE && rows.length ? `<button class="btn ghost full" data-save-as-day>${icon("plus", "sm")}Salva come giornata del programma</button>` : ""}
   </section>`;
 }
 
@@ -817,10 +818,18 @@ function editProgram(t) {
 
 // ---- eventi (chiamati da main.js) --------------------------------------------------------
 // ---- giornate del programma (D-058): si aggiungono e, se vuote, si tolgono ----
-const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // il server accetta al massimo 20 giornate
+
+/** Allenamento libero → giornata nuova del programma in uso (D-077); il nome si cambia poi da Programma. */
+async function saveAsDay(session) {
+  const made = dayFromSession(app.state, exercisesOf(session), session.sets, weeksOf(app.state));
+  if (!made) return toast(freeDayKey(app.state) ? "Nessuna serie fatta da salvare" : "Hai già 20 giornate");
+  app.state = made.state;
+  await persistState();
+  toast(`Salvato come ${dayLabel(app.state, made.key)}: lo trovi in Palestra, tra le giornate del programma`);
+}
 
 async function addDay() {
-  const key = [...DAY_KEYS].find((k) => !app.state.routines[k]);
+  const key = freeDayKey(app.state);
   if (!key) return toast("Hai già 20 giornate"), false;
   app.state.routines[key] = [];
   ui.routine = key;
@@ -947,6 +956,7 @@ export async function onClick(t) {
     stopRest();
     return true;
   }
+  if (t.matches("[data-save-as-day]")) return saveAsDay(app.sessions.find((x) => x.id === ui.summary.id) || ui.summary), false;
   if (t.matches("[data-share-summary]")) return shareSummary(app.sessions.find((x) => x.id === ui.summary.id) || ui.summary), false;
   if (t.matches("[data-close-summary]")) {
     ui.summary = null;
