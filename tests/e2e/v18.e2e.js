@@ -30,6 +30,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await api('/api/v1/reminders/e2e-past/ack', 'PUT', { date: today, status: 'done' });
   await api('/api/v1/reminders/e2e-dinner', 'PUT', { weekday, time: '23:57', kind: 'custom', slot: null, action: 'none', title: 'Cena di prova', enabled: true });
   await api('/api/v1/reminders/e2e-late', 'PUT', { weekday, time: '23:59', kind: 'custom', action: 'none', title: 'Fine giornata', enabled: true });
+  // Dalle 23:57 alle 00:05 (ora di Roma) la giornata di prova non ha un "prima" e un "dopo": i controlli che dipendono
+  // dall'ora si saltano e i due promemoria serali si segnano fatti, così il loro popup non copre la pagina.
+  const clockNow = () => new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const lateNight = () => clockNow() >= '23:56' || clockNow() < '00:06';
+  const nearMidnight = lateNight();
+  if (nearMidnight) for (const id of ['e2e-dinner', 'e2e-late']) await api(`/api/v1/reminders/${id}/ack`, 'PUT', { date: today, status: 'done' });
   const yesterday = new Date(today + 'T12:00:00');
   yesterday.setDate(yesterday.getDate() - 1);
   const yIso = yesterday.toISOString().slice(0, 10);
@@ -47,13 +53,14 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     const nodes = [...document.querySelectorAll('.tl-item .tl-node')].map(y);
     return { items: nodes.length, first: nodes[0], second: nodes[1], now: y(document.querySelector('.tl-now-dot')), clock: document.querySelector('.tl-now-time').textContent, next: document.querySelector('[data-next-label]').textContent, fill: document.querySelector('.tl-fill').getBoundingClientRect().height };
   });
-  const nowClock = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const nowClock = clockNow();
   check('linea del tempo: tre eventi', tl.items === 3, String(tl.items));
-  // Il prossimo evento è alle 23:57: dalle 23:57 alle 00:05 (ora di Roma) non c'è un "prima" e un "dopo" da confrontare.
-  if (nowClock >= '23:57' || nowClock < '00:06') console.log(`SKIP puntatore tra l'evento passato e il prossimo — ore ${nowClock}, fuori dalla giornata di prova`);
-  else check('puntatore tra l\'evento passato e il prossimo', tl.now > tl.first && tl.now < tl.second, `${Math.round(tl.first)} < ${Math.round(tl.now)} < ${Math.round(tl.second)}`);
+  if (nearMidnight || lateNight()) console.log(`SKIP puntatore e prossimo evento — ore ${nowClock}, fuori dalla giornata di prova`);
+  else {
+    check('puntatore tra l\'evento passato e il prossimo', tl.now > tl.first && tl.now < tl.second, `${Math.round(tl.first)} < ${Math.round(tl.now)} < ${Math.round(tl.second)}`);
+    check('prossimo evento con conto alla rovescia', /^Cena di prova tra /.test(tl.next), tl.next);
+  }
   check('puntatore con l\'ora corrente', tl.clock === nowClock || Math.abs(Number(tl.clock.slice(3)) - Number(nowClock.slice(3))) <= 1, `${tl.clock} / ${nowClock}`);
-  check('prossimo evento con conto alla rovescia', /^Cena di prova tra /.test(tl.next), tl.next);
   check('binario riempito fino al puntatore', tl.fill > 0);
   await page.screenshot({ path: `${SHOTS}/v18-1-timeline.png` });
 
@@ -62,7 +69,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const legacy = await api('/api/backup');
   Object.assign(legacy.data.profile, { budget: 40, proteinTarget: 130, kcalTarget: 2100, proteinPowder: { name: 'Polvere', scoopG: 30, proteinG: 24, kcal: 120, source: 'label' } });
   await api('/api/v1/restore', 'POST', legacy);
-  await api('/api/v1/reminders/e2e-past/ack', 'PUT', { date: today, status: 'done' }); // il ripristino azzera le conferme
+  for (const id of ['e2e-past', ...(lateNight() ? ['e2e-dinner', 'e2e-late'] : [])]) await api(`/api/v1/reminders/${id}/ack`, 'PUT', { date: today, status: 'done' }); // il ripristino azzera le conferme
   await page.reload();
   await page.waitForSelector('#shell:not(.hidden)');
   await page.click('.topbar [data-view=settings]');
