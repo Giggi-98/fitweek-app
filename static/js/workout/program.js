@@ -150,6 +150,13 @@ export function activateProgram(state, next, newId, today) {
   return out;
 }
 
+/** Copia del programma in uso tra i programmi salvati (piano §7.1), per un nuovo ciclo o una variante. Gli esercizi
+ *  tengono gli stessi id: lo storico di un esercizio continua nella copia. Non è un programma importato. */
+export function duplicateProgram(state, newId, today) {
+  const { programFile: _f, ...copy } = structuredClone(currentProgram(state, newId, today));
+  return { ...state, programs: [...(state.programs || []), { ...copy, id: newId(), name: `${copy.name.slice(0, 52)} (copia)` }] };
+}
+
 /** Elimina un programma messo da parte; i suoi esercizi passano nell'archivio, così lo storico conserva i nomi. */
 export function dropProgram(state, id) {
   const gone = (state.programs || []).find((p) => p.id === id);

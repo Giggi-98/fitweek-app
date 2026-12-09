@@ -6,6 +6,16 @@ let pending = null; // l'ultimo avviso con un'azione, finché l'azione vale: { m
 
 /** Avviso in basso. C'è un solo riquadro: un avviso senza azione che arriva mentre un "Annulla" è ancora
  *  valido non lo porta via (FW-UX-001): mostra il proprio testo e, sotto, quello dell'azione con il suo pulsante. */
+/** Scarica un testo come file (webapp; nella WebView dell'app Android un download da Blob non funziona). */
+export function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function toast(message, { action, onAction, timeout = 4000 } = {}) {
   const node = $("#toast");
   const now = Date.now();

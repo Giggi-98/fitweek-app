@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-070 — Duplicare un programma e storico in CSV · Implementata (1.26.3, 2026-12-09, primo incremento di F5)
+
+**Contesto**: piano §7.1: "Programmi multipli: creo, duplico…" e "Portabilità: programma, storico CSV e backup completo hanno comandi diversi".
+**Decisione**: "Duplica" in Impostazioni → Programma copia il programma in uso tra i salvati (`duplicateProgram`): stesse giornate, esercizi **con gli stessi id** (lo storico di un esercizio continua nella copia, come per un nuovo ciclo), "(copia)" nel nome, senza `programFile`; la copia della scheda del PDF resta tale. "Storico in CSV" in Dati e accesso (`static/js/historycsv.js`, regola pura): una riga per serie delle sedute concluse (fino alle 500 più recenti), dalla più vecchia, con data, programma, giornata e nome dell'esercizio dalla fotografia della seduta (D-061), settimana, durata, tipo della serie, kg, ripetizioni, RIR, confermata; `;` come separatore, virgola decimale e BOM UTF-8 (Excel in italiano). Il testo dice che non è un backup. Il diario dell'app (D-067) registra un solo 401 per apertura: prima dell'accesso ogni lettura risponde 401.
+**Limiti**: la copia ha gli stessi id: due programmi che usano lo stesso esercizio ne condividono lo storico (voluto; per separarli si sostituisce l'esercizio). Il CSV si scarica solo dalla webapp (nella WebView di Android un download da Blob non funziona); senza rete usa le sedute già sul dispositivo (le 200 più recenti).
+**Verifica**: JS (`duplicateProgram`, `historyCsv`: solo concluse, ordine, nomi dalla fotografia, virgolette e virgola decimale; 401 una volta), e2e `program` (copia sul server; CSV scaricato con riscaldamento e serie normali).
+
 ## D-069 — Aggiornare il programma in uso da un file · Implementata (1.26.1, 2026-12-09, secondo incremento di F4)
 
 **Contesto**: piano §6.7: "Aggiorna programma esistente" è un percorso distinto dall'importazione, con confronto delle differenze e nuova revisione; importare non sovrascrive mai da solo.

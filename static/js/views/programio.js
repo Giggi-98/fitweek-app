@@ -2,7 +2,7 @@
 // (prompt con schema ed esempio dentro), anteprima prima di salvare, esportazione del programma. Le regole stanno
 // in workout/programfile.js; qui solo interfaccia. Un programma importato non diventa mai attivo da solo.
 import { app, loadAll, newProgramId, persistState } from "../store.js";
-import { openModal, toast } from "../ui.js";
+import { downloadFile, openModal, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { esc, isoDate } from "../util.js";
 import { programNameOf } from "../workout/program.js";
@@ -28,15 +28,6 @@ async function copyText(text) {
 }
 
 const copied = (what) => (p) => p.then(() => toast(`${what} copiato`), () => toast("Copia non riuscita: tieni premuto sul testo per copiarlo"));
-
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 const issueItem = (c) =>
   `<li><span>${esc(c.where || "Intero file")}</span><strong>${esc(c.message)}${c.original ? ` <small>«${esc(c.original)}»${c.page ? ` · pagina ${esc(c.page)}` : ""}</small>` : ""}</strong></li>`;
@@ -166,7 +157,7 @@ export function openExport(prog) {
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
-      if (t.dataset.m === "file") return download(name, text), false;
+      if (t.dataset.m === "file") return downloadFile(name, text, "application/json"), false;
       if (t.dataset.m === "copy") return copied("Programma")(copyText(text)), false;
       return false;
     },

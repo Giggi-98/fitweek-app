@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, withRevision } from "../../static/js/workout/program.js";
+import { duplicateProgram, findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, withRevision } from "../../static/js/workout/program.js";
 
 const ex = (id, name, extra = {}) => ({ id, name, reps: "8–10", sets: [3, 3, 4], video: "", ...extra });
 const ORIGINAL = [ex("a1", "Lat machine"), ex("a2", "Face pull"), ex("a3", "Military press")];
@@ -168,4 +168,14 @@ test("tornare a una versione: giornate e nomi di allora, la versione attuale res
   assert.deepEqual(archived(out).sort(), ["a2", "a3", "b1"]);
   assert.deepEqual(revisionsOf(out).map((r) => [r.savedAt, Object.keys(r.routines).join()]), [["2026-12-09", "A,B"], ["2026-12-01", "A"]]);
   assert.deepEqual(ids(restoreRevision(out, revisionsOf(out)[0], "2026-12-09", newId), "B"), ["b1"]); // il ritorno si annulla
+});
+
+test("duplica: copia del programma in uso tra i salvati, stessi esercizi e id (storico continuo), senza dati d'importazione", () => {
+  const state = { programId: "p1", programName: "Forza", routines: { A: [{ id: "a1", name: "Panca", reps: "8", sets: [3] }] }, dayNames: { A: "Spinta" }, programWeeks: 6, programFile: { fingerprint: "0123456789abcdef", importedAt: "2026-12-01", checks: [] }, programs: [] };
+  let n = 0;
+  const out = duplicateProgram(state, () => `n${++n}`, "2026-12-10");
+  const copy = out.programs[0];
+  assert.deepEqual([copy.name, copy.routines, copy.dayNames, copy.programWeeks, "programFile" in copy, copy.id === "p1"], ["Forza (copia)", state.routines, { A: "Spinta" }, 6, false, false]);
+  assert.notEqual(copy.routines, state.routines, "una copia vera, non lo stesso oggetto");
+  assert.equal(out.programId, "p1");
 });

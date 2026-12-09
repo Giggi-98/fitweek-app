@@ -311,6 +311,21 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       JSON.stringify(after.routines.A.map((e) => [e.id, e.name, e.sets])));
   }
 
+  // F5: duplicare il programma in uso; storico degli allenamenti in CSV (non un backup)
+  {
+    const name = (await api('/api/state')).data.programName;
+    await page.click('[data-program-duplicate]');
+    await saved();
+    const copy = (await api('/api/state')).data.programs.find((x) => x.name === `${name} (copia)`);
+    check('Duplica: copia del programma in uso tra i programmi, stessi esercizi', !!copy && JSON.stringify(copy.routines) === JSON.stringify((await api('/api/state')).data.routines), JSON.stringify(copy?.name));
+    await page.click('[data-tab=data]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-history-csv]')]);
+    const csv = require('fs').readFileSync(await dl.path(), 'utf8');
+    check('Storico in CSV: intestazione e serie delle sedute concluse, riscaldamento indicato',
+      /^﻿Data;Programma;Giornata/.test(csv) && /2026-10-05;.*;Lat machine;1;riscaldamento;20;12;/.test(csv) && /2026-10-12;.*;Lat machine;2;normale;40;10;;sì/.test(csv),
+      csv.split('\n').slice(0, 3).join(' | '));
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

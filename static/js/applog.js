@@ -78,8 +78,10 @@ export function initAppLog({ platform }) {
       log(level, "console", args.map(errorText).join(" "), args.map(stackOf).filter(Boolean).join("\n"));
     };
   }
+  let unauthorized = false; // prima dell'accesso ogni lettura risponde 401: basta la prima per apertura
   net.onFail = (method, path, status, message) => {
-    if (path === LOG_PATH) return;
+    if (path === LOG_PATH || (status === 401 && unauthorized)) return;
+    if (status === 401) unauthorized = true;
     log(status === 0 || status >= 500 ? "warn" : "info", "api", `${method} ${path.split("?")[0]} → ${status || "rete"}`, message || "");
   };
   setInterval(() => unsentCount() && sendLogs(), SEND_EVERY_MS);

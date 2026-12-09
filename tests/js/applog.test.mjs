@@ -53,4 +53,7 @@ test("console.error e richieste fallite finiscono nel diario", () => {
   net.onFail("PUT", "/api/state?x=1", 409, "Conflitto");
   assert.deepEqual([logEntries().at(-1).level, logEntries().at(-1).message], ["info", "PUT /api/state → 409"]);
   console.error({ a: 1, self: null, get loop() { return this; } }); // oggetto circolare: niente eccezione
+  net.onFail("GET", "/api/v1/today", 401);
+  net.onFail("GET", "/api/state", 401);
+  assert.equal(logEntries().filter((e) => e.message.endsWith("→ 401")).length, 1, "prima dell'accesso: un solo 401 per apertura");
 });

@@ -3,8 +3,9 @@ import { request } from "../api.js";
 import { logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
-import { EMPTY_PROGRAM, activateProgram, dropProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
+import { choices, downloadFile, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
+import { historyCsv } from "../historycsv.js";
+import { EMPTY_PROGRAM, activateProgram, dropProgram, duplicateProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
 import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid } from "../util.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
@@ -295,7 +296,7 @@ function programsBlock() {
     ${checksNote(app.state)}
     ${rows ? `<div class="list program-list">${rows}</div>` : ""}
     <p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."} Importa un programma da un file o dal PDF della tua scheda; esporta quello in uso per condividerlo.</p>
-    <div class="button-row"><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button><button type="button" class="btn" data-program-import>${icon("download", "sm")}Importa</button><button type="button" class="btn" data-program-export="" aria-label="Esporta il programma in uso">${icon("arrow-up", "sm")}Esporta</button></div>
+    <div class="button-row"><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button><button type="button" class="btn" data-program-duplicate>Duplica</button><button type="button" class="btn" data-program-import>${icon("download", "sm")}Importa</button><button type="button" class="btn" data-program-export="" aria-label="Esporta il programma in uso">${icon("arrow-up", "sm")}Esporta</button></div>
     ${versionsBlock()}`;
 }
 
@@ -353,7 +354,7 @@ export function render() {
       `${icon("download")}Backup`,
       standalone
         ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p>`
-        : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
+        : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><p class="subtle">Storico degli allenamenti, una riga per serie, da aprire in un foglio di calcolo. Non è un backup: non si può ripristinare.</p><button type="button" class="btn" data-history-csv>${icon("download", "sm")}Storico in CSV</button><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
     )}${notSentPanel()}${sessionPanel()}${appLogPanel()}${panel(
       `${icon("info")}Privacy`,
       `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div></div>`,
@@ -376,6 +377,18 @@ export async function onClick(t) {
     return true;
   }
   if (t.matches("[data-program-import]")) return openImport(), false;
+  if (t.matches("[data-history-csv]")) {
+    const all = await request("/api/v1/workout-sessions?status=done&limit=500").catch(() => ({ items: app.sessions }));
+    downloadFile(`fitweek-storico-${isoDate()}.csv`, historyCsv(app.state, all.items), "text/csv");
+    return false;
+  }
+  if (t.matches("[data-program-duplicate]")) {
+    if ((app.state.programs?.length || 0) >= 20) return toast("Hai già 20 programmi: eliminane uno per duplicare"), false;
+    app.state = duplicateProgram(app.state, newProgramId, isoDate());
+    await persistState();
+    toast(`Copia di «${programNameOf(app.state)}» tra i tuoi programmi`);
+    return true;
+  }
   if (t.dataset.programExport != null) {
     const p = t.dataset.programExport ? app.state.programs.find((x) => x.id === t.dataset.programExport) : { ...app.state, name: programNameOf(app.state) };
     return openExport(p), false;
