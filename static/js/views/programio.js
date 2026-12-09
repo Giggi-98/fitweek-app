@@ -2,7 +2,7 @@
 // (prompt con schema ed esempio dentro), anteprima prima di salvare, esportazione del programma. Le regole stanno
 // in workout/programfile.js; qui solo interfaccia. Un programma importato non diventa mai attivo da solo.
 import { app, loadAll, newProgramId, persistState } from "../store.js";
-import { downloadFile, openModal, toast } from "../ui.js";
+import { copyText, downloadFile, openModal, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { esc, isoDate } from "../util.js";
 import { programNameOf } from "../workout/program.js";
@@ -14,19 +14,6 @@ import { fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toPro
 const MAX_PROGRAMS = 20; // come AppState.programs in app/schemas.py
 
 /** Copia negli appunti. Sulla webapp in HTTP (rete di casa) `navigator.clipboard` non c'è: si usa la selezione. */
-async function copyText(text) {
-  if (globalThis.navigator?.clipboard && globalThis.isSecureContext) return navigator.clipboard.writeText(text);
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.className = "sr-only";
-  document.body.append(area);
-  area.select();
-  const ok = document.execCommand("copy");
-  area.remove();
-  if (!ok) throw new Error("copia non riuscita");
-}
-
 const copied = (what) => (p) => p.then(() => toast(`${what} copiato`), () => toast("Copia non riuscita: tieni premuto sul testo per copiarlo"));
 
 const issueItem = (c) =>

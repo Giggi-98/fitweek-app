@@ -17,6 +17,7 @@ import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
 import { archiveExercise, dayFromSession, findExercise, freeDayKey, groupRun, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { openImport } from "./programio.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -113,6 +114,16 @@ function goalLine(session, ex, ed, last, count) {
   return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${esc(why)}</small></span>
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
 }
+
+/** Programma vuoto (installazione nuova, D-058): i tre modi di cominciare (piano §13, "Scoperta"). Sparisce da sola
+ *  con il primo esercizio nel programma. */
+const firstSteps = () => `<section class="panel first-steps"><h3>${icon("list-checks")}Primi passi</h3>
+  <p class="subtle">Il programma è vuoto. Scegli da dove partire: puoi cambiare tutto dopo.</p>
+  <div class="summary-list">
+    <div class="summary-row"><i>${icon("plus", "sm")}</i><div><strong>Scrivi il tuo programma</strong><small>Esercizi, serie e ripetizioni della prima giornata; le altre si aggiungono da Modifica.</small></div><button type="button" class="btn small" data-add-ex>Aggiungi esercizi</button></div>
+    <div class="summary-row"><i>${icon("download", "sm")}</i><div><strong>Importa una scheda</strong><small>Un file FitWeek, o il PDF della tua scheda convertito con una chat a tua scelta: l'app ti dà il testo da usare.</small></div><button type="button" class="btn small" data-first-import>Importa</button></div>
+    <div class="summary-row"><i>${icon("dumbbell", "sm")}</i><div><strong>Allenati subito</strong><small>Allenamento libero: scegli gli esercizi in palestra; alla fine puoi salvarlo come giornata.</small></div><button type="button" class="btn small" data-start-free>Allenamento libero</button></div>
+  </div></section>`;
 
 // Superserie (D-078): esercizi vicini con lo stesso `group`.
 const joinedNext = (exs, i) => Boolean(exs[i]?.group && exs[i].group === exs[i + 1]?.group);
@@ -242,14 +253,14 @@ function renderStart() {
   ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
   ${t.program_over ? programEndNote(t) : ""}
   ${missedNote(t)}
-  <div class="field-row free-start"><p class="subtle">Oggi senza programma? Scegli tu gli esercizi, uno alla volta.</p><button type="button" class="btn" data-start-free>${icon("dumbbell", "sm")}Allenamento libero</button></div>
+  ${Object.values(app.state.routines).every((l) => !l.length) ? firstSteps() : `<div class="field-row free-start"><p class="subtle">Oggi senza programma? Scegli tu gli esercizi, uno alla volta.</p><button type="button" class="btn" data-start-free>${icon("dumbbell", "sm")}Allenamento libero</button></div>`}
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
     ${choices(Object.keys(app.state.routines).map((r) => [r, dayLabel(app.state, r), null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
     <div class="chips scroll week-chips" role="group" aria-label="Settimana">${Array.from({ length: weeksOf(app.state) }, (_, i) => i + 1)
       .map((w) => `<button class="chip ${w === week ? "active" : ""} ${w === t.program_week ? "current" : ""}" data-pick-week="${w}">W${w}</button>`)
       .join("")}</div>
-    <div class="sticky-cta"><button class="btn primary xl full glow" data-start>${icon("play")}Inizia ${esc(dayLabel(app.state, routine))} · W${week}</button></div>
+    <div class="sticky-cta"><button class="btn primary xl full glow" data-start ${exs.length ? "" : "disabled"}>${icon("play")}${exs.length ? `Inizia ${esc(dayLabel(app.state, routine))} · W${week}` : `${esc(dayLabel(app.state, routine))} non ha esercizi`}</button></div>
   </div>
   ${programPanel(routine, week, exs, prev, info)}
   </div>`;
@@ -942,6 +953,7 @@ export async function onClick(t) {
   if (t.dataset.unskip) return changePlan((plan) => delete plan.skipped[t.dataset.unskip]), true;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
+  if (t.matches("[data-first-import]")) return openImport(), false;
   if (t.dataset.editEx || t.dataset.moveEx || t.dataset.linkEx || t.matches("[data-add-ex], [data-restore-routine]")) return editProgram(t);
   if (t.dataset.toggleEx) {
     const id = t.dataset.toggleEx;

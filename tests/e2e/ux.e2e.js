@@ -383,14 +383,29 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.fill('#day-name', 'Spinta');
     await page.click('#day-name-form button[type=submit]');
     await saved();
-    const named = [(await api('/api/state')).data.dayNames, (await page.textContent('[data-pick-routine=A]')).trim(), /Inizia Spinta/.test(await page.textContent('[data-start]'))];
+    const named = [(await api('/api/state')).data.dayNames, (await page.textContent('[data-pick-routine=A]')).trim(), /Spinta non ha esercizi/.test(await page.textContent('[data-start]'))];
     check('Nome della giornata: salvato e mostrato al posto della lettera', same(named, [{ A: 'Spinta' }, 'Spinta', true]), JSON.stringify(named));
+    // §13: programma vuoto: "Primi passi" con i tre modi di cominciare; nessuna seduta vuota da avviare
+    await page.click('[data-edit-program]');
+    const steps = await page.locator('.first-steps [data-add-ex], .first-steps [data-first-import], .first-steps [data-start-free]').count();
+    const startOff = await page.locator('[data-start]').isDisabled();
+    await page.screenshot({ path: `${SHOTS}/ux-first-steps.png`, fullPage: true });
+    await page.click('.first-steps [data-first-import]');
+    const importOpen = await page.locator('#modal', { hasText: 'Copia il prompt' }).isVisible();
+    await page.click('#modal [data-m=close]');
+    check('Primi passi (§13): con il programma vuoto tre modi di cominciare, importazione raggiungibile, "Inizia" spento',
+      steps === 3 && startOff && importOpen, JSON.stringify({ steps, startOff, importOpen }));
     // D-061: avviando la seduta il server riceve la fotografia del programma (nome del programma e della giornata)
+    await api('/api/state').then(async (x) => { x.data.routines.A = [{ id: 'n-squat', name: 'Squat', reps: '5', sets: [3] }]; await api('/api/state', 'PUT', x); });
+    await page.reload();
+    await page.waitForSelector('[data-start]:not([disabled])');
+    const firstGone = await page.locator('.first-steps').count() === 0;
     await page.click('[data-start]');
     await saved();
     const plan = (await api('/api/v1/today')).active_session?.plan;
     const inUse = (await api('/api/state')).data.programName; // il programma in uso, rimasto dal passo "Più programmi"
-    check('Seduta avviata: fotografia del programma salvata', same(plan, { program: inUse, day: 'Spinta', exercises: [] }) && !!inUse, JSON.stringify([plan, inUse]));
+    check('Seduta avviata: fotografia del programma salvata; "Primi passi" sparisce con il primo esercizio',
+      firstGone && same(plan, { program: inUse, day: 'Spinta', exercises: [{ id: 'n-squat', name: 'Squat', reps: '5', sets: 3, rest: null, muscle: '' }] }) && !!inUse, JSON.stringify([firstGone, plan, inUse]));
     check('Installazione nuova: nessun dato dell\'autore in Palestra, giornate aggiunte e tolte', authorBits === 0 && /Nessun esercizio/.test(view) && same(days, ['A', 'B']) && same(after, ['A']), JSON.stringify([authorBits, days, after]));
   }
 
@@ -414,6 +429,14 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('Diario dell\'app (D-067): voce inviata al server con versione e piattaforma, avvio registrato, visibile in Impostazioni',
       sent && onServer?.platform === 'web' && onServer.detail === 'pila finta' && /^\d+\.\d+\.\d+$/.test(onServer.app_version) && started && /prova del diario/.test(panelText),
       JSON.stringify([sent, onServer, started]));
+    // §13: diagnostica da copiare (appunti simulati: il testo copiato si legge dalla pagina)
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } }));
+    await page.click('[data-applog-copy]');
+    await page.locator('#toast', { hasText: 'Diagnostica copiata' }).waitFor();
+    const copied = await page.evaluate(() => window.__copied || '');
+    check('Copia diagnostica (§13): versione, server, stato dei dati e ultimi eventi, senza i dettagli',
+      /^FitWeek \d+\.\d+\.\d+ · web\nServer: stessa origine · \d+\.\d+\.\d+/.test(copied) && /Modifiche in attesa: 0/.test(copied) && /prova del diario/.test(copied) && !/pila finta/.test(copied),
+      copied.slice(0, 300));
   }
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));

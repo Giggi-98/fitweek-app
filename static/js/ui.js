@@ -176,3 +176,18 @@ export function initModal() {
   });
   dlg.addEventListener("cancel", () => (modalHandler = null));
 }
+
+/** Copia un testo negli appunti. Sulla webapp in HTTP (rete locale) l'API degli appunti non c'è: si copia da un
+ *  campo nascosto. Rifiuta se il browser non copia. */
+export async function copyText(text) {
+  if (globalThis.navigator?.clipboard && globalThis.isSecureContext) return navigator.clipboard.writeText(text);
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.className = "sr-only";
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("copia non riuscita");
+}

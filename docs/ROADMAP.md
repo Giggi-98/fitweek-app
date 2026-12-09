@@ -14,7 +14,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | F4 | Import/export programmi (`fitweek.program`), kit per la chat | 🔄 incrementi 1–2 (1.26.0–1.26.1): formato v1, kit per la chat, importatore con anteprima, export, aggiornamento del programma in uso con le differenze; manca la correzione dei punti dentro l'anteprima |
 | F5 | Allenamento potenziato | 🔄 incrementi 1–10 (1.26.3–1.26.13): duplicare un programma, storico in CSV, allenamento libero, passo del peso per esercizio, confronto tra periodi, istruzioni del programma per esercizio, precedente del movimento o della stessa giornata, obiettivo della serie spiegato e disattivabile, allenamento libero salvato come giornata, superserie, vibrazione e schermo acceso come preferenze |
 | F6 | Server facoltativo e sincronizzazione | ⬜ |
-| F7 | Preparazione alla distribuzione | ⬜ |
+| F7 | Preparazione alla distribuzione | 🔄 incremento 1 (1.27.0): installazione generica, privacy, recupero dei dati, diagnostica da copiare, primi passi |
 | F8 | Progetto e implementazione grafica | ⬜ |
 
 ### Incrementi
@@ -63,6 +63,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-09 | F5.9 (1.26.11): superserie: esercizi vicini legati nell'editor della giornata; in seduta si alternano senza recupero, il recupero parte dopo l'ultimo (D-078) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 177); e2e `program` 51 PASS (1 nuovo) |
 | 2026-12-09 | Correzione (1.26.12): l'app autonoma leggeva la versione del server all'avvio con `request`, che la salvava nella copia locale: dopo l'uscita restava `fitweek.cache.v1:/api/health` (regressione della 1.25.9, D-067). Ora `serverHealth()` la legge senza copia | corretto, verificato automaticamente; non rilasciato | e2e `standalone` fallito prima (chiave rimasta dopo l'uscita), 18 PASS dopo; giro completo `scripts/e2e.sh` del 2026-12-09: 293 PASS, gli unici altri FAIL erano controlli nuovi lanciati sul codice vecchio, poi passati |
 | 2026-12-09 | F5.10 (1.26.13): vibrazione e schermo acceso in seduta si possono spegnere nelle preferenze (D-079) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 178 con `prefs.test.mjs`); e2e `program` 52 PASS (Wake Lock simulato) |
+| 2026-12-09 | F7.1 (1.27.0): `docs/INSTALL.md`, `docs/PRIVACY.md`, `docs/RECOVERY.md`; "Copia diagnostica" nel diario dell'app; "Primi passi" con il programma vuoto e "Inizia" spento senza esercizi (D-080) | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 163, JS 179); e2e `ux` 38 PASS (2 nuovi, 1 aggiornato), `standalone` 18 PASS; schermata a 390 px guardata |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

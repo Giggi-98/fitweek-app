@@ -32,6 +32,21 @@ export function log(level, source, message, detail = "", at = new Date().toISOSt
 }
 
 export const logEntries = () => entries;
+
+/** Testo di diagnostica da incollare in una richiesta di aiuto (piano §13): versioni, stato dei dati e ultimi eventi.
+ *  Niente dettagli (pile di chiamate, user agent completo), indirizzo del server senza credenziali. */
+export function diagnosticText(given, list = entries, limit = 40) {
+  const info = { ...context, ...given };
+  const host = (url) => String(url || "").replace(/\/\/[^/@]*@/, "//");
+  const head = [
+    `FitWeek ${info.version || "?"} · ${info.platform || "?"}`,
+    `Server: ${host(info.server) || "stessa origine"} · ${info.serverVersion || "versione non nota"}`,
+    `Modifiche in attesa: ${info.pending ?? 0} · rifiutate: ${info.rejected ?? 0}`,
+    `Generato: ${info.at || new Date().toISOString()}`,
+  ];
+  const lines = list.slice(-limit).map((e) => `${e.at} ${e.level} ${e.source} ${e.message}${e.count > 1 ? ` ×${e.count}` : ""}`);
+  return [...head, "", `Ultimi eventi (${lines.length}):`, ...lines].join("\n");
+}
 export const unsentCount = () => entries.filter((e) => !e.sent).length;
 
 /** Manda le voci non ancora inviate. @returns true se non resta nulla da mandare */

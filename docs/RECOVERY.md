@@ -1,0 +1,48 @@
+# Recuperare i dati — FitWeek
+
+Cosa fare per cambiare telefono, mettere al sicuro i dati, ripristinarli e scollegare un dispositivo (piano §13, F7).
+Descrive la versione 1.27.0, in cui il server è ancora necessario (l'archivio solo sul telefono è F2).
+
+## Le tre esportazioni
+
+| Cosa | Dove | Serve a | Non è |
+|---|---|---|---|
+| **Backup completo** (JSON, `fitweek-backup-v5`) | Webapp: Impostazioni → Dati e accesso → Scarica backup | Ripristinare tutto: programmi, sedute e serie, pesate, sonno, note, promemoria, dati dall'orologio | Un file da leggere a mano |
+| **Programma** (`fitweek.program`, JSON) | Impostazioni → Programma → Esporta | Passare un programma a un'altra installazione o a una chat | Lo storico |
+| **Storico in CSV** (una riga per serie) | Impostazioni → Dati e accesso → Storico in CSV | Leggere i dati in un foglio di calcolo | Un backup: non si ripristina (D-070) |
+
+Il server fa anche un backup ogni notte e uno prima di ogni migrazione (`/opt/backups/fitweek/`). Per una copia fuori
+dal disco del server: `OFFSITE_DEST=/percorso scripts/backup-offsite.sh` (cifrata, con prova di decifratura).
+
+## Cambiare telefono
+
+1. Sul telefono vecchio apri Impostazioni → Dati e accesso: se ci sono "Modifiche non inviate", aspetta che partano
+   (o tocca l'indicatore in alto → "Invia ora"). Finché sono lì, esistono solo su quel telefono.
+2. Sul telefono nuovo apri FitWeek dal browser, accedi, e in Impostazioni → App Android scarica l'APK.
+3. Installa l'app, scrivi l'indirizzo del server e la password: i dati arrivano dal server.
+4. Sul telefono vecchio esci (Impostazioni → Dati e accesso → Esci): la sessione viene revocata e i dati del
+   dispositivo vengono eliminati.
+
+## Ripristinare un backup
+
+Webapp: Impostazioni → Dati e accesso → scegli il file e conferma. Prima della conferma l'app dice cosa viene
+sostituito e cosa resta: un backup sostituisce solo le parti che contiene (matrice in `docs/API.md`, "API 1.10.5").
+Un file non valido viene rifiutato senza cambiare nulla. Dall'app Android il ripristino non c'è: si fa dal browser.
+
+Dal server (amministratore): `scripts/restore.sh` con un file di `/opt/backups/fitweek/`.
+
+## Uscire o scollegare un dispositivo
+
+- **Esci** (Impostazioni → Dati e accesso): elimina dal dispositivo token, copia dei dati e coda. Se restano modifiche
+  non inviate chiede prima conferma; se il server non revoca la sessione o il telefono non conferma l'eliminazione del
+  token, lo dice e non dà l'uscita per riuscita (D-028, D-031, D-032).
+- **Sessioni attive** (Impostazioni → Dati e accesso): elenco dei dispositivi collegati; da qui ne revochi uno, per
+  esempio un telefono perso.
+
+## Se qualcosa va storto
+
+- Impostazioni → Dati e accesso → Diario dell'app: errori e richieste fallite di quel dispositivo (vanno anche al
+  server, `scripts/app-logs.sh`).
+- "Modifiche non inviate": le modifiche che il server ha rifiutato restano lì, non vengono buttate.
+- Se il server non risponde all'avvio dell'app compare "Lavora offline": si usa la copia sul telefono e le modifiche
+  partono quando il server torna.

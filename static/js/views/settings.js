@@ -1,14 +1,14 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
-import { request } from "../api.js";
-import { logEntries, sendLogs, unsentCount } from "../applog.js";
+import { request, serverHealth } from "../api.js";
+import { diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, downloadFile, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
+import { choices, copyText, downloadFile, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
 import { historyCsv } from "../historycsv.js";
 import { EMPTY_PROGRAM, activateProgram, dropProgram, duplicateProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
 import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid } from "../util.js";
-import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
+import { dropRejected, enqueue, flush, pendingCount, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
 import { checksNote, openExport, openImport } from "./programio.js";
@@ -322,7 +322,8 @@ function appLogPanel() {
     `${icon("list-checks")}Diario dell'app`,
     `<p class="subtle">Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va. Niente password né dati dei tuoi allenamenti.</p>
     ${rows ? `<div class="summary-list app-log">${rows}</div>` : '<p class="subtle">Ancora nulla.</p>'}
-    <div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>`,
+    <div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>
+    <div class="field-row"><p class="subtle">Per chiedere aiuto: versioni, stato dei dati e ultimi eventi, senza password né allenamenti.</p><button type="button" class="btn ghost" data-applog-copy>Copia diagnostica</button></div>`,
   );
 }
 
@@ -446,6 +447,12 @@ export async function onClick(t) {
     await importHealth({ force: true });
     toast(healthStatus.error ? `Importazione non riuscita: ${healthStatus.error}` : healthStatus.imported ? `${healthStatus.imported} valori importati` : "Nessun dato nuovo");
     return false; // il riquadro si ridisegna con "fitweek:health-status"
+  }
+  if (t.matches("[data-applog-copy]")) {
+    const health = await serverHealth().catch(() => null);
+    const text = diagnosticText({ server: standalone ? serverUrl() : "", serverVersion: health?.version, pending: pendingCount(), rejected: rejected().length });
+    copyText(text).then(() => toast("Diagnostica copiata"), () => toast("Copia non riuscita"));
+    return false;
   }
   if (t.matches("[data-applog-send]")) {
     toast((await sendLogs()) ? "Diario inviato" : "Invio non riuscito: riprovo da solo");
