@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-087 — Bozza dell'editor dell'esercizio; uscita che cancella anche le scelte di oggi · Implementata (1.27.7, 2026-12-09, F3)
+
+**Contesto**: piano §5.2 ("bozze salvate: uscire dall'editor non perde mezz'ora di lavoro"). Ogni modifica al programma si salva già subito, ma l'editor dell'esercizio è una finestra: un tocco sullo sfondo o il tasto indietro la chiudeva perdendo quello che era scritto. Verificando l'uscita è emerso che `fitweek.workoutEdits.v1` (scelte "solo per oggi") restava sul dispositivo dopo "Esci".
+**Decisione**: a ogni tasto l'editor salva i campi in `fitweek.exerciseDraft.v1` (una sola bozza: giornata, esercizio, valori). Chiusa per sbaglio, la bozza resta: riaprendo lo stesso esercizio i campi tornano con "Scarta", e il pannello del programma mostra "Modifiche non salvate" con "Riprendi" / "Scarta" (vale anche per un esercizio nuovo). "Annulla", "Salva" riuscito e le altre azioni della finestra la tolgono. `clearLocalState` (uscita) cancella la bozza e le scelte di oggi.
+**Limiti**: la bozza è sul dispositivo, non va al server né agli altri dispositivi; una sola alla volta (la nuova sostituisce la vecchia).
+**Verifica**: e2e `program` (chiusa con Esc, avviso, "Riprendi" con i campi, "Annulla" toglie, nulla salvato sul server; schermata guardata a 390 px), e2e `standalone` (l'uscita cancella bozza e scelte di oggi: fallito prima della correzione, passa dopo).
+
 ## D-086 — Ordine delle giornate · Implementata (1.27.6, 2026-12-09, F3)
 
 **Contesto**: piano §5.2 ("giornate con nomi liberi e ordine modificabile"). L'ordine delle chiavi di `routines` decide già la rotazione libera (`nextInRotation` / `next_in_rotation`) e l'ordine delle scelte, ma non si poteva cambiare.

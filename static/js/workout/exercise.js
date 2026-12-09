@@ -7,7 +7,7 @@ import { dayLabel, isAuthorProgram, weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
-import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, uid } from "../util.js";
+import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, storage, uid } from "../util.js";
 import { exerciseSessions } from "./calc.js";
 import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
@@ -119,17 +119,38 @@ export function openExercisePage(id, routine = null) {
 const exerciseName = (id) => findExercise(app.state, id)?.name || planExercise(app.sessions, id)?.name || id;
 
 // ---- editor dell'esercizio -------------------------------------------------------------------
+/** Bozza dell'editor (piano §5.2, D-087): i campi scritti e non salvati restano sul dispositivo se la finestra
+ *  si chiude per sbaglio (sfondo, indietro); "Annulla", "Salva" e le altre azioni la tolgono. Una sola bozza. */
+export const DRAFT_KEY = "fitweek.exerciseDraft.v1";
+export const exerciseDraft = () => storage.get(DRAFT_KEY, null);
+export const dropDraft = () => storage.remove(DRAFT_KEY);
+
+const readForm = () => ({
+  name: $("#xe-name").value.trim(),
+  reps: $("#xe-reps").value.trim(),
+  rest: Number($("#xe-rest").value) || null,
+  weeks: $$("[data-week]").map((i) => i.value),
+  muscle: $("#xe-muscle").value,
+  video: $("#xe-video").value.trim(),
+  notes: $("#xe-notes").value.trim(),
+});
+
 /** @param ex esercizio da modificare, oppure uno nuovo non ancora in scheda (verrà aggiunto in fondo) */
-export function openExerciseEditor(routine, ex) {
+export function openExerciseEditor(routine, given) {
+  const draft = exerciseDraft();
+  const resumed = draft?.routine === routine && draft.ex?.id === given.id ? draft.values : null;
+  const ex = resumed ? { ...given, ...resumed, sets: resumed.weeks } : given;
   const list = app.state.routines[routine];
   const inRoutine = list.some((e) => e.id === ex.id);
   const fromPdf = originalProgram()?.[routine]?.find((e) => e.id === ex.id) || null;
-  const sets = Array.from({ length: weeksOf(app.state) }, (_, w) => plannedSets(ex, w + 1));
+  const sets = resumed ? resumed.weeks : Array.from({ length: weeksOf(app.state) }, (_, w) => plannedSets(ex, w + 1));
   const field = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
   const option = (value, label, selected) => `<option value="${esc(value)}" ${selected ? "selected" : ""}>${esc(label)}</option>`;
   openModal(
     `<h2 id="modal-title">${inRoutine ? "Modifica esercizio" : "Nuovo esercizio"}</h2>
     <p class="subtle">${esc(dayLabel(app.state, routine))}. Vale dalle prossime sedute: quelle già fatte non cambiano.${ex.of ? ` Un'altra volta di ${esc(exerciseName(ex.of))}: serie e storico restano separati.` : ""}</p>
+    ${resumed ? `<div class="inline-note">${icon("info")}<div>Ho ripreso le modifiche non salvate.</div><button type="button" class="btn small" data-m="discard">Scarta</button></div>` : ""}
+    <div id="xe-form">
     ${field("xe-name", "Nome", `<input id="xe-name" maxlength="120" value="${esc(ex.name)}">`)}
     <div class="form-grid two">
       ${field("xe-reps", "Ripetizioni", `<input id="xe-reps" maxlength="20" value="${esc(ex.reps)}" placeholder="es. 8–10">`)}
@@ -143,6 +164,7 @@ export function openExerciseEditor(routine, ex) {
       ${field("xe-video", "Video (link https)", `<input id="xe-video" inputmode="url" maxlength="300" value="${esc(ex.video || "")}" placeholder="https://…">`)}
     </div>
     ${field("xe-notes", "Istruzioni del programma", `<textarea id="xe-notes" maxlength="500" rows="2" placeholder="Come scritto nella scheda: tecnica, tempo, presa…">${esc(ex.notes || "")}</textarea>`)}
+    </div>
     <button type="button" class="btn primary xl full" data-m="save">${icon("check")}${inRoutine ? "Salva" : `Aggiungi a ${esc(dayLabel(app.state, routine))}`}</button>
     <div class="modal-secondary">
       ${inRoutine ? '<button type="button" data-m="replace">Sostituisci</button><button type="button" data-m="remove">Rimuovi</button>' : ""}
@@ -151,37 +173,44 @@ export function openExerciseEditor(routine, ex) {
     </div>`,
     (t) => {
       const m = t.dataset.m;
+      if (m && m !== "save") dropDraft(); // ogni scelta esplicita chiude la bozza; "Salva" solo se riesce
       if (m === "close") return true;
+      if (m === "discard") return openExerciseEditor(routine, given), false;
       if (m === "restore") return commit(saveExercise(app.state, routine, { ...fromPdf }), "Esercizio riportato a quello del PDF"), true;
       if (m === "remove") {
-        const index = list.findIndex((e) => e.id === ex.id);
-        app.state = removeExercise(app.state, routine, ex.id);
+        const index = list.findIndex((e) => e.id === given.id);
+        app.state = removeExercise(app.state, routine, given.id);
         persistState();
         app.render();
-        removalToast(`${ex.name} tolto da ${dayLabel(app.state, routine)}`, () => (app.state = insertExercise(app.state, routine, ex, index)), () => (persistState(), app.render()));
+        removalToast(`${given.name} tolto da ${dayLabel(app.state, routine)}`, () => (app.state = insertExercise(app.state, routine, given, index)), () => (persistState(), app.render()));
         return true;
       }
       if (m === "replace") {
         openPicker({
-          title: `Sostituisci ${ex.name}`, hint: `Prende il suo posto in ${dayLabel(app.state, routine)}. ${ex.name} resta nello storico e si può riprendere.`,
+          title: `Sostituisci ${given.name}`, hint: `Prende il suo posto in ${dayLabel(app.state, routine)}. ${given.name} resta nello storico e si può riprendere.`,
           exclude: list.map((e) => e.id),
-          onPick: (picked, isNew) => (isNew ? (openExerciseEditor(routine, { ...picked, replaces: ex.id }), true) : (commit(replaceExercise(app.state, routine, ex.id, picked), `${picked.name} al posto di ${ex.name}`), false)),
+          onPick: (picked, isNew) => (isNew ? (openExerciseEditor(routine, { ...picked, replaces: given.id }), true) : (commit(replaceExercise(app.state, routine, given.id, picked), `${picked.name} al posto di ${given.name}`), false)),
         });
         return false;
       }
       if (m !== "save") return false;
-      const name = $("#xe-name").value.trim();
-      const weeks = $$("[data-week]").map((i) => Number.parseInt(i.value, 10));
-      const video = $("#xe-video").value.trim();
+      const form = readForm();
+      const { name, video } = form;
+      const weeks = form.weeks.map((v) => Number.parseInt(v, 10));
       if (!name) return toast("Scrivi il nome dell'esercizio"), false;
       if (weeks.some((n) => !(n >= 0 && n <= 20))) return toast("Le serie per settimana vanno da 0 a 20"), false;
       if (video && !safeUrl(video)) return toast("Il video deve essere un link https://"), false;
-      const { replaces, ...rest } = ex;
-      const saved = { ...rest, name, reps: $("#xe-reps").value.trim(), sets: weeks, video, rest: Number($("#xe-rest").value) || null, muscle: $("#xe-muscle").value, notes: $("#xe-notes").value.trim() };
+      const { replaces, ...rest } = given;
+      const saved = { ...rest, name, reps: form.reps, sets: weeks, video, rest: form.rest, muscle: form.muscle, notes: form.notes };
+      dropDraft();
       commit(replaces ? replaceExercise(app.state, routine, replaces, saved) : saveExercise(app.state, routine, saved), inRoutine ? "Esercizio aggiornato" : `${name} aggiunto a ${dayLabel(app.state, routine)}`);
       return true;
     },
   );
+  const keep = () => storage.set(DRAFT_KEY, { routine, ex: given, values: readForm() });
+  $("#xe-form").addEventListener("input", keep);
+  $("#xe-form").addEventListener("change", keep);
+  $("#modal").addEventListener("close", () => app.render(), { once: true }); // "Riprendi" compare o sparisce subito
 }
 
 // ---- scelta di un esercizio ------------------------------------------------------------------

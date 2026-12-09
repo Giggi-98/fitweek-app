@@ -102,6 +102,29 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   check('Annulla: l\'esercizio torna al suo posto', st.routines.A[6].id === 'a7' && !st.exerciseArchive.some((e) => e.id === 'a7'), st.routines.A.map((e) => e.id).join());
   await page.screenshot({ path: `${SHOTS}/v113-3-modifica.png`, fullPage: true });
 
+  // D-087: bozza dell'editor. Chiusa per sbaglio (Esc / indietro) resta; "Riprendi" la rimette; "Annulla" la toglie
+  {
+    const name0 = (await state()).routines.A.find((e) => e.id === 'a4').name;
+    await page.click('[data-edit-ex=a4]');
+    await page.fill('#xe-name', 'Bozza di prova');
+    await page.fill('#xe-reps', '12');
+    await page.keyboard.press('Escape');
+    await closed();
+    await page.locator('[data-draft=resume]').waitFor();
+    await page.evaluate(() => document.querySelector('#program-panel').scrollIntoView());
+    await page.screenshot({ path: `${SHOTS}/v127-bozza.png` });
+    await page.click('[data-draft=resume]');
+    await page.waitForSelector('#xe-name');
+    const back = await page.evaluate(() => [document.querySelector('#xe-name').value, document.querySelector('#xe-reps').value, Boolean(document.querySelector('#modal [data-m=discard]'))]);
+    await page.click('#modal [data-m=close]');
+    await closed();
+    const left = await page.locator('[data-draft]').count();
+    const stored = await page.evaluate(() => localStorage.getItem('fitweek.exerciseDraft.v1'));
+    check('Bozza dell\'editor (D-087): chiusa per sbaglio resta, "Riprendi" la rimette, "Annulla" la toglie; nulla salvato',
+      back[0] === 'Bozza di prova' && back[1] === '12' && back[2] && left === 0 && stored === null && (await state()).routines.A.find((e) => e.id === 'a4').name === name0,
+      JSON.stringify({ back, left, stored }));
+  }
+
   // 4. Ripristino dal PDF: la giornata torna quella verificata, l'esercizio creato resta tra i tuoi
   await page.click('[data-restore-routine]');
   await saved();

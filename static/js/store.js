@@ -320,6 +320,8 @@ export function clearLocalState() {
   confirmed = mirror = null;
   storage.remove(STATE_PENDING);
   storage.remove(STATE_REJECTED);
+  // scelte "solo per oggi" (views/training.js) e bozza dell'editor (workout/exercise.js): parti del programma
+  for (const key of ["fitweek.workoutEdits.v1", "fitweek.exerciseDraft.v1"]) storage.remove(key);
 }
 
 export { reloadState };

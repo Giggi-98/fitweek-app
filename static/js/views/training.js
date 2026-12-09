@@ -10,7 +10,7 @@ import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid 
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
 import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, isWork, previousFor, repRange, setRecords, setTarget } from "../workout/calc.js";
-import { newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
+import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
@@ -286,6 +286,7 @@ function programPanel(routine, week, exs, prev, info) {
     .join("");
   return `<section class="panel" id="program-panel">
     <div class="panel-head"><h3>${icon("notebook-pen")}Programma</h3><div class="panel-actions">${!ui.editing && !standalone && isAuthorProgram(app.state) ? `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">PDF ${icon("arrow-right", "sm")}</a>` : ""}<button type="button" class="btn small ${ui.editing ? "primary" : ""}" data-edit-program aria-pressed="${ui.editing}">${ui.editing ? "Fine" : `${icon("pencil", "sm")}Modifica`}</button></div></div>
+    ${draftNote(routine)}
     ${diff?.modified ? `<p class="subtle">Scheda diversa da quella del PDF${diff.removed.length ? `: ${diff.removed.length === 1 ? "tolto" : "tolti"} ${esc(diff.removed.map((e) => e.name).join(", "))}` : ""}.</p>` : ""}
     <div class="ex-preview">
       ${lines || '<p class="subtle">Nessun esercizio in questa giornata.</p>'}
@@ -861,6 +862,13 @@ async function saveAsDay(session) {
   toast(`Salvato come ${dayLabel(app.state, made.key)}: lo trovi in Palestra, tra le giornate del programma`);
 }
 
+/** Bozza dell'editor rimasta da una finestra chiusa per sbaglio (D-087). */
+function draftNote(routine) {
+  const d = exerciseDraft();
+  if (d?.routine !== routine || !d.ex) return "";
+  return `<div class="inline-note">${icon("notebook-pen")}<div><strong>Modifiche non salvate</strong>${esc(d.values?.name || d.ex.name || "Esercizio senza nome")}, ${esc(dayLabel(app.state, routine))}<div class="button-row"><button type="button" class="btn small primary" data-draft="resume">Riprendi</button><button type="button" class="btn small" data-draft="drop">Scarta</button></div></div></div>`;
+}
+
 /** Ordine delle giornate (D-086): è quello delle scelte e, in rotazione libera, della giornata che viene dopo. */
 function dayOrder(routine) {
   const keys = Object.keys(app.state.routines);
@@ -930,6 +938,8 @@ async function chooseProgramEnd(choice) {
 export async function onClick(t) {
   if (t.matches("[data-add-day]")) return addDay();
   if (t.matches("[data-copy-day]")) return copyDay();
+  if (t.dataset.draft === "drop") return dropDraft(), true;
+  if (t.dataset.draft === "resume") return openExerciseEditor(exerciseDraft().routine, exerciseDraft().ex), false;
   if (t.matches("[data-move-day]")) return shiftDay(num(t.dataset.moveDay));
   if (t.matches("[data-remove-day]")) return removeDay(startRoutine());
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;

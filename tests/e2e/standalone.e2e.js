@@ -136,15 +136,18 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.waitForSelector('#sync[data-state=ok]');
   await page.click('.topbar [data-view=settings]');
   await page.click('[data-tab=data]');
+  // bozza dell'editor e scelte "solo per oggi": dati del programma, non devono restare dopo l'uscita (D-087)
+  await page.evaluate(() => { localStorage.setItem('fitweek.exerciseDraft.v1', '{"routine":"A"}'); localStorage.setItem('fitweek.workoutEdits.v1', '{}'); });
   await page.click('[data-action=logout]');
   await page.waitForSelector('#server-field:not(.hidden)');
   const afterLogout = await page.evaluate(() => ({
     ks: window.__keystore.token,
     lsToken: localStorage.getItem('fitweek.token.v1'),
     cacheKeys: Object.keys(localStorage).filter((k) => k.startsWith('fitweek.cache.')),
+    drafts: ['fitweek.exerciseDraft.v1', 'fitweek.workoutEdits.v1'].filter((k) => localStorage.getItem(k) !== null),
   }));
   const revoked = (await ctx.request.fetch(B + '/api/state', { headers })).status();
-  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && revoked === 401, JSON.stringify({ ...afterLogout, revoked }));
+  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && afterLogout.drafts.length === 0 && revoked === 401, JSON.stringify({ ...afterLogout, revoked }));
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
