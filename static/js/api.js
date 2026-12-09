@@ -22,12 +22,13 @@ export class ApiError extends Error {
 export const clientId = Math.random().toString(36).slice(2, 12);
 
 // onFail: richiesta fallita (status 0 = rete), per il diario dell'app (applog.js, D-067)
-export const net = { offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {} };
+export const net = { offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {}, onState: () => {}, onLocal: () => {} };
 function setOffline(since) {
   if (net.offlineSince === since) return;
   const wasOffline = net.offlineSince != null;
   net.offlineSince = since;
   net.onChange();
+  net.onState(since); // diario (applog.js)
   if (wasOffline && since == null) net.onBack();
 }
 
@@ -85,6 +86,7 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
     const hit = own === undefined ? cache.get(path) : null;
     if (own !== undefined || hit) {
       probeServer();
+      net.onLocal(path, own !== undefined ? "copia" : "cache");
       return own ?? hit.data;
     }
   }
@@ -101,6 +103,7 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
     const hit = cacheable ? cache.get(path) : null;
     if (standalone) setOffline(net.offlineSince ?? hit?.at ?? Date.now());
     net.onFail(method, path, 0);
+    if (cacheable) net.onLocal(path, own !== undefined ? "copia" : hit ? "cache" : "mancante");
     if (own !== undefined) return own;
     if (hit) return hit.data;
     throw new ApiError("Rete non raggiungibile", 0);

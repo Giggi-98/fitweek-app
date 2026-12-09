@@ -30,7 +30,10 @@ modifica e un identificativo casuale del dispositivo (`X-Client-Id`) per gli avv
 inoltra nulla altrove.
 
 **Diario dell'app** (D-067): errori JavaScript, avvisi, richieste fallite (metodo, percorso, codice), avvio con
-versione e user agent, eventi dell'aggiornamento. Serve a capire cosa succede sul telefono. Non registra di
+versione e user agent, eventi dell'aggiornamento e, dalla 1.27.10 (D-090), come lavora l'app senza server: avvio con o
+senza la copia dei dati, quante righe ha per tabella, passaggio senza rete e ritorno, quante letture hanno risposto dal
+telefono e per quali percorsi, modifiche inviate dalla coda o messe da parte, fusioni con il numero di conflitti.
+Serve a capire cosa succede sul telefono. Non registra di
 proposito token, password né i valori degli allenamenti (di una richiesta fallita va il percorso senza parametri e il
 messaggio del server, che per i dati non validi è solo "Dati non validi"). Resta sul tuo server 30 giorni ed è fuori dal backup. Si vede in
 Impostazioni → Dati e accesso → Diario dell'app.

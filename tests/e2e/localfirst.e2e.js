@@ -142,6 +142,13 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   await page.locator('.tl-item', { hasText: 'Pesata rinominata' }).waitFor();
   check('dopo l\'allineamento la coda è vuota e la giornata non cambia', (await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.workoutQueue.v1')).length)) === 0 && (await page.locator('[data-sleep]', { hasText: '23:30' }).count()) === 1);
 
+  // D-090: il diario dice come ha lavorato l'app senza server (solo conteggi e percorsi)
+  const diary = await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.applog.v1') || '[]').filter((e) => e.source === 'local' || e.source === 'queue'));
+  const said = diary.map((e) => e.message).join(' | ');
+  check('Diario (D-090): avvio con la copia, senza rete, ritorno con le letture servite dal telefono, coda inviata',
+    /Avvio con la copia dei dati/.test(said) && /Senza rete: l'app risponde dal telefono/.test(said) && /Rete tornata dopo \d+ min: [1-9]\d* letture dalla copia dei dati/.test(said) && /Inviate [2-9]\d* modifiche rimaste sul telefono/.test(said)
+      && !diary.some((e) => /Pesata rinominata|23:30/.test(e.message + e.detail)), said.slice(0, 600));
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

@@ -179,7 +179,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-tab=data]');
     await page.setInputFiles('#import-file', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(obj)) });
     let asked = '';
-    page.once('dialog', (d) => { asked = d.message(); accept ? d.accept() : d.dismiss(); });
+    page.once('dialog', (d) => { asked = d.message(); (accept ? d.accept() : d.dismiss()).catch(() => {}); }); // già gestita (raro): conta il testo letto
     await page.click('[data-import-backup]');
     for (let i = 0; i < 100 && !asked; i++) await page.waitForTimeout(50);
     return asked;
@@ -374,11 +374,19 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-edit-program]');
     await page.click('[data-add-day]');
     await saved();
-    const days = Object.keys((await api('/api/state')).data.routines);
+    let days = [];
+    for (let i = 0; i < 40 && days.length < 2; i++) { // "Sincronizzato" può precedere l'invio: si aspetta il server
+      days = Object.keys((await api('/api/state')).data.routines);
+      if (days.length < 2) await page.waitForTimeout(250);
+    }
     await page.screenshot({ path: `${SHOTS}/ux-new-install.png` });
     await page.click('[data-remove-day]');
     await saved();
-    const after = Object.keys((await api('/api/state')).data.routines);
+    let after = days;
+    for (let i = 0; i < 40 && after.length > 1; i++) {
+      after = Object.keys((await api('/api/state')).data.routines);
+      if (after.length > 1) await page.waitForTimeout(250);
+    }
     // D-059: la giornata prende un nome scelto dall'utente
     await page.fill('#day-name', 'Spinta');
     await page.click('#day-name-form button[type=submit]');

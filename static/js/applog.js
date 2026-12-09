@@ -13,7 +13,7 @@ const SEND_EVERY_MS = 60_000;
 const LOG_PATH = "/api/v1/client-logs";
 const cut = (text, n) => String(text ?? "").slice(0, n);
 
-let entries = storage.get(KEY, []);
+let entries = [storage.get(KEY, [])].flat().filter((e) => e?.level); // un valore rovinato non blocca l'app
 let sending = false;
 const context = { version: "?", platform: "web" };
 
@@ -32,6 +32,11 @@ export function log(level, source, message, detail = "", at = new Date().toISOSt
 }
 
 export const logEntries = () => entries;
+/** All'uscita (store.js `clearLocalState`): il diario resta dell'account, non del telefono. */
+export function clearAppLog() {
+  entries = [];
+  storage.remove(KEY);
+}
 /** Versione dell'app nota al diario ("?" prima dell'avvio). */
 export const appVersion = () => context.version;
 
@@ -101,8 +106,32 @@ export function initAppLog({ platform }) {
     if (status === 401) unauthorized = true;
     log(status === 0 || status >= 500 ? "warn" : "info", "api", `${method} ${path.split("?")[0]} → ${status || "rete"}`, message || "");
   };
+  watchLocal();
   setInterval(() => unsentCount() && sendLogs(), SEND_EVERY_MS);
   globalThis.document?.addEventListener?.("visibilitychange", () => document.visibilityState === "hidden" && sendLogs());
+}
+
+/** Come lavora l'app senza server (D-090): quando la rete manca e torna, e quante letture hanno risposto dalla copia
+ *  dei dati sul telefono, dalla cache delle letture o da nessuna delle due. Solo conteggi e percorsi. */
+function watchLocal() {
+  let since = null;
+  let served = {};
+  net.onLocal = (path, kind) => {
+    const key = `${kind} ${path.split("?")[0]}`;
+    served[key] = (served[key] ?? 0) + 1;
+  };
+  net.onState = (offlineSince) => {
+    if (offlineSince != null && since == null) {
+      since = Date.now();
+      log("info", "local", "Senza rete: l'app risponde dal telefono");
+    } else if (offlineSince == null && since != null) {
+      const total = (kind) => Object.entries(served).filter(([k]) => k.startsWith(kind)).reduce((n, [, v]) => n + v, 0);
+      const minutes = Math.round((Date.now() - since) / 60000);
+      log(total("mancante") ? "warn" : "info", "local", `Rete tornata dopo ${minutes} min: ${total("copia")} letture dalla copia dei dati, ${total("cache")} dalla cache, ${total("mancante")} senza risposta`, Object.entries(served).map(([k, v]) => `${v}× ${k}`).join("\n"));
+      since = null;
+      served = {};
+    }
+  };
 }
 
 /** Versione dell'app (nota solo dopo l'avvio): segna l'avvio e fa il primo invio. */

@@ -1,5 +1,6 @@
 // Stato condiviso dell'app. Le viste leggono da `app` e chiamano le funzioni di scrittura qui.
 import { net, request } from "./api.js";
+import { clearAppLog, log } from "./applog.js";
 import * as cache from "./cache.js";
 import { activeReminder, dayPlan } from "./constants.js";
 import { standalone } from "./platform.js";
@@ -117,12 +118,24 @@ export function mirrorSettled(op) {
   confirmed = applyWrite(normalizeDb(confirmed), op);
   cache.put(MIRROR_PATH, confirmed);
 }
+/** Quante righe ha la copia dei dati, per il diario (D-090): "12 promemoria, 40 notti…", mai il contenuto. */
+const copySize = (db) => Object.entries(normalizeDb(db)).filter(([, rows]) => Array.isArray(rows) && rows.length).map(([t, rows]) => `${t} ${rows.length}`).join(", ") || "vuota";
 async function pullMirror() {
   confirmed = await request(MIRROR_PATH);
   mirror = null;
+  if (net.offlineSince == null) log("info", "local", "Copia dei dati sul telefono aggiornata dal server", copySize(confirmed)); // offline è la stessa copia
 }
 if (standalone) {
-  net.localRead = (path) => (app.state && currentMirror() ? readLocal(path, mirror, { state: app.state, sessions: app.sessions, now: new Date() }) : undefined);
+  net.localRead = (path) => {
+    if (!app.state || !currentMirror()) return undefined;
+    try {
+      return readLocal(path, mirror, { state: app.state, sessions: app.sessions, now: new Date() });
+    } catch (e) {
+      log("error", "local", `Lettura dalla copia dei dati fallita: ${path.split("?")[0]}`, e?.stack || String(e)); // si ripiega sulla cache
+      return undefined;
+    }
+  };
+  log("info", "local", confirmed ? "Avvio con la copia dei dati sul telefono" : "Avvio senza copia dei dati sul telefono", confirmed ? copySize(confirmed) : "");
 }
 
 // ---- caricamento ------------------------------------------------------------------------------
@@ -253,6 +266,7 @@ async function mergeAndPut() {
   const conflicts = [];
   app.state = mergeState(JSON.parse(baseState), app.state, server.data, conflicts);
   app.version = server.version;
+  log(conflicts.length ? "warn" : "info", "local", `Fusione con il server: ${conflicts.length} conflitti`, [...new Set(conflicts.map((c) => `${c.section}${c.kind ? ` (${c.kind})` : ""}`))].join(", "));
   await putState();
   app.render();
   const notice = conflictNotice(conflicts);
@@ -320,8 +334,12 @@ export function clearLocalState() {
   confirmed = mirror = null;
   storage.remove(STATE_PENDING);
   storage.remove(STATE_REJECTED);
-  // scelte "solo per oggi" (views/training.js) e bozza dell'editor (workout/exercise.js): parti del programma
-  for (const key of ["fitweek.workoutEdits.v1", "fitweek.exerciseDraft.v1"]) storage.remove(key);
+  // Tutto ciò che viene dai dati dell'account (docs/PRIVACY.md): scelte "solo per oggi" e seduta in corso
+  // (training.js), bozza dell'editor (exercise.js), recupero (timer.js), battito dall'orologio (wear.js),
+  // importazione da Health Connect (watch.js), diario non ancora inviato (applog.js). Restano solo preferenze,
+  // tema, indirizzo del server e il marcatore di uscita (platform.js), che non sono dati dell'account.
+  for (const k of ["workoutEdits", "workoutDrafts", "exerciseDraft", "restTimer", "watchHeart", "healthImport"]) storage.remove(`fitweek.${k}.v1`);
+  clearAppLog();
 }
 
 export { reloadState };

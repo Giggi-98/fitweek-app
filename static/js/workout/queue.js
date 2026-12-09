@@ -4,6 +4,7 @@
 // Nessuna operazione viene mai buttata: gli errori passeggeri (rete, 5xx, 429) si ritentano senza limite;
 // i rifiuti definitivi (4xx) finiscono in un elenco visibile in Impostazioni, da riprovare o scartare.
 import { request } from "../api.js";
+import { log } from "../applog.js";
 import { keep, mirrorSettled, mirrorWrite, refreshDaily, setPending, setSync, watchQueue, app } from "../store.js";
 import { toast } from "../ui.js";
 import { isTransient } from "../stats.js";
@@ -84,6 +85,7 @@ export function flush() {
 }
 
 async function drain() {
+  let sent = 0;
   while (ops.length) {
     const op = ops[0];
     try {
@@ -105,6 +107,7 @@ async function drain() {
       // Eliminare qualcosa che sul server non c'è più: è già nello stato voluto.
       if (!(op.method === "DELETE" && e.status === 404)) {
         setAside(op, e.message);
+        log("warn", "queue", `Modifica messa da parte: ${op.method} ${op.path.split("?")[0]} → ${e.status}`, e.message);
         toast(`Una modifica non è stata accettata dal server (${e.message}). La trovi in Impostazioni → Dati e accesso.`, { timeout: 6000 });
         setSync("error");
       }
@@ -113,12 +116,14 @@ async function drain() {
     }
     mirrorSettled(op);
     settled(op);
+    sent++;
     if (retrying) {
       retrying = false;
       setSync("ok"); // l'errore mostrato era solo il tentativo fallito, ora recuperato
     }
   }
   setPending(ops.length);
+  if (sent > 1) log("info", "queue", `Inviate ${sent} modifiche rimaste sul telefono`, ops.length ? `${ops.length} ancora in attesa` : ""); // una sola = uso normale con la rete
 }
 
 /** Dopo una scrittura accodata: la invia se c'è rete e ricarica ciò che ne dipende (agenda, riepilogo,

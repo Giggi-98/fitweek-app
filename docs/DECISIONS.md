@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-090 — Il diario racconta il lavoro con la copia locale; l'uscita cancella tutti i dati dell'account · Implementata (1.27.10, 2026-12-09)
+
+**Contesto**: l'utente vuole capire dal diario (D-067) se l'app sul telefono lavora bene con i dati in locale. Il diario registrava solo errori, avvisi e richieste fallite: un'app che funziona non lasciava traccia (sul telefono, dopo il rilascio 1.27.5, c'era solo "Avvio app"). Controllando `docs/PRIVACY.md` è emerso che l'uscita lasciava sul telefono seduta in corso (`workoutDrafts`), recupero, battito dall'orologio, ultima importazione da Health Connect e diario non inviato, mentre il documento diceva che venivano eliminati.
+**Decisione**: voci `info` (origine `local` e `queue`), solo conteggi e percorsi: avvio con o senza la copia dei dati e righe per tabella; copia aggiornata dal server (solo se il server ha risposto davvero); "Senza rete" e, al ritorno, minuti e letture servite dalla copia, dalla cache o senza risposta, per percorso (`warn` se qualcuna è rimasta senza risposta); errore se una lettura dalla copia fallisce (si ripiega sulla cache); fusione dello stato con il numero di conflitti per sezione; coda svuotata con più di una modifica; modifica messa da parte (`warn`). Ganci `net.onState` / `net.onLocal` in `api.js`, raccolti in `applog.js`. Un diario rovinato sul telefono non blocca più l'app. `clearLocalState` toglie tutte le chiavi dei dati dell'account e svuota il diario (`clearAppLog`); restano preferenze, tema, indirizzo del server e marcatore di uscita.
+**Come si legge**: `scripts/app-logs.sh 100` (o `… 50 warn`).
+**Verifica**: e2e `localfirst` (sequenza delle voci con letture dal telefono e coda inviata, nessun dato nel diario), e2e `standalone` (uscita: le chiavi e le voci di prima non restano; rosso prima della correzione, verde dopo).
+
 ## D-089 — Copia di una settimana · Implementata (1.27.9, 2026-12-09, F3)
 
 **Contesto**: piano §5.2 ("copia di un esercizio, di una giornata o di una settimana, con anteprima dell'ambito modificato") e §7.7 (Boostcamp). Le serie per settimana si cambiavano solo esercizio per esercizio.

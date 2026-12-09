@@ -137,17 +137,19 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.click('.topbar [data-view=settings]');
   await page.click('[data-tab=data]');
   // bozza dell'editor e scelte "solo per oggi": dati del programma, non devono restare dopo l'uscita (D-087)
-  await page.evaluate(() => { localStorage.setItem('fitweek.exerciseDraft.v1', '{"routine":"A"}'); localStorage.setItem('fitweek.workoutEdits.v1', '{}'); });
+  await page.evaluate(() => { for (const k of ['exerciseDraft', 'workoutEdits', 'workoutDrafts', 'restTimer', 'watchHeart', 'healthImport', 'applog']) localStorage.setItem(`fitweek.${k}.v1`, k === 'applog' ? JSON.stringify([{ at: new Date().toISOString(), level: 'info', source: 'test', message: 'PRIMA-DELL-USCITA', detail: '', count: 1, sent: false }]) : '{}'); localStorage.setItem('fitweek.theme.v1', '"dark"'); });
   await page.click('[data-action=logout]');
   await page.waitForSelector('#server-field:not(.hidden)');
   const afterLogout = await page.evaluate(() => ({
     ks: window.__keystore.token,
     lsToken: localStorage.getItem('fitweek.token.v1'),
     cacheKeys: Object.keys(localStorage).filter((k) => k.startsWith('fitweek.cache.')),
-    drafts: ['fitweek.exerciseDraft.v1', 'fitweek.workoutEdits.v1'].filter((k) => localStorage.getItem(k) !== null),
+    drafts: ['exerciseDraft', 'workoutEdits', 'workoutDrafts', 'restTimer', 'watchHeart', 'healthImport'].filter((k) => localStorage.getItem(`fitweek.${k}.v1`) !== null)
+      .concat(/PRIMA-DELL-USCITA/.test(localStorage.getItem('fitweek.applog.v1') || '') ? ['applog'] : []), // dopo la ricarica il diario riparte con voci nuove
+    kept: ['theme', 'server'].filter((k) => localStorage.getItem(`fitweek.${k}.v1`) !== null),
   }));
   const revoked = (await ctx.request.fetch(B + '/api/state', { headers })).status();
-  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && afterLogout.drafts.length === 0 && revoked === 401, JSON.stringify({ ...afterLogout, revoked }));
+  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && afterLogout.drafts.length === 0 && afterLogout.kept.length === 2 && revoked === 401, JSON.stringify({ ...afterLogout, revoked }));
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
