@@ -23,7 +23,7 @@ import * as settings from "./views/settings.js";
 import * as training from "./views/training.js";
 import { flush, pendingCount, startQueue } from "./workout/queue.js";
 import { signOut } from "./logout.js";
-import { addRest, initRestTimer, stopRest } from "./workout/timer.js";
+import { addRest, initRestTimer, prefs, stopRest } from "./workout/timer.js";
 
 // Diario dell'app (D-067): per primo, così raccoglie anche gli errori dell'avvio.
 initAppLog({ platform: standalone ? "app" : globalThis.Capacitor?.isNativePlatform?.() ? "shell" : "web" });
@@ -45,7 +45,7 @@ function render() {
   hydrateIcons($("#content"));
   applyDynamicStyles($("#content"));
   fitTabStrips($("#content"));
-  keepAwake(Boolean(app.today?.active_session)); // in palestra lo schermo resta acceso, in qualunque vista
+  keepAwake(Boolean(app.today?.active_session) && prefs().awake); // in palestra lo schermo resta acceso, se l'utente lo vuole
   sendState(); // l'orologio vede la stessa prossima serie (solo se è cambiata)
   mountCharts($("#content"));
   window.scrollTo({ top: y });

@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-079 — Vibrazione e schermo acceso come preferenze · Implementata (1.26.13, 2026-12-09, decimo incremento di F5)
+
+**Contesto**: piano §7.4: "prevedere suono, vibrazione e schermo acceso come preferenze". Il suono si poteva già spegnere; vibrazione (fine del recupero, serie segnata, record) e schermo acceso durante la seduta (D-043) erano sempre attivi.
+**Decisione**: due preferenze del dispositivo in Impostazioni (`vibrate`, `awake`, accese se assenti, come prima). `haptic()` in `motion.js` e la vibrazione di fine recupero in `timer.js` rispettano `vibrate`; `main.js` chiede lo schermo acceso solo con `awake`. La vibrazione dei promemoria (popup) non cambia: non è della seduta.
+**Limiti**: valgono per il telefono su cui si scelgono; la notifica nativa di fine recupero a app in secondo piano segue le impostazioni di Android, non questa preferenza. Mai provato su un telefono.
+**Verifica**: JS (`tests/js/prefs.test.mjs`: valori predefiniti, vibrazione spenta = nessuna vibrazione), e2e `program` (Wake Lock simulato: richiesto con la preferenza accesa, mai con quella spenta).
+
 ## D-078 — Superserie · Implementata (1.26.11, 2026-12-09, nono incremento di F5)
 
 **Contesto**: piano §7.1: "superserie e circuiti: ordine e recuperi rispecchiano i raggruppamenti effettivi".

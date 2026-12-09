@@ -432,6 +432,21 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.locator(`[id="ex-${a}"]`).screenshot({ path: `${SHOTS}/program-superset.png` });
     check('Superserie (D-078): legate nella giornata, segnate nel programma; dopo il primo niente recupero, dopo il secondo sì',
       linked && pills === 2 && !restAfterFirst, JSON.stringify({ linked, pills, restAfterFirst }));
+    // §7.4: schermo acceso durante la seduta solo se l'utente lo vuole (Wake Lock simulato, contato per pagina)
+    await page.addInitScript(() => {
+      window.__locks = 0;
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__locks++; return { addEventListener() {}, release: async () => {} }; } } });
+    });
+    const setPref = (v) => page.evaluate((awake) => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), awake })), v);
+    await setPref(false);
+    await page.reload();
+    await page.waitForSelector('.ex-card');
+    const locksOff = await page.evaluate(() => window.__locks);
+    await setPref(true);
+    await page.reload();
+    await page.waitForSelector('.ex-card');
+    const locksOn = await page.evaluate(() => window.__locks);
+    check('Schermo acceso in seduta (§7.4): richiesto con la preferenza accesa, mai con quella spenta', locksOff === 0 && locksOn > 0, JSON.stringify({ locksOff, locksOn }));
     await page.click('[data-cancel-session]');
     await saved();
     await api('/api/state').then(async (x) => { x.data.routines.A.forEach((e) => delete e.group); await api('/api/state', 'PUT', x); });

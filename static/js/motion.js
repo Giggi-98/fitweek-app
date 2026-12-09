@@ -1,10 +1,13 @@
 // Movimento: micro-interazioni, conteggi, celebrazioni. Tutto è decorativo: con
 // "riduci movimento" attivo (o API non disponibili) l'interfaccia funziona identica, senza animazioni.
 
+import { prefs } from "./workout/timer.js";
+
 export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Vibrazione breve (Android/Chrome e app). */
+/** Vibrazione breve (Android/Chrome e app), se l'utente non l'ha spenta nelle preferenze. */
 export const haptic = (pattern = 12) => {
+  if (!prefs().vibrate) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {

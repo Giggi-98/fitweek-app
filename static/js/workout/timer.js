@@ -6,7 +6,7 @@ const KEY = "fitweek.restTimer.v1";
 const PREFS = "fitweek.prefs.v1";
 let tick = null;
 
-export const prefs = () => ({ restSeconds: 90, kgStep: 2.5, sound: true, compareWith: "movement", goals: true, ...storage.get(PREFS, {}) });
+export const prefs = () => ({ restSeconds: 90, kgStep: 2.5, sound: true, compareWith: "movement", goals: true, vibrate: true, awake: true, ...storage.get(PREFS, {}) });
 export const setPrefs = (p) => storage.set(PREFS, { ...prefs(), ...p });
 
 let audioCtx = null;
@@ -43,7 +43,7 @@ function paint() {
   bar.dataset.done = left <= 0 ? "1" : "";
   if (left <= 0 && !t.alerted) {
     storage.set(KEY, { ...t, alerted: true });
-    navigator.vibrate?.([250, 120, 250]);
+    if (prefs().vibrate) navigator.vibrate?.([250, 120, 250]);
     if (prefs().sound) beep();
   }
   if (left < -30) stopRest();
