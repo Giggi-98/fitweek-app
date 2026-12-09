@@ -55,6 +55,11 @@ export function workOffline() {
   for (const ctl of [...inFlight]) ctl.abort();
 }
 
+/** Versione del server (`/api/health`, senza accesso), letta senza passare dalla copia locale: è un dato del
+ *  momento, non dell'utente, e dopo l'uscita sul telefono non deve restare nulla (standalone e2e). */
+export const serverHealth = () =>
+  timedFetch(apiUrl("/api/health"), {}, PROBE_TIMEOUT_MS).then((res) => (res.ok ? res.json() : Promise.reject(new ApiError("Server non disponibile", res.status))));
+
 let lastProbe = 0;
 /** Da offline, controlla (non più di una volta ogni 10 s) se il server è tornato raggiungibile. */
 export function probeServer() {

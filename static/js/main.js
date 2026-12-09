@@ -1,5 +1,5 @@
 // Avvio, routing (hash) e delega degli eventi verso la vista attiva.
-import { net, probeServer, request, workOffline } from "./api.js";
+import { net, probeServer, request, serverHealth, workOffline } from "./api.js";
 import { initAppLog, setLogVersion } from "./applog.js";
 import * as cache from "./cache.js";
 import { initToken, isHttpUrl, serverUrl, setServerUrl, setToken, standalone, token, validServerUrl } from "./platform.js";
@@ -27,7 +27,7 @@ import { addRest, initRestTimer, stopRest } from "./workout/timer.js";
 
 // Diario dell'app (D-067): per primo, così raccoglie anche gli errori dell'avvio.
 initAppLog({ platform: standalone ? "app" : globalThis.Capacitor?.isNativePlatform?.() ? "shell" : "web" });
-(globalThis.Capacitor?.Plugins?.App?.getInfo?.() ?? request("/api/health")).then((i) => setLogVersion(i.version), () => setLogVersion("?"));
+(globalThis.Capacitor?.Plugins?.App?.getInfo?.() ?? serverHealth()).then((i) => setLogVersion(i.version), () => setLogVersion("?"));
 settings.applyTheme();
 
 const VIEWS = {

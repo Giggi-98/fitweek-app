@@ -143,7 +143,8 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     lsToken: localStorage.getItem('fitweek.token.v1'),
     cacheKeys: Object.keys(localStorage).filter((k) => k.startsWith('fitweek.cache.')),
   }));
-  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && (await ctx.request.fetch(B + '/api/state', { headers })).status() === 401);
+  const revoked = (await ctx.request.fetch(B + '/api/state', { headers })).status();
+  check('uscita: token rimosso dal Keystore, copia locale cancellata e sessione revocata', afterLogout.ks === null && afterLogout.lsToken === null && afterLogout.cacheKeys.length === 0 && revoked === 401, JSON.stringify({ ...afterLogout, revoked }));
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
