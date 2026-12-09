@@ -466,6 +466,15 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('Giornata duplicata (D-083): stessi esercizi con lo stesso id, nome "(copia)", è quella mostrata',
       key && JSON.stringify(after.routines[key].map((e) => e.id)) === JSON.stringify(before.routines.A.map((e) => e.id)) && /\(copia\)/.test(after.dayNames?.[key] || '') && /\(copia\)/.test(shown),
       JSON.stringify({ key, names: after.dayNames, shown }));
+    // D-086: la copia (ultima) passa prima, poi torna dov'era
+    const order = Object.keys(after.routines);
+    const lastDisabled = await page.locator('[data-move-day="1"]').isDisabled();
+    await page.click('[data-move-day="-1"]');
+    const moved = await serverState((x) => Object.keys(x.routines).join() !== order.join());
+    check('Ordine delle giornate (D-086): "Prima" sposta la giornata sul server; "Dopo" è spento sull\'ultima',
+      lastDisabled && Object.keys(moved.routines).join() === [...order.slice(0, -2), key, order.at(-2)].join(), JSON.stringify({ order, moved: Object.keys(moved.routines), lastDisabled }));
+    await page.click('[data-move-day="1"]');
+    await serverState((x) => Object.keys(x.routines).join() === order.join());
     await page.click('[data-edit-program]');
     await api('/api/state').then(async (x) => { delete x.data.routines[key]; delete x.data.dayNames[key]; await api('/api/state', 'PUT', x); });
     await page.reload();

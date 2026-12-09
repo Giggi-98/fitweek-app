@@ -225,3 +225,14 @@ test("pausa del programma: settimane ferme senza rete, alla ripresa si riparte d
   assert.equal(start, "2026-11-20");
   assert.equal(programWeek(start, "2026-12-08"), programWeek(profile.startDate, profile.pausedSince));
 });
+
+test("fusione: l'ordine delle giornate cambiato sul telefono resta, con le giornate nuove del server (D-086)", () => {
+  const base = state({ routines: { A: [{ id: "a1" }], B: [] } });
+  const local = state({ routines: { B: [], A: [{ id: "a1" }] } });
+  const server = state({ routines: { A: [{ id: "a1" }, { id: "a2" }], B: [], C: [] } });
+  const out = mergeState(base, local, server);
+  assert.deepEqual(Object.keys(out.routines), ["B", "A", "C"]);
+  assert.deepEqual(out.routines.A.map((e) => e.id), ["a1", "a2"]);
+  const untouched = mergeState(base, base, server);
+  assert.deepEqual(Object.keys(untouched.routines), ["A", "B", "C"]);
+});

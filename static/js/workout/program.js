@@ -159,6 +159,15 @@ export function moveExercise(state, routine, id, dir) {
   [list[from], list[to]] = [list[to], list[from]];
   return withRoutine(state, routine, list);
 }
+/** Sposta una giornata prima (-1) o dopo (+1) nel programma (piano §5.2, D-086): l'ordine delle chiavi di
+ *  `routines` è l'ordine della rotazione (`nextInRotation`, `next_in_rotation`) e quello delle scelte. */
+export function moveDay(state, routine, dir) {
+  const keys = Object.keys(state.routines);
+  const from = keys.indexOf(routine), to = from + dir;
+  if (from < 0 || to < 0 || to >= keys.length) return state;
+  [keys[from], keys[to]] = [keys[to], keys[from]];
+  return { ...state, routines: Object.fromEntries(keys.map((k) => [k, state.routines[k]])) };
+}
 /** Riporta la giornata a quella del PDF; gli esercizi aggiunti dall'utente restano in archivio. */
 export const restoreRoutine = (state, routine, original) => withRoutine(state, routine, original.map((e) => ({ ...e })));
 

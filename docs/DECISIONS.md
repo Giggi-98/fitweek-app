@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-086 — Ordine delle giornate · Implementata (1.27.6, 2026-12-09, F3)
+
+**Contesto**: piano §5.2 ("giornate con nomi liberi e ordine modificabile"). L'ordine delle chiavi di `routines` decide già la rotazione libera (`nextInRotation` / `next_in_rotation`) e l'ordine delle scelte, ma non si poteva cambiare.
+**Decisione**: nell'editor, con almeno due giornate, "Prima" / "Dopo" spostano la giornata mostrata (`moveDay` in `program.js`, che ricostruisce `routines` nel nuovo ordine; nessun campo nuovo) e una riga dice la posizione e, in rotazione, dopo quale giornata viene. La fusione a tre vie (`sync.js`) tiene l'ordine locale se è cambiato rispetto alla base, con in coda le giornate nuove del server; prima lo perdeva.
+**Limiti**: con il calendario l'ordine non cambia i giorni della settimana; le chiavi interne (A, B…) restano quelle.
+**Verifica**: JS (`moveDay`, rotazione dopo lo spostamento, fusione che fallisce senza la correzione), e2e `program` (sposta e rimette, server, "Dopo" spento sull'ultima).
+
 ## D-085 — Formato `fitweek.program` v2 con le superserie · Implementata (1.27.5, 2026-12-09, F4)
 
 **Contesto**: le schede in PDF indicano spesso superserie e circuiti (A1/A2, "in serie con"); il formato v1 non li rappresentava e l'esportazione perdeva le superserie dell'app (D-078). Cambiare lo schema vuol dire una nuova `schemaVersion` (D-068).

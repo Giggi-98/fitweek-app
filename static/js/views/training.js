@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
@@ -292,7 +292,7 @@ function programPanel(routine, week, exs, prev, info) {
       ${ui.editing || !info?.cardio ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
     </div>
     ${ui.editing ? `<form id="day-name-form" class="field-row"><input type="hidden" name="routine" value="${esc(routine)}"><div class="field"><label for="day-name">Nome della giornata</label><input id="day-name" name="name" maxlength="40" autocomplete="off" placeholder="Giorno ${esc(routine)}" value="${esc(app.state.dayNames?.[routine] || "")}"></div><button class="btn" type="submit">Rinomina</button></form>` : ""}
-    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${exs.length ? `<button type="button" class="btn ghost" data-copy-day>Duplica ${esc(dayLabel(app.state, routine))}</button>` : ""}${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>` : ""}
+    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${exs.length ? `<button type="button" class="btn ghost" data-copy-day>Duplica ${esc(dayLabel(app.state, routine))}</button>` : ""}${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>${dayOrder(routine)}` : ""}
   </section>`;
 }
 
@@ -861,6 +861,21 @@ async function saveAsDay(session) {
   toast(`Salvato come ${dayLabel(app.state, made.key)}: lo trovi in Palestra, tra le giornate del programma`);
 }
 
+/** Ordine delle giornate (D-086): è quello delle scelte e, in rotazione libera, della giornata che viene dopo. */
+function dayOrder(routine) {
+  const keys = Object.keys(app.state.routines);
+  if (keys.length < 2) return "";
+  const at = keys.indexOf(routine);
+  return `<div class="button-row"><span class="subtle">Ordine: ${at + 1}ª di ${keys.length}${app.state.rotation ? ", in rotazione viene dopo " + esc(dayLabel(app.state, keys[(at + keys.length - 1) % keys.length])) : ""}</span>
+    <button type="button" class="btn small" data-move-day="-1" ${at === 0 ? "disabled" : ""} aria-label="Sposta ${esc(dayLabel(app.state, routine))} prima">${icon("arrow-left", "sm")}Prima</button><button type="button" class="btn small" data-move-day="1" ${at === keys.length - 1 ? "disabled" : ""} aria-label="Sposta ${esc(dayLabel(app.state, routine))} dopo">Dopo${icon("arrow-right", "sm")}</button></div>`;
+}
+
+async function shiftDay(dir) {
+  app.state = moveDay(app.state, startRoutine(), dir);
+  await persistState();
+  return true;
+}
+
 async function copyDay() {
   const made = duplicateDay(app.state, startRoutine());
   if (!made) return toast("Hai già 20 giornate"), false;
@@ -915,6 +930,7 @@ async function chooseProgramEnd(choice) {
 export async function onClick(t) {
   if (t.matches("[data-add-day]")) return addDay();
   if (t.matches("[data-copy-day]")) return copyDay();
+  if (t.matches("[data-move-day]")) return shiftDay(num(t.dataset.moveDay));
   if (t.matches("[data-remove-day]")) return removeDay(startRoutine());
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {

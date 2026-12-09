@@ -143,6 +143,8 @@ export function mergeState(base, local, server, conflicts = []) {
       for (const k of Object.keys(local[key])) {
         out[key][k] = mergeList(base[key]?.[k] || [], local[key][k], server[key]?.[k] || [], conflicts, key);
       }
+      // l'ordine delle giornate è la rotazione (D-086): se l'ho cambiato io, vale il mio
+      if (Object.keys(local[key]).join() !== Object.keys(base[key] || {}).join()) out[key] = Object.fromEntries([...new Set([...Object.keys(local[key]), ...Object.keys(out[key])])].map((k) => [k, out[key][k]]));
     } else {
       if (!same(server[key], local[key])) conflicts.push({ section: key, what: key });
       out[key] = clone(local[key]);

@@ -236,3 +236,16 @@ test("giornata duplicata: stessi esercizi e id, nome con (copia), la giornata d'
   const full = { routines: Object.fromEntries([..."ABCDEFGHIJKLMNOPQRST"].map((k) => [k, []])) };
   assert.equal(duplicateDay(full, "A"), null);
 });
+
+test("ordine delle giornate: moveDay sposta la giornata e con lei la rotazione (D-086)", async () => {
+  const { moveDay } = await import("../../static/js/workout/program.js");
+  const { nextInRotation } = await import("../../static/js/constants.js");
+  const s = { routines: { A: [{ id: "a" }], B: [], C: [{ id: "c" }] } };
+  const moved = moveDay(s, "C", -1);
+  assert.deepEqual(Object.keys(moved.routines), ["A", "C", "B"]);
+  assert.deepEqual(moved.routines.C, [{ id: "c" }]);
+  assert.equal(nextInRotation(Object.keys(moved.routines), [{ status: "done", routine: "A" }]), "C");
+  assert.equal(moveDay(s, "A", -1), s);
+  assert.equal(moveDay(s, "C", 1), s);
+  assert.deepEqual(Object.keys(s.routines), ["A", "B", "C"]);
+});
