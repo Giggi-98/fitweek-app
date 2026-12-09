@@ -6,7 +6,7 @@ const KEY = "fitweek.restTimer.v1";
 const PREFS = "fitweek.prefs.v1";
 let tick = null;
 
-export const prefs = () => ({ restSeconds: 90, kgStep: 2.5, sound: true, ...storage.get(PREFS, {}) });
+export const prefs = () => ({ restSeconds: 90, kgStep: 2.5, sound: true, compareWith: "movement", ...storage.get(PREFS, {}) });
 export const setPrefs = (p) => storage.set(PREFS, { ...prefs(), ...p });
 
 let audioCtx = null;

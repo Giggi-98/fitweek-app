@@ -25,12 +25,21 @@ const topSet = (sets) => sets.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg &&
  * Un esercizio seduta per seduta (solo sedute concluse con almeno una serie di lavoro), dalla più vecchia.
  * @returns [{id, date, week, sets, top: {kg, reps}, volume, e1rm}]
  */
+/** Il precedente da mostrare in seduta (piano §7.3): l'ultima volta del movimento (`movement`) o l'ultima nella
+ *  stessa giornata del programma (`day`). Se la giornata non l'ha mai avuto si torna all'ultima volta del movimento:
+ *  meglio un precedente di un'altra giornata (detto a schermo) che nessuno. */
+export function previousFor(sessions, exerciseId, routine, mode) {
+  const all = exerciseSessions(sessions, exerciseId);
+  const sameDay = all.filter((x) => x.routine === routine);
+  return (mode === "day" && sameDay.length ? sameDay : all).pop() || null;
+}
+
 export function exerciseSessions(sessions, exerciseId) {
   return sessions
     .filter((s) => s.status === "done")
     .map((s) => ({ session: s, sets: workSets(s, exerciseId) }))
     .filter((x) => x.sets.length)
-    .map(({ session, sets }) => ({ id: session.id, date: session.date, week: session.week, sets, top: topSet(sets), volume: volumeOf(sets), e1rm: bestE1rm(sets) }))
+    .map(({ session, sets }) => ({ id: session.id, date: session.date, week: session.week, routine: session.routine, sets, top: topSet(sets), volume: volumeOf(sets), e1rm: bestE1rm(sets) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

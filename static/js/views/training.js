@@ -9,7 +9,7 @@ import { choices, openModal, toast } from "../ui.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
 import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
-import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSessions, exerciseSummary, isWork, repRange, setRecords, setTarget } from "../workout/calc.js";
+import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, isWork, previousFor, repRange, setRecords, setTarget } from "../workout/calc.js";
 import { newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
@@ -37,8 +37,10 @@ const lastDone = (routine, exceptId) =>
 /** Esercizi della seduta: la giornata della scheda con le scelte fatte solo per oggi (salta, sostituisci, aggiungi). */
 const exercisesOf = (session, ed = edits(session.id)) =>
   sessionExercises(app.state, session.routine, session.week, ed.plan, [...new Set(session.sets.map((x) => x.exercise_id))]);
-/** Le serie di lavoro dell'ultima seduta conclusa in cui l'esercizio è stato fatto (in qualsiasi giornata). */
-const lastTime = (session, exId) => exerciseSessions(history().filter((x) => x.id !== session.id), exId).pop() || null;
+/** Le serie di lavoro del precedente da mostrare: ultima volta del movimento o della stessa giornata, come scelto
+ *  nelle preferenze (§7.3); l'allenamento libero non ha giornata e confronta sempre con il movimento. */
+const lastTime = (session, exId) =>
+  previousFor(history().filter((x) => x.id !== session.id), exId, session.routine, session.routine === FREE_ROUTINE ? "movement" : prefs().compareWith);
 /** Le sedute per lo storico, con gli esercizi collegati (D-062). */
 const history = () => linkedSessions(app.state, app.sessions);
 const setsOf = (session, exId) =>
@@ -336,7 +338,7 @@ function renderActive(session) {
           <button type="button" class="icon-btn" data-ex-menu="${esc(ex.id)}" aria-label="Azioni per ${esc(ex.name)}">${icon("ellipsis")}</button>
         </div>
         ${open ? `
-        ${last ? `<div class="ex-last">Ultima volta (${esc(fmtDate(last.date))}, W${esc(last.week)}): ${esc(prev.map(fmtSet).join(" · "))}</div>` : '<div class="ex-last">Prima volta: scegli un carico con cui completi le ripetizioni con buona tecnica.</div>'}
+        ${last ? `<div class="ex-last">Ultima volta (${esc(fmtDate(last.date))}${last.routine !== session.routine ? `, ${esc(dayLabel(app.state, last.routine))}` : ""}, W${esc(last.week)}): ${esc(prev.map(fmtSet).join(" · "))}</div>` : '<div class="ex-last">Prima volta: scegli un carico con cui completi le ripetizioni con buona tecnica.</div>'}
         ${goalLine(session, ex, ed, last, count)}
         ${programNote(ex)}${exerciseNote(ex)}
         <div class="set-legend" aria-hidden="true"><span>#</span><span>kg</span><span>rip.</span><span></span></div>

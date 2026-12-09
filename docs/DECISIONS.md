@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-075 — Precedente del movimento o della stessa giornata · Implementata (1.26.8, 2026-12-09, sesto incremento di F5)
+
+**Contesto**: piano §7.3: "consentire la scelta fra ultima esecuzione del movimento e ultima nella stessa giornata del programma". In seduta "Ultima volta" (e quindi i valori proposti e l'obiettivo della serie) veniva sempre dall'ultima seduta che conteneva l'esercizio, in qualsiasi giornata, senza dire quale.
+**Decisione**: preferenza del dispositivo "Confronto in seduta" (Impostazioni → preferenze, `compareWith`: `movement` predefinito, oppure `day`). Regola pura `previousFor` in `calc.js`: con `day` usa l'ultima seduta della stessa giornata; se quella giornata non ha mai avuto l'esercizio torna all'ultima volta del movimento. La riga "Ultima volta" dice la giornata quando non è quella di oggi. L'allenamento libero confronta sempre con il movimento.
+**Limiti**: preferenza per dispositivo, non per esercizio; la scheda dell'esercizio e Progressi restano sull'intera storia del movimento.
+**Verifica**: JS (`previousFor`: movimento, stessa giornata, ritorno al movimento, nessuna storia), e2e `program` (una seduta di un'altra giornata compare con il suo nome; con "stessa giornata" torna quella di A).
+
 ## D-074 — Istruzioni del programma per esercizio · Implementata (1.26.7, 2026-12-09, quinto incremento di F5)
 
 **Contesto**: piano §7.2 "note distinte: impostazione della macchina, nota di oggi, istruzione del programma". C'erano la nota personale per esercizio (`exercise_notes`, sedile, presa) e la nota della seduta, ma non le istruzioni scritte nella scheda (tecnica, tempo, presa); l'importazione di `fitweek.program` le dichiarava "non importate".

@@ -123,6 +123,25 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const goal = (await page.textContent('#ex-a1 .ex-goal')).replace(/\s+/g, ' ');
   check('obiettivo: eri in cima alle ripetizioni → +2,5 kg dal minimo', /42,5 kg × 8/.test(goal) && /cima/.test(goal), goal);
   check('ultima volta: solo le serie di lavoro', /40×10 · 40×10 · 40×10/.test(await page.textContent('#ex-a1 .ex-last')) && !/20×12/.test(await page.textContent('#ex-a1 .ex-last')));
+  // §7.3: precedente del movimento (anche da un'altra giornata, detta a schermo) o della stessa giornata, a scelta
+  {
+    await api('/api/v1/workout-sessions', 'POST', { id: 'e2e-otherday', routine: 'B', week: 1, date: '2026-10-14' });
+    await set('e2e-otherday', 'a1', 1, 30, 9);
+    await api('/api/v1/workout-sessions/e2e-otherday', 'PATCH', { status: 'done', duration_min: 30 });
+    await page.reload();
+    await page.waitForSelector('#ex-a1 .ex-last');
+    const movement = (await page.textContent('#ex-a1 .ex-last')).replace(/\s+/g, ' ');
+    await page.evaluate(() => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), compareWith: 'day' })));
+    await page.reload();
+    await page.waitForSelector('#ex-a1 .ex-last');
+    const sameDay = (await page.textContent('#ex-a1 .ex-last')).replace(/\s+/g, ' ');
+    check('precedente: ultima volta del movimento con la giornata indicata; "stessa giornata" mostra quella di A (§7.3)',
+      /Giorno B/.test(movement) && /30×9/.test(movement) && /40×10 · 40×10 · 40×10/.test(sameDay) && !/Giorno B/.test(sameDay), JSON.stringify([movement, sameDay]));
+    await page.evaluate(() => localStorage.setItem('fitweek.prefs.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fitweek.prefs.v1') || '{}'), compareWith: 'movement' })));
+    await api('/api/v1/workout-sessions/e2e-otherday', 'DELETE');
+    await page.reload();
+    await page.waitForSelector('#ex-a1 .ex-goal');
+  }
   const row = (ex, i) => page.locator(`#ex-${ex} .set-row`).nth(i);
   await row('a1', 0).locator('[data-kind]').click();
   check('tipo di serie: un tocco sul numero la segna riscaldamento', (await row('a1', 0).locator('[data-kind]').textContent()).trim() === 'R' && (await page.locator('#ex-a1 .ex-goal').count()) === 0);

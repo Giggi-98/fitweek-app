@@ -80,3 +80,13 @@ test("dischi per lato: i più pesanti che ci stanno, con il resto se il carico n
   assert.deepEqual(platesPerSide(30, 10), { perSide: [10], rest: 0 }, "bilanciere corto da 10 kg");
   assert.equal(platesPerSide(15, 20), null, "sotto il bilanciere");
 });
+
+test("precedente: ultima volta del movimento o della stessa giornata, con ritorno al movimento (§7.3)", async () => {
+  const { previousFor } = await import("../../static/js/workout/calc.js");
+  const sess = (id, date, routine, kg) => ({ id, date, routine, week: 1, status: "done", sets: [{ exercise_id: "x", set_index: 1, kg, reps: 8, completed: true, kind: "normal" }] });
+  const list = [sess("a", "2026-12-01", "A", 40), sess("b", "2026-12-03", "B", 30)];
+  assert.equal(previousFor(list, "x", "A", "movement").id, "b");
+  assert.equal(previousFor(list, "x", "A", "day").id, "a");
+  assert.equal(previousFor(list, "x", "C", "day").id, "b", "giornata senza precedente: ultima volta del movimento");
+  assert.equal(previousFor([], "x", "A", "day"), null);
+});
