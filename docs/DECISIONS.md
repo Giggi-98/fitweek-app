@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-093 — Regola dell'obiettivo per esercizio; i programmi importati partono senza obiettivi · Implementata (1.27.13, 2026-12-10, F5)
+
+**Contesto**: piano §7.5 ("regole iniziali limitate e dichiarative… condizione esplicita di completamento"; "una scheda importata non riceve una progressione automatica per il solo fatto che l'app sa calcolarla"). L'obiettivo della serie (D-075) aveva una sola regola, serie per serie, per ogni esercizio, importati compresi.
+**Decisione**: campo `progression` dell'esercizio, scelto dal menu in seduta ("Obiettivo della serie"): nessuno = serie per serie (come prima); `"all"` = il carico sale di un passo, ripetizioni dal minimo, solo se l'ultima volta TUTTE le serie di lavoro erano in cima all'intervallo, altrimenti stesso carico e una ripetizione in più fino alla cima; `"none"` = nessun obiettivo. Regola pura `goalFor` in `calc.js`; la riga dell'obiettivo dice quale regola ha applicato ("tutte le 3 serie in cima a 8–10: +2,5 kg"). Gli esercizi di un programma importato hanno `"none"`, e l'anteprima lo dice. Aggiornando il programma in uso da un file, gli esercizi riconosciuti tengono passo del peso, regola dell'obiettivo, ripetizioni per lato e kg di un manubrio (prima perdevano il passo).
+**Limiti**: nessuna regola sulle settimane (scarichi) né sul RIR; il corpo libero non riceve aumenti di carico.
+**Verifica**: JS (`goalFor` sulle tre regole, corpo libero, nessuno storico; aggiornamento da file che tiene i campi: rosso prima), e2e `program` (menu, server, testo della regola, "nessuno", ritorno).
+
 ## D-092 — Una giornata rifatta lo stesso giorno conta una volta; "Inizia" propone di correggerla · Correzione (1.27.12, 2026-12-10)
 
 **Problema** (segnalato dall'utente): riscrivendo una giornata già registrata, il contatore della settimana passava a 4/3. Nei dati del 2026-12-09 c'erano tre sedute B dello stesso giorno: quella della palestra (24 serie), una vuota e una riscritta in un minuto (24 serie). "Inizia" creava sempre una seduta nuova, e riepilogo settimanale (`app/daily.py` e `static/js/local.js`) e confronto tra periodi contavano ogni seduta.

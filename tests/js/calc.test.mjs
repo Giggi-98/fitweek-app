@@ -98,3 +98,17 @@ test("serie per gruppo: anche quelle a corpo libero contano (§7.3)", () => {
   ] }];
   assert.deepEqual(weeklyMuscleSets(sessions, "2026-12-07", "2026-12-13", () => "Dorsali"), [{ muscle: "Dorsali", sets: 1 }]);
 });
+
+test("regola di progressione dell'esercizio: serie per serie, tutte in cima, nessuna (D-093)", async () => {
+  const { goalFor } = await import("../../static/js/workout/calc.js");
+  const last = [{ kg: 40, reps: 10 }, { kg: 40, reps: 9 }, { kg: 40, reps: 8 }];
+  assert.deepEqual(goalFor("set", last, 1, [8, 10], 2.5), { kg: 42.5, reps: 8, step: "load" });
+  assert.deepEqual(goalFor(undefined, last, 2, [8, 10], 2.5), { kg: 40, reps: 10, step: "reps" });
+  assert.deepEqual(goalFor("all", last, 1, [8, 10], 2.5), { kg: 40, reps: 10, step: "hold" });
+  assert.deepEqual(goalFor("all", last, 3, [8, 10], 2.5), { kg: 40, reps: 9, step: "reps" });
+  const top = last.map((s) => ({ ...s, reps: 10 }));
+  assert.deepEqual(goalFor("all", top, 2, [8, 10], 2.5), { kg: 42.5, reps: 8, step: "load", all: 3 });
+  assert.equal(goalFor("all", [{ kg: null, reps: 12 }], 1, [8, 10], 2.5).step, "hold"); // corpo libero: il carico non sale da solo
+  assert.equal(goalFor("none", top, 1, [8, 10], 2.5), null);
+  assert.equal(goalFor("set", [], 1, [8, 10], 2.5), null);
+});

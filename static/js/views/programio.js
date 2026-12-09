@@ -83,7 +83,7 @@ function openPreview(r) {
   const found = [...r.checks, ...r.limits];
   openModal(
     `<h2 id="modal-title">${esc(prog.name)}</h2>
-    <p class="subtle">${prog.programWeeks} ${prog.programWeeks === 1 ? "settimana" : "settimane"} · ${dayCount} ${dayCount === 1 ? "giornata" : "giornate"} · ${count} ${count === 1 ? "esercizio" : "esercizi"}. Non è ancora salvato nulla.</p>
+    <p class="subtle">${prog.programWeeks} ${prog.programWeeks === 1 ? "settimana" : "settimane"} · ${dayCount} ${dayCount === 1 ? "giornata" : "giornate"} · ${count} ${count === 1 ? "esercizio" : "esercizi"}. Non è ancora salvato nulla. L'app non propone obiettivi di carico per gli esercizi nuovi: li accendi esercizio per esercizio dal menu in seduta.</p>
     ${twin ? `<div class="inline-note">${icon("info")}<div>Questo stesso file è già stato importato come «${esc(twin.name)}»${twin.active ? ", il programma in uso" : ""}. Importandolo di nuovo ne fai una copia.</div></div>` : ""}
     ${r.checks.length ? `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul PDF (${r.checks.length})</strong>${issueList(r.checks)}<small>Restano annotati nel programma finché non li segni come verificati.</small></div></div>` : ""}
     ${r.limits.length ? `<div class="inline-note">${icon("info")}<div><strong>Non importato: FitWeek non lo gestisce ancora (${r.limits.length})</strong>${issueList(r.limits)}</div></div>` : ""}

@@ -9,7 +9,7 @@ import { choices, openModal, toast } from "../ui.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
 import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
-import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, isWork, previousFor, repRange, setRecords, setTarget } from "../workout/calc.js";
+import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, isWork, previousFor, repRange, setRecords } from "../workout/calc.js";
 import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
@@ -105,12 +105,14 @@ function goalLine(session, ex, ed, last, count) {
   const idx = Array.from({ length: count }, (_, k) => k + 1).find((i) => !logged(session, ex.id, i)?.completed);
   if (!idx || !last || kindOf(session, ed, ex.id, idx) === "warmup") return "";
   const from = last.sets[idx - 1] || last.sets[last.sets.length - 1];
-  const goal = setTarget(from, repRange(ex.reps), kgStepOf(ex.id));
+  const goal = goalFor(ex.progression, last.sets, idx, repRange(ex.reps), kgStepOf(ex.id));
   const typed = ed.values[`${ex.id}:${idx}`];
   if (!goal || (typed && typed.kg === goal.kg && typed.reps === goal.reps)) return "";
-  // Da quali dati nasce la proposta (piano §7.5): la serie dell'ultima volta e la regola applicata.
-  const why = goal.step === "load"
-    ? `l'ultima volta ${fmtSet(from)}, in cima a ${ex.reps}: +${fmtNum(kgStepOf(ex.id), 2)} kg dal minimo`
+  // Da quali dati nasce la proposta (piano §7.5): le serie dell'ultima volta e la regola dell'esercizio (D-093).
+  const step = `+${fmtNum(kgStepOf(ex.id), 2)} kg dal minimo`;
+  const why = goal.all ? `l'ultima volta tutte le ${goal.all} serie in cima a ${ex.reps}: ${step}`
+    : goal.step === "load" ? `l'ultima volta ${fmtSet(from)}, in cima a ${ex.reps}: ${step}`
+    : goal.step === "hold" ? `l'ultima volta ${fmtSet(from)}: il carico sale quando tutte le serie arrivano in cima`
     : `l'ultima volta ${fmtSet(from)}: una ripetizione in più`;
   return `<div class="ex-goal"><span>Obiettivo serie ${idx}<small>${esc(why)}</small></span>
     <strong>${fmtNum(goal.kg)} kg × ${goal.reps}</strong><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
@@ -778,6 +780,8 @@ function openExerciseMenu(exId) {
       <div class="chips" role="group" aria-label="Recupero">${[null, ...REST_QUICK].map((sec) => `<button type="button" class="chip ${(ex.rest || null) === sec ? "active" : ""}" aria-pressed="${(ex.rest || null) === sec}" data-rest="${sec ?? ""}">${sec ? fmtClock(sec) : `Predefinito ${fmtClock(prefs().restSeconds)}`}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Passo del peso (+/−)</span>
       <div class="chips" role="group" aria-label="Passo del peso">${[null, ...KG_STEPS].map((kg) => `<button type="button" class="chip ${(ex.step || null) === kg ? "active" : ""}" aria-pressed="${(ex.step || null) === kg}" data-kgstep="${kg ?? ""}">${kg ? `${fmtNum(kg, 2)} kg` : `Predefinito ${fmtNum(prefs().kgStep, 2)} kg`}</button>`).join("")}</div></div>
+    <div class="pick-group"><span class="eyebrow">Obiettivo della serie</span>
+      <div class="chips" role="group" aria-label="Obiettivo della serie">${[[null, "Serie per serie"], ["all", "Quando tutte sono in cima"], ["none", "Nessuno"]].map(([v, l]) => `<button type="button" class="chip ${(ex.progression || null) === v ? "active" : ""}" aria-pressed="${(ex.progression || null) === v}" data-progression="${v ?? ""}">${l}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Come registri le serie</span>
       <div class="chips" role="group" aria-label="Come registri le serie"><button type="button" class="chip ${ex.load === "perDumbbell" ? "active" : ""}" aria-pressed="${ex.load === "perDumbbell"}" data-unit="load">Kg di un manubrio</button><button type="button" class="chip ${ex.perSide ? "active" : ""}" aria-pressed="${Boolean(ex.perSide)}" data-unit="side">Ripetizioni per lato</button></div>
       <p class="subtle">Cambia solo come si leggono i numeri: volume e record non vengono raddoppiati.</p></div>
@@ -788,8 +792,9 @@ function openExerciseMenu(exId) {
       if (m === "close") return true;
       if (m === "page") return openExercisePage(ex.id), false;
       if (m === "plates") return openPlates(nextKg(ex.id) || 20), false;
-      if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined || t.dataset.unit) {
-        const fields = t.dataset.unit === "load" ? { load: ex.load === "perDumbbell" ? null : "perDumbbell" }
+      if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined || t.dataset.unit || t.dataset.progression !== undefined) {
+        const fields = t.dataset.progression !== undefined ? { progression: t.dataset.progression || null }
+          : t.dataset.unit === "load" ? { load: ex.load === "perDumbbell" ? null : "perDumbbell" }
           : t.dataset.unit === "side" ? { perSide: ex.perSide ? null : true }
           : t.dataset.rest !== undefined ? { rest: num(t.dataset.rest) || null } : { step: num(t.dataset.kgstep) || null };
         app.state = patchExercise(app.state, ex.id, fields);

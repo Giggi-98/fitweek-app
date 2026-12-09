@@ -210,3 +210,14 @@ test("un carico per manubrio nel file diventa \"kg di un manubrio\" nell'eserciz
   const p = toSavedProgram(r.file, r.checks, ids, () => "p", "x");
   assert.deepEqual(p.routines.A.map((e) => e.load), ["perDumbbell", undefined]);
 });
+
+test("aggiornare dal file tiene ciò che il file non descrive: passo, obiettivo, per lato, manubrio (D-093)", () => {
+  const state = { programName: "Esempio del formato", dayNames: { A: "Seduta A" }, programWeeks: 2, exerciseArchive: [], programRevisions: [],
+    routines: { A: [{ id: "lat", name: "Lat machine", reps: "8–10", sets: [3, 4], video: "", rest: null, muscle: "", step: 1, progression: null, perSide: true, load: "perDumbbell" }] } };
+  const r = read(EXAMPLE);
+  const saved = toSavedProgram(r.file, r.checks, ids, () => "p", "2026-12-10");
+  const next = updateFromFile(state, saved, "2026-12-10", ids);
+  const lat = next.routines.A.find((e) => e.name === "Lat machine");
+  assert.deepEqual([lat.id, lat.step, lat.progression, lat.perSide, lat.load], ["lat", 1, null, true, "perDumbbell"]);
+  assert.equal(next.routines.A.find((e) => e.name === "Plank").progression, "none"); // nuovo dal file: senza obiettivi
+});

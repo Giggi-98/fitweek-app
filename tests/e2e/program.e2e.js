@@ -136,7 +136,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, group, load, perSide, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, group, load, perSide, progression, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
@@ -175,6 +175,19 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.reload();
     await page.waitForSelector('#ex-a1 .ex-goal');
     await page.locator('#ex-a1').screenshot({ path: `${SHOTS}/program-goal.png` });
+    // D-093: regola dell'obiettivo per esercizio, dal menu
+    const pickRule = async (v) => { await page.click('[data-ex-menu=a1]'); await page.click(`#modal [data-progression="${v}"]`); await closed(); };
+    await pickRule('all');
+    await serverState((x) => x.routines.A[0].progression === 'all');
+    const allGoal = (await page.textContent('#ex-a1 .ex-goal')).replace(/\s+/g, ' ');
+    await pickRule('none');
+    await serverState((x) => x.routines.A[0].progression === 'none');
+    const noGoal = await page.locator('#ex-a1 .ex-goal').count();
+    await pickRule('');
+    await serverState((x) => !x.routines.A[0].progression);
+    await page.waitForSelector('#ex-a1 .ex-goal');
+    check('Regola dell\'obiettivo (D-093): "quando tutte sono in cima" lo spiega, "nessuno" lo toglie, si torna a serie per serie',
+      /tutte le 3 serie in cima a 8–10: \+2,5 kg/.test(allGoal) && /42,5 kg × 8/.test(allGoal) && noGoal === 0, JSON.stringify({ allGoal, noGoal }));
   }
   const row = (ex, i) => page.locator(`#ex-${ex} .set-row`).nth(i);
   await row('a1', 0).locator('[data-kind]').click();

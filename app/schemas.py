@@ -82,6 +82,9 @@ class Exercise(Strict):
     # lato. Cambiano solo le etichette: volume e record restano sui numeri registrati, mai raddoppiati.
     load: Optional[Literal["perDumbbell"]] = None
     perSide: Optional[bool] = None
+    # Regola dell'obiettivo della serie (D-093): None = serie per serie, "all" = il carico sale quando tutte le serie
+    # erano in cima, "none" = nessun obiettivo (predefinita per i programmi importati, piano §7.5).
+    progression: Optional[Literal["all", "none"]] = None
 
     @model_validator(mode="after")
     def _not_of_itself(self):

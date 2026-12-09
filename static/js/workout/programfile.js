@@ -178,7 +178,9 @@ export function toSavedProgram(file, checks, newId, newProgramId, today) {
       const work = o.prescriptions.flatMap((p) => p.setGroups).filter(isWork);
       const rest = work[0]?.restSeconds;
       const sets = Array.from({ length: weeks }, (_, k) => Math.min(MAX_SETS, (prescriptionAt(o, k + 1)?.setGroups || []).filter(isWork).reduce((n, g) => n + g.count, 0)));
-      const ex = { id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", notes: [c.notes, o.notes].filter(Boolean).join(" · ").slice(0, 500), of: null };
+      // progression "none": un programma importato non riceve obiettivi automatici solo perché l'app sa calcolarli
+      // (piano §7.5, D-093); si accendono esercizio per esercizio dal menu in seduta.
+      const ex = { progression: "none", id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", notes: [c.notes, o.notes].filter(Boolean).join(" · ").slice(0, 500), of: null };
       if (o.prescriptions.some((p) => p.setGroups.some((g) => g.load?.basis === "perDumbbell"))) ex.load = "perDumbbell"; // il valore non entra, il significato sì (D-091)
       if (o.group && (d.exercises[d.exercises.indexOf(o) - 1]?.group === o.group || d.exercises[d.exercises.indexOf(o) + 1]?.group === o.group)) ex.group = `g-${r}-${o.group}`; // superserie della giornata (D-078, D-085)
       const main = first.get(o.exerciseKey);
@@ -217,13 +219,14 @@ export function keepIds(current, routines) {
   const free = Object.entries(current).flatMap(([r, list]) => list.map((e) => ({ r, e })));
   const take = (r, name) => {
     const i = [free.findIndex((x) => x.r === r && norm(x.e.name) === norm(name)), free.findIndex((x) => norm(x.e.name) === norm(name))].find((k) => k >= 0);
-    return i == null ? null : free.splice(i, 1)[0].e.id;
+    return i == null ? null : free.splice(i, 1)[0].e;
   };
   const ids = new Map();
   const out = Object.fromEntries(Object.entries(routines).map(([r, list]) => [r, list.map((ex) => {
-    const id = take(r, ex.name) ?? ex.id;
-    ids.set(ex.id, id);
-    return { ...ex, id };
+    const old = take(r, ex.name);
+    ids.set(ex.id, old?.id ?? ex.id);
+    // ciò che il file non descrive resta come l'aveva scelto l'utente (D-093): passo, obiettivo, per lato, manubrio
+    return old ? { ...ex, id: old.id, step: old.step ?? null, progression: old.progression ?? null, perSide: old.perSide ?? null, load: ex.load ?? old.load ?? null } : ex;
   })]));
   for (const list of Object.values(out)) for (const ex of list) if (ex.of) ex.of = ids.get(ex.of) ?? ex.of;
   return out;

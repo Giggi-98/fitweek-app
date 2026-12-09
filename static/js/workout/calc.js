@@ -103,6 +103,25 @@ export function setTarget(prev, [low, high], kgStep) {
   return { kg: prev.kg, reps: prev.reps + 1, step: "reps" };
 }
 
+/**
+ * Obiettivo della serie `idx` secondo la regola dell'esercizio (piano §7.5, D-093), dalle serie di lavoro dell'ultima
+ * volta (`last`, in ordine). Regole dichiarative e poche:
+ * - "set" (predefinita): serie per serie, come `setTarget`;
+ * - "all": il carico sale (passo `kgStep`, ripetizioni dal minimo) solo se TUTTE le serie dell'ultima volta erano in
+ *   cima all'intervallo; altrimenti stesso carico e una ripetizione in più, senza superare la cima;
+ * - "none": nessun obiettivo.
+ * @returns { kg, reps, step: "load" | "reps" | "hold", all } oppure null
+ */
+export function goalFor(rule, last, idx, [low, high], kgStep) {
+  const prev = last[idx - 1] || last[last.length - 1];
+  if (rule === "none" || !prev || prev.reps == null) return null;
+  if (rule !== "all") return setTarget(prev, [low, high], kgStep);
+  const allTop = high > 0 && last.every((s) => s.kg > 0 && s.reps != null && s.reps >= high);
+  if (allTop) return { kg: Math.round((prev.kg + kgStep) * 100) / 100, reps: low || prev.reps, step: "load", all: last.length };
+  if (high > 0 && prev.reps >= high) return { kg: prev.kg, reps: high, step: "hold" };
+  return { kg: prev.kg, reps: prev.reps + 1, step: "reps" };
+}
+
 /** "8–10" → [8, 10]; "12" → [12, 12]; testo libero → [0, 0]. */
 export function repRange(text) {
   const nums = String(text).split(/[–-]/).map((x) => Number.parseInt(x.trim(), 10)).filter(Number.isFinite);
