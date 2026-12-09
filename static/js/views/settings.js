@@ -1,9 +1,9 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request } from "../api.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
-import { app, dropRejectedState, loadAll, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
-import { EMPTY_PROGRAM, activateProgram, dropProgram, programNameOf } from "../workout/program.js";
+import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
+import { choices, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
+import { EMPTY_PROGRAM, activateProgram, dropProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
 import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid } from "../util.js";
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
@@ -243,13 +243,53 @@ const pauseRow = (p) =>
 
 const daysCount = (routines) => { const n = Object.keys(routines).length; return n === 1 ? "1 giornata" : `${n} giornate`; };
 
+/** Versioni del programma in uso (D-064): com'era prima delle modifiche di un giorno, da vedere o riprendere. */
+const VERSIONS_SHOWN = 10;
+/** "2 esercizi tornano, 1 esce": cosa cambierebbe tornando a `rev`; il primo numero porta il nome. */
+function changesText(state, rev) {
+  const c = revisionChanges(state, rev);
+  const parts = [[c.back.length, "torna", "tornano"], [c.gone.length, "esce", "escono"], [c.changed.length, "cambia", "cambiano"]].filter(([n]) => n);
+  if (!parts.length) return "stessi esercizi";
+  return parts.map(([n, one, many], i) => `${n}${i ? "" : n === 1 ? " esercizio" : " esercizi"} ${n === 1 ? one : many}`).join(", ");
+}
+function versionsBlock() {
+  const revs = revisionsOf(app.state).slice(0, VERSIONS_SHOWN);
+  const rows = revs.map((r) => `<div class="entry"><div><div class="entry-title">Fino al ${esc(fmtDate(r.savedAt))}</div><div class="entry-sub">${daysCount(r.routines)} · tornando qui ${esc(changesText(app.state, r))}</div></div><div class="button-row"><button type="button" class="btn small" data-revision-view="${esc(r.id)}">Vedi</button></div></div>`).join("");
+  return `<p class="eyebrow">Versioni precedenti</p>${rows ? `<div class="list">${rows}</div>` : ""}<p class="subtle">${rows ? "Com'era il programma prima delle modifiche di quel giorno. Tornando a una versione, quella attuale resta qui." : "Quando modifichi il programma, la versione di prima resta qui (una per giorno) e puoi tornarci."}</p>`;
+}
+
+function openRevision(rev) {
+  const c = revisionChanges(app.state, rev);
+  const week = app.today.program_week;
+  const mark = (e) => (c.back.includes(e) ? ' <span class="pill">non più nel programma</span>' : c.changed.includes(e) ? ' <span class="pill">diverso da adesso</span>' : "");
+  const days = Object.entries(rev.routines).map(([r, list]) => `<div class="pick-group"><span class="eyebrow">${esc(dayLabel(rev, r))}</span>${list.length ? `<ul class="ex-history">${list.map((e) => `<li><span>${esc(e.name)}${mark(e)}</span><strong>${plannedSets(e, week)} × ${esc(e.reps || "—")}</strong></li>`).join("")}</ul>` : '<p class="subtle">Nessun esercizio.</p>'}</div>`).join("");
+  openModal(
+    `<h2 id="modal-title">Fino al ${esc(fmtDate(rev.savedAt))}</h2>
+    <p class="subtle">Serie della settimana ${esc(week)}. Tornando a questa versione: ${esc(changesText(app.state, rev))}.</p>
+    ${days}
+    <button type="button" class="btn primary full" data-m="restore">${icon("rotate-ccw", "sm")}Torna a questa versione</button>
+    <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
+    (t) => {
+      if (t.dataset.m === "close") return true;
+      if (t.dataset.m !== "restore") return false;
+      if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
+      if (!confirm(`Tornare al programma com'era fino al ${fmtDate(rev.savedAt)}? Le sedute già fatte non cambiano e la versione attuale resta tra le versioni.`)) return false;
+      app.state = restoreRevision(app.state, rev, isoDate(), newProgramId);
+      persistState().then(loadAll).then(() => app.render());
+      toast(`Programma tornato alla versione fino al ${fmtDate(rev.savedAt)}`);
+      return true;
+    },
+  );
+}
+
 /** Più programmi (D-060): nome di quello attivo, gli altri messi da parte, uno nuovo. */
 function programsBlock() {
   const saved = app.state.programs || [];
   const rows = saved.map((p) => `<div class="entry"><div><div class="entry-title">${esc(p.name)}</div><div class="entry-sub">${daysCount(p.routines)}${p.savedAt ? ` · messo da parte il ${esc(fmtDate(p.savedAt))}` : ""}</div></div><div class="button-row"><button type="button" class="btn small" data-program-use="${esc(p.id)}">Usa</button><button type="button" class="btn small ghost" data-program-drop="${esc(p.id)}" aria-label="Elimina ${esc(p.name)}">${icon("trash-2", "sm")}</button></div></div>`).join("");
   return `<form id="program-name-form" class="field-row"><div class="field"><label for="program-name">Programma in uso · ${daysCount(app.state.routines)}</label><input id="program-name" name="name" maxlength="60" autocomplete="off" required value="${esc(programNameOf(app.state))}"></div><button class="btn" type="submit">Rinomina</button></form>
     ${rows ? `<div class="list">${rows}</div>` : ""}
-    <div class="field-row"><p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."}</p><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button></div>`;
+    <div class="field-row"><p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."}</p><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button></div>
+    ${versionsBlock()}`;
 }
 
 /** Giorni della palestra (D-053): per ogni giorno della settimana una giornata della scheda, oppure riposo. */
@@ -305,12 +345,13 @@ export async function onClick(t) {
     if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
     const next = t.dataset.programUse ? app.state.programs.find((p) => p.id === t.dataset.programUse) : { name: `Programma ${(app.state.programs?.length || 0) + 2}`, ...EMPTY_PROGRAM };
     if (!next || !confirm(`Passare a «${next.name}»? Riparte dalla settimana 1; «${programNameOf(app.state)}» resta tra i tuoi programmi.`)) return false;
-    app.state = activateProgram(app.state, next, () => `p-${uid().slice(0, 12)}`, isoDate()); // id ≤ 20 caratteri (Key)
+    app.state = activateProgram(app.state, next, newProgramId, isoDate());
     await persistState();
     await loadAll();
     toast(`Programma in uso: ${next.name}`);
     return true;
   }
+  if (t.dataset.revisionView) return openRevision(revisionsOf(app.state).find((r) => r.id === t.dataset.revisionView)), false;
   if (t.dataset.programDrop) {
     const gone = app.state.programs.find((p) => p.id === t.dataset.programDrop);
     const before = app.state;

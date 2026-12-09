@@ -216,6 +216,24 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.screenshot({ path: `${SHOTS}/program-again.png` });
     check('Un\'altra volta: storico separato da quello dell\'originale', /Ancora nessuna serie registrata/.test(againPage) && /un'altra volta di/.test(againPage), againPage.slice(0, 200));
     await page.click('#modal-body [data-m=close]');
+
+    // D-064: le modifiche di oggi hanno lasciato la versione di prima; tornarci la ripristina e tiene quella attuale
+    const prev = (await api('/api/state')).data;
+    const rev = prev.programRevisions.find((r) => r.programId === prev.programId);
+    const sessionsBefore = JSON.stringify(await api('/api/v1/workout-sessions'));
+    await page.click('.topbar [data-view=settings]');
+    await page.click('[data-tab=general]');
+    await page.click(`[data-revision-view="${rev.id}"]`);
+    const revText = await page.textContent('#modal-body');
+    await page.screenshot({ path: `${SHOTS}/program-revision.png` });
+    await page.click('#modal-body [data-m=restore]');
+    await saved();
+    const restored = (await api('/api/state')).data;
+    check('Versioni (D-064): la versione di prima delle modifiche di oggi si vede e si riprende',
+      /Torna a questa versione/.test(revText) && JSON.stringify(restored.routines) === JSON.stringify(rev.routines) && !restored.routines.A.some((e) => e.of),
+      revText.slice(0, 200));
+    check('Versioni: quella attuale resta tra le versioni, lo storico delle sedute non cambia',
+      restored.programRevisions.some((r) => JSON.stringify(r.routines) === JSON.stringify(prev.routines)) && JSON.stringify(await api('/api/v1/workout-sessions')) === sessionsBefore);
   }
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));

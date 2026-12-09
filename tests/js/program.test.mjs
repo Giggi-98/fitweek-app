@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRoutine, routineChanges, saveExercise, sessionExercises } from "../../static/js/workout/program.js";
+import { findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, withRevision } from "../../static/js/workout/program.js";
 
 const ex = (id, name, extra = {}) => ({ id, name, reps: "8–10", sets: [3, 3, 4], video: "", ...extra });
 const ORIGINAL = [ex("a1", "Lat machine"), ex("a2", "Face pull"), ex("a3", "Military press")];
@@ -137,4 +137,35 @@ test("lo stesso movimento due volte nella giornata: id proprio, serie separate, 
   s = saveExercise(s, "A", { ...third, sets: [1, 1, 1] });
   const today = sessionExercises(s, "A", 1, {}, ["a1", "x-a1b"]);
   assert.deepEqual(today.map((e) => [e.id, e.planned]), [["a1", 3], ["a2", 3], ["a3", 3], ["x-a1b", 3], ["x-a1c", 1]]);
+});
+
+test("versioni del programma: quella di prima resta, una al giorno, non per un cambio di programma (D-064)", () => {
+  let n = 0;
+  const newId = () => `p-${++n}`;
+  const base = state();
+  const edited = saveExercise(base, "A", { ...ORIGINAL[0], reps: "6–8" });
+  let s = withRevision(base, edited, "2026-12-09", newId);
+  assert.equal(s.programId, "p-1");
+  assert.deepEqual(revisionsOf(s).map((r) => [r.savedAt, r.routines.A[0].reps]), [["2026-12-09", "8–10"]]);
+  const sameDay = saveExercise(s, "A", { ...ORIGINAL[1], reps: "15" });
+  assert.equal(withRevision(s, sameDay, "2026-12-09", newId), sameDay); // stesso giorno: nessuna versione in più
+  const later = withRevision(s, removeExercise(s, "A", "a3"), "2026-12-10", newId);
+  assert.deepEqual(revisionsOf(later).map((r) => r.savedAt), ["2026-12-10", "2026-12-09"]);
+  const notProgram = { ...s, profile: { week: 2 } };
+  assert.equal(withRevision(s, notProgram, "2026-12-11", newId), notProgram);
+  const switched = { ...edited, programId: "p-other", routines: { A: [] } };
+  assert.equal(withRevision(base, switched, "2026-12-09", newId), switched);
+});
+
+test("tornare a una versione: giornate e nomi di allora, la versione attuale resta, il calendario perde solo le giornate sparite", () => {
+  let n = 0;
+  const newId = () => `p-${++n}`;
+  const rev = { id: "r-old", programId: "p-1", savedAt: "2026-12-01", routines: { A: [ex("a1", "Lat machine"), ex("x-old", "Pulley")] }, dayNames: { A: "Tirata" } };
+  const s = { ...state(), programId: "p-1", programRevisions: [rev], schedule: { 0: "A", 2: "B" }, dayNames: { B: "Spinta" } };
+  assert.deepEqual(revisionChanges(s, rev), { back: [rev.routines.A[1]], gone: [s.routines.A[1], s.routines.A[2], s.routines.B[0]], changed: [] });
+  const out = restoreRevision(s, rev, "2026-12-09", newId);
+  assert.deepEqual([Object.keys(out.routines), ids(out), out.dayNames, out.schedule], [["A"], ["a1", "x-old"], { A: "Tirata" }, { 0: "A" }]);
+  assert.deepEqual(archived(out).sort(), ["a2", "a3", "b1"]);
+  assert.deepEqual(revisionsOf(out).map((r) => [r.savedAt, Object.keys(r.routines).join()]), [["2026-12-09", "A,B"], ["2026-12-01", "A"]]);
+  assert.deepEqual(ids(restoreRevision(out, revisionsOf(out)[0], "2026-12-09", newId), "B"), ["b1"]); // il ritorno si annulla
 });

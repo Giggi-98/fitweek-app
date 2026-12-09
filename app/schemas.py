@@ -175,6 +175,21 @@ class SavedProgram(Strict):
         return self
 
 
+class ProgramRevision(Strict):
+    """Versione del programma (D-064): com'era prima delle modifiche di un giorno; il calendario non ne fa parte."""
+    id: Key
+    programId: Key
+    savedAt: IsoDate
+    routines: dict[Key, list[Exercise]] = Field(max_length=20)
+    dayNames: Optional[dict[Key, Text(40)]] = None
+    programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
+
+    @model_validator(mode="after")
+    def _days(self):
+        _days_exist(self.routines, None, self.dayNames)
+        return self
+
+
 class AppState(Strict):
     profile: Profile
     features: Optional[Features] = None
@@ -192,6 +207,7 @@ class AppState(Strict):
     programId: Optional[Key] = None
     programName: Optional[Text(60)] = None
     programs: list[SavedProgram] = Field(default_factory=list, max_length=20)
+    programRevisions: list[ProgramRevision] = Field(default_factory=list, max_length=30)
     routines: dict[Key, list[Exercise]] = Field(max_length=20)
     workouts: list[Workout] = Field(max_length=10_000)
     # Esercizi usati in passato e non più in una giornata (tolti, sostituiti, usati solo in una seduta):

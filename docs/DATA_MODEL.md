@@ -17,6 +17,7 @@ Struttura del JSON (da `seed.py` e `app.js`). Nessuna validazione server oltre l
 | Chiave | Tipo | Contenuto |
 |---|---|---|
 | esercizio `.of` | string | id dell'esercizio di cui è un'altra occorrenza nella stessa giornata (dalla 1.25.5, D-063); id proprio, serie e storico separati |
+| `programRevisions` | array | versioni del programma (dalla 1.25.6, D-064): `{id, programId, savedAt, routines, dayNames?, programWeeks?}`, com'era prima delle modifiche di un giorno; al massimo 30 |
 | `exerciseLinks` | object | id di un esercizio di prima → id in cui confluisce il suo storico (dalla 1.25.4, D-062); le serie registrate non cambiano |
 | `programId`, `programName` | string | programma in uso (dalla 1.25.2, D-060); senza nome "Programma del PDF" o "Il mio programma" |
 | `programs` | array | programmi messi da parte (≤ 20): `id`, `name`, `routines`, `dayNames`, `schedule`, `rotation`, `programWeeks`, `authorProgram`, `savedAt` |

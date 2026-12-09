@@ -325,3 +325,17 @@ def test_exercise_can_repeat_in_a_day_but_not_be_of_itself(auth_client):
     assert s["data"]["routines"]["A"][-1]["of"] == first["id"]
     s["data"]["routines"]["A"][-1]["of"] = "x-again"
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_program_revisions_are_kept_and_validated(auth_client):
+    """D-064: le versioni del programma stanno nello stato; una giornata con nome ma inesistente e più di 30 versioni sono rifiutate."""
+    s = auth_client.get("/api/state").json()
+    rev = {"id": "r-1", "programId": "p-1", "savedAt": "2026-12-09", "routines": {"A": [{"id": "x-1", "name": "Panca", "reps": "8", "sets": [3], "video": ""}]}, "dayNames": {"A": "Spinta"}}
+    s["data"]["programRevisions"] = [rev]
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["programRevisions"][0]["dayNames"] == {"A": "Spinta"}
+    s["data"]["programRevisions"] = [{**rev, "dayNames": {"B": "Gambe"}}]
+    assert auth_client.put("/api/state", json=s).status_code == 422
+    s["data"]["programRevisions"] = [{**rev, "id": f"r-{i}"} for i in range(31)]
+    assert auth_client.put("/api/state", json=s).status_code == 422

@@ -50,10 +50,10 @@ export function routineChanges(list, original) {
 
 /** Nuovo stato con la giornata `routine` sostituita da `list`; gli esercizi usciti dalle giornate vanno in
  *  archivio, quelli rientrati ne escono. */
-function withRoutine(state, routine, list) {
-  const routines = { ...state.routines, [routine]: list };
+const withRoutine = (state, routine, list) => withRoutines(state, { ...state.routines, [routine]: list });
+function withRoutines(state, routines) {
   const active = new Set(Object.values(routines).flat().map((e) => e.id));
-  const dropped = (state.routines[routine] || []).filter((e) => !active.has(e.id));
+  const dropped = Object.values(state.routines).flat().filter((e) => !active.has(e.id));
   const archive = [...archiveOf(state).filter((e) => !active.has(e.id) && !dropped.some((d) => d.id === e.id)), ...dropped];
   return { ...state, routines, exerciseArchive: archive };
 }
@@ -219,3 +219,54 @@ export function linkedSessions(state, sessions) {
 const norm = (name) => name.trim().toLowerCase().replace(/\s+/g, " ");
 /** Un esercizio che hai già, con lo stesso nome (senza badare a maiuscole e spazi). */
 export const sameName = (state, name) => library(state).find((e) => norm(e.name) === norm(name)) || null;
+
+// ---- versioni del programma (D-064) ----
+// `programRevisions` = [{id, programId, savedAt, routines, dayNames?, programWeeks?}]: com'era il programma prima
+// delle modifiche di un giorno. Al massimo una per programma e giorno; il calendario non fa parte della versione.
+const REVISION_PARTS = ["routines", "dayNames", "programWeeks"];
+export const MAX_REVISIONS = 30; // come `programRevisions` in app/schemas.py
+const partsOf = (s) => JSON.stringify(REVISION_PARTS.map((k) => s[k] ?? null));
+
+function pushRevision(state, from, today, newId) {
+  const programId = state.programId || newId();
+  const revs = state.programRevisions || [];
+  if (revs.some((r) => r.programId === programId && partsOf(r) === partsOf(from))) return { ...state, programId };
+  const rev = { id: newId(), programId, savedAt: today };
+  for (const k of REVISION_PARTS) if (from[k] != null) rev[k] = structuredClone(from[k]);
+  return { ...state, programId, programRevisions: [...revs, rev].slice(-MAX_REVISIONS) };
+}
+
+/** Prima di un salvataggio: se il programma in uso è cambiato rispetto a `base` (lo stato confermato dal server),
+ *  la versione di `base` resta in `programRevisions`, se oggi non ce n'è già una. Un cambio di programma no. */
+export function withRevision(base, next, today, newId) {
+  if (!base || (base.programId || null) !== (next.programId || null) || partsOf(base) === partsOf(next)) return next;
+  const id = next.programId;
+  if (id && (next.programRevisions || []).some((r) => r.programId === id && r.savedAt === today)) return next;
+  return pushRevision(next, base, today, newId);
+}
+
+/** Versioni del programma in uso, dalla più recente. */
+export const revisionsOf = (state) => (state.programRevisions || []).filter((r) => r.programId === state.programId).reverse();
+
+/** Cosa cambierebbe tornando a `rev`: esercizi che tornano, che escono e che cambiano. */
+export function revisionChanges(state, rev) {
+  const now = new Map(inRoutines(state).map((e) => [e.id, e]));
+  const then = Object.values(rev.routines).flat();
+  return {
+    back: then.filter((e) => !now.has(e.id)),
+    gone: [...now.values()].filter((e) => !then.some((t) => t.id === e.id)),
+    changed: then.filter((e) => now.has(e.id) && !sameExercise(e, now.get(e.id))),
+  };
+}
+
+/** Torna alla versione `rev`; quella attuale diventa a sua volta una versione, così il ritorno si può annullare.
+ *  Gli esercizi che escono vanno in archivio; il calendario perde solo le giornate che non esistono più. */
+export function restoreRevision(state, rev, today, newId) {
+  const out = withRoutines(pushRevision(state, state, today, newId), structuredClone(rev.routines));
+  for (const k of ["dayNames", "programWeeks"]) {
+    if (rev[k] != null) out[k] = structuredClone(rev[k]);
+    else delete out[k];
+  }
+  if (out.schedule) out.schedule = Object.fromEntries(Object.entries(out.schedule).filter(([, r]) => r in out.routines));
+  return out;
+}

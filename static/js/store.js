@@ -8,6 +8,7 @@ import { applyWrite, normalizeDb, readLocal, withPending } from "./local.js";
 import { localAgenda, localToday, mergeState } from "./sync.js";
 import { toast } from "./ui.js";
 import { $, isoDate, storage, uid } from "./util.js";
+import { withRevision } from "./workout/program.js";
 
 const SESSIONS_PATH = "/api/v1/workout-sessions?limit=200";
 const MIRROR_PATH = "/api/v1/sync/snapshot";
@@ -32,6 +33,7 @@ export const app = {
 // ---- indicatore di sincronizzazione ---------------------------------------------------------
 let pendingOps = 0;
 let lastError = false;
+export const newProgramId = () => `p-${uid().slice(0, 12)}`; // ≤ 20 caratteri (Key)
 let baseState = null; // JSON dell'ultimo stato confermato dal server: base per la fusione
 const statePending = () => storage.get(STATE_PENDING, null);
 
@@ -268,6 +270,8 @@ export function persistState({ quiet = false } = {}) {
   setSync("saving");
   saveQueue = saveQueue.then(async () => {
     try {
+      // D-064: qualunque schermata abbia cambiato il programma, la versione di prima resta consultabile
+      app.state = withRevision(baseState && JSON.parse(baseState), app.state, isoDate(), newProgramId);
       await putState();
       return true;
     } catch (e) {
