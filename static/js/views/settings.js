@@ -380,10 +380,12 @@ export async function onClick(t) {
     const p = t.dataset.programExport ? app.state.programs.find((x) => x.id === t.dataset.programExport) : { ...app.state, name: programNameOf(app.state) };
     return openExport(p), false;
   }
-  if (t.matches("[data-program-checked]")) {
-    app.state = { ...app.state, programFile: { ...app.state.programFile, checks: [] } };
+  if (t.dataset.programChecked) {
+    const all = t.dataset.programChecked === "all";
+    const checks = all ? [] : app.state.programFile.checks.filter((_, i) => i !== Number(t.dataset.programChecked));
+    app.state = { ...app.state, programFile: { ...app.state.programFile, checks } };
     await persistState();
-    toast("Punti segnati come verificati");
+    toast(all || !checks.length ? "Tutto verificato" : "Punto verificato");
     return true;
   }
   if (t.dataset.revisionView) return openRevision(revisionsOf(app.state).find((r) => r.id === t.dataset.revisionView)), false;

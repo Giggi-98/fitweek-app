@@ -177,5 +177,5 @@ export function openExport(prog) {
 export function checksNote(state) {
   const checks = state.programFile?.checks || [];
   if (!checks.length) return "";
-  return `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul documento originale (${checks.length})</strong><ul class="steps">${checks.map((c) => `<li>${esc(c)}</li>`).join("")}</ul><div class="button-row"><button type="button" class="btn small" data-program-checked>Ho verificato</button></div></div></div>`;
+  return `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul documento originale (${checks.length})</strong><div class="list">${checks.map((c, i) => `<div class="entry"><div class="entry-sub">${esc(c)}</div><button type="button" class="btn small" data-program-checked="${i}" aria-label="Verificato: ${esc(c)}">${icon("check", "sm")}</button></div>`).join("")}</div>${checks.length > 1 ? '<div class="button-row"><button type="button" class="btn small" data-program-checked="all">Verificati tutti</button></div>' : ""}</div></div>`;
 }

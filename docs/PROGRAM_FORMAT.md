@@ -32,7 +32,7 @@ misure, account, server) appartiene al file.
 1. **Rifiuta** (nulla viene salvato): JSON illeggibile, altro `format`, `schemaVersion` diversa, campi non previsti o
    fuori dai limiti, key doppie, `exerciseKey` senza catalogo, settimane oltre `weeks`, `min` > `max`. Il messaggio
    dice dove ("Seduta A → Lat machine → settimana 2"), con il percorso tecnico per la chat.
-2. **Da verificare** (si importa, i punti restano annotati nel programma finché l'utente non preme "Ho verificato"):
+2. **Da verificare** (si importa, i punti restano annotati nel programma finché l'utente non li segna come verificati, uno per uno o tutti):
    le voci di `unresolved`, settimane senza prescrizione (contate senza serie), settimane in due prescrizioni (vale la
    prima), durata assente (si usa l'ultima settimana citata).
 3. **Non importato**, dichiarato nell'anteprima, perché il programma di FitWeek oggi ha per esercizio un solo testo di

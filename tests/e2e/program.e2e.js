@@ -266,9 +266,9 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       after.programName === inUse && imported?.programFile?.checks?.length === 1 && imported.routines.A.map((e) => e.reps).join() === '8–10,30 s', JSON.stringify(imported?.programFile));
     await page.click(`[data-program-use="${imported.id}"]`);
     await saved();
-    await page.waitForSelector('[data-program-checked]');
+    await page.waitForSelector('[data-program-checked="0"]');
     await page.screenshot({ path: `${SHOTS}/program-import-checks.png` });
-    await page.click('[data-program-checked]');
+    await page.click('[data-program-checked="0"]');
     await saved();
     const active = (await api('/api/state')).data;
     check('Import: usato, i punti si vedono e "Ho verificato" li toglie',
