@@ -9,7 +9,7 @@ import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
 import { icon } from "../icons.js";
-import { isWork, weeklyMuscleSets } from "../workout/calc.js";
+import { weeklyMuscleSets } from "../workout/calc.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
 import { addDays } from "../stats.js";
@@ -264,7 +264,7 @@ function musclePanel() {
 
 /** Ultime 4 settimane contro le 4 prima (piano §7.6): tabella, nessun grafico; un periodo vuoto resta "—". */
 function periodPanel() {
-  const { current, previous } = periodCompare(app.sessions, app.today.date, isWork);
+  const { current, previous } = periodCompare(app.sessions, app.today.date);
   if (!current && !previous) return empty("Ancora nessuna seduta", "Il confronto compare dopo la prima seduta conclusa.");
   const time = (m) => (m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
   const rows = [
@@ -277,7 +277,7 @@ function periodPanel() {
   const col = (p, f) => esc(p ? f(p) : "—");
   return `<div class="table-scroll"><table><thead><tr><th scope="col"><span class="sr-only">Misura</span></th><th scope="col">Ultime ${weeks} settimane</th><th scope="col">${weeks} settimane prima</th></tr></thead>
     <tbody>${rows.map(([label, f]) => `<tr><th scope="row">${label}</th><td>${col(current, f)}</td><td>${col(previous, f)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con carico e ripetizioni, senza riscaldamento; il volume è kg × ripetizioni di quelle serie. Il tempo somma le sedute con la durata.</p>`;
+    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con le ripetizioni, senza riscaldamento, anche a corpo libero; il volume è kg × ripetizioni delle serie con carico. Il tempo somma le sedute con la durata.</p>`;
 }
 
 /** Calendario del mese (piano §7.6): i giorni con una seduta conclusa la aprono, per vederla o correggerla. */

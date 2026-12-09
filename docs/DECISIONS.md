@@ -156,6 +156,12 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-084 — Le serie a corpo libero contano · Correzione (1.27.4, 2026-12-09)
+
+**Problema**: "Serie di lavoro" del confronto tra periodi (D-073) e "Serie per gruppo" contavano solo le serie con un carico (`isWork` chiede `kg`): trazioni, plank e ogni serie a corpo libero sparivano dal conteggio, pur essendo allenamento fatto. Il piano §7.3 chiede solo di non inventare un volume per il corpo libero, non di ignorarne le serie.
+**Decisione**: `isDoneSet` in `calc.js` (confermata, con le ripetizioni, senza riscaldamento) per i conteggi di serie: confronto tra periodi e serie per gruppo. `isWork` (che chiede il carico) resta per record, massimale e volume; il volume continua a sommare solo le serie con carico. Aggiornato il testo sotto la tabella del confronto.
+**Verifica**: due test JS che fallivano prima (serie a corpo libero in periodo e per gruppo) e passano dopo.
+
 ## D-083 — Duplicare una giornata · Implementata (1.27.3, 2026-12-09, F3)
 
 **Contesto**: piano §7.7 (copia di giornate, come Boostcamp) e punto rimasto di F3 ("copia di una giornata").
@@ -228,7 +234,7 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 ## D-073 — Confronto tra periodi in Progressi · Implementata (1.26.6, 2026-12-09, quarto incremento di F5)
 
 **Contesto**: piano §7.6: "frequenza e volume di lavoro, con regole esplicite per riscaldamento, drop set e serie non confermate", "confronto tra periodi omogenei e tabella alternativa ai grafici", "un periodo senza dati non è una serie di zeri".
-**Decisione**: in Progressi → Allenamento "Confronto tra periodi": tabella con sedute concluse, serie di lavoro, volume e tempo delle ultime 4 settimane (oggi compreso) e delle 4 prima (`periodCompare` in `stats.js`, regola pura). Serie di lavoro = `isWork` (confermate, con carico e ripetizioni, senza riscaldamento; drop e cedimento contano); volume = kg × ripetizioni di quelle serie; tempo = somma delle sedute con la durata. Un periodo senza sedute è "—", con la frase "niente da confrontare". Le regole sono scritte sotto la tabella.
+**Decisione**: in Progressi → Allenamento "Confronto tra periodi": tabella con sedute concluse, serie di lavoro, volume e tempo delle ultime 4 settimane (oggi compreso) e delle 4 prima (`periodCompare` in `stats.js`, regola pura). Serie di lavoro = confermate, con le ripetizioni, senza riscaldamento, anche a corpo libero (corretto in D-084; drop e cedimento contano); volume = kg × ripetizioni delle serie con carico; tempo = somma delle sedute con la durata. Un periodo senza sedute è "—", con la frase "niente da confrontare". Le regole sono scritte sotto la tabella.
 **Limiti**: legge le sedute già sul dispositivo (le 200 più recenti, più che sufficienti per 8 settimane); nessuna percentuale di variazione (due periodi corti con poche sedute la renderebbero fuorviante).
 **Verifica**: JS (`periodCompare`: confini dei periodi, riscaldamento e serie non confermate esclusi, saltate escluse, periodo vuoto = null), e2e `program` (tabella con le sedute del periodo e "—" per quello vuoto).
 

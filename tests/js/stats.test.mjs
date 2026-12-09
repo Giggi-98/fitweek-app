@@ -158,7 +158,6 @@ test("giornate non fatte (D-065): né seduta quel giorno né la stessa giornata 
 
 test("confronto tra periodi: ultime 4 settimane contro le 4 prima; senza sedute è vuoto, non zero (§7.6)", async () => {
   const { periodCompare } = await import("../../static/js/stats.js");
-  const { isWork } = await import("../../static/js/workout/calc.js");
   const set = (kg, reps, extra = {}) => ({ kg, reps, completed: true, kind: "normal", ...extra });
   const sessions = [
     { status: "done", date: "2026-12-09", duration_min: 50, sets: [set(40, 10), set(20, 12, { kind: "warmup" }), set(45, 8, { completed: false })] },
@@ -166,10 +165,10 @@ test("confronto tra periodi: ultime 4 settimane contro le 4 prima; senza sedute 
     { status: "skipped", date: "2026-12-01", sets: [] },
     { status: "done", date: "2026-11-11", duration_min: 40, sets: [set(30, 10), set(30, 10)] },
   ];
-  const p = periodCompare(sessions, "2026-12-09", isWork);
+  const p = periodCompare(sessions, "2026-12-09");
   assert.deepEqual(p.current, { sessions: 2, sets: 2, volume: 400, minutes: 50, from: "2026-11-12", to: "2026-12-09" });
   assert.deepEqual(p.previous, { sessions: 1, sets: 2, volume: 600, minutes: 40, from: "2026-10-15", to: "2026-11-11" });
-  assert.equal(periodCompare(sessions.slice(0, 1), "2026-12-09", isWork).previous, null);
+  assert.equal(periodCompare(sessions.slice(0, 1), "2026-12-09").previous, null);
 });
 
 test("calendario delle sedute: settimane da lunedì, celle vuote fuori dal mese, solo sedute concluse (§7.6)", async () => {
@@ -185,4 +184,16 @@ test("calendario delle sedute: settimane da lunedì, celle vuote fuori dal mese,
   assert.equal(g[4][4], null);
   assert.equal(monthGrid("2026-02", []).flat().filter(Boolean).length, 28);
   assert.deepEqual([shiftMonth("2026-12", 1), shiftMonth("2026-01", -1)], ["2027-01", "2025-12"]);
+});
+
+test("confronto tra periodi: le serie a corpo libero contano come serie di lavoro ma non aggiungono volume (§7.3)", async () => {
+  const { periodCompare } = await import("../../static/js/stats.js");
+  const sessions = [{ status: "done", date: "2026-12-09", duration_min: 30, sets: [
+    { kg: null, reps: 8, completed: true, kind: "normal" }, // trazioni
+    { kg: 20, reps: 10, completed: true, kind: "normal" },
+    { kg: null, reps: null, completed: true, kind: "normal" }, // nulla di registrato
+  ] }];
+  const p = periodCompare(sessions, "2026-12-09");
+  assert.equal(p.current.sets, 2);
+  assert.equal(p.current.volume, 200);
 });

@@ -1,5 +1,6 @@
 // Calcoli puri per Progressi e allenamento (testati in tests/js/stats.test.mjs). Nessun DOM, nessuno stato.
 // Tutto ciò che esce da qui è un valore CALCOLATO: l'interfaccia lo marca come tale.
+import { isDoneSet } from "./workout/calc.js";
 
 const DAY_MS = 86_400_000;
 /** Giorni dall'epoca per una data ISO (mezzogiorno UTC: nessun effetto dell'ora legale). */
@@ -125,19 +126,19 @@ export function missedDays(schedule, sessions, todayIso, startIso) {
 
 // ---- confronto tra periodi uguali (piano §7.6) ----
 export const PERIOD_DAYS = 28;
-/** Ultimi `days` giorni (oggi compreso) e i `days` prima: sedute concluse, serie di lavoro (confermate, con carico e
- *  ripetizioni, senza riscaldamento: `isWork`), volume (kg × ripetizioni di quelle serie) e minuti. Un periodo senza
- *  sedute è `null`, non una serie di zeri. */
-export function periodCompare(sessions, todayIso, isWork, days = PERIOD_DAYS) {
+/** Ultimi `days` giorni (oggi compreso) e i `days` prima: sedute concluse, serie di lavoro (confermate, con le
+ *  ripetizioni, senza riscaldamento: anche a corpo libero), volume (kg × ripetizioni delle sole serie con carico: il
+ *  corpo libero non riceve un volume inventato, §7.3) e minuti. Un periodo senza sedute è `null`, non una serie di zeri. */
+export function periodCompare(sessions, todayIso, days = PERIOD_DAYS) {
   const sum = (from, to) => {
     const list = sessions.filter((s) => s.status === "done" && s.date >= from && s.date <= to);
     if (!list.length) return null;
-    const work = list.flatMap((s) => s.sets.filter(isWork));
+    const work = list.flatMap((s) => s.sets.filter(isDoneSet));
     const minutes = list.filter((s) => s.duration_min != null);
     return {
       sessions: list.length,
       sets: work.length,
-      volume: work.reduce((v, x) => v + x.kg * x.reps, 0),
+      volume: work.reduce((v, x) => v + (x.kg ?? 0) * x.reps, 0),
       minutes: minutes.length ? minutes.reduce((m, s) => m + s.duration_min, 0) : null,
       from,
       to,

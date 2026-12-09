@@ -3,6 +3,9 @@
 // contano in volume, record, massimale stimato e obiettivi.
 
 export const isWork = (s) => Boolean(s.completed) && s.kg != null && s.reps != null && s.kind !== "warmup";
+/** Serie fatta da contare (frequenza, serie per gruppo, confronto tra periodi): confermata, con le ripetizioni, senza
+ *  riscaldamento, anche a corpo libero. `isWork` in più chiede il carico: serve a record, massimale e volume. */
+export const isDoneSet = (s) => Boolean(s.completed) && s.reps != null && s.kind !== "warmup";
 const round1 = (n) => Math.round(n * 10) / 10;
 const E1RM_MAX_REPS = 12; // oltre, la formula sovrastima troppo per essere utile
 
@@ -116,7 +119,7 @@ export function weeklyMuscleSets(sessions, weekStart, weekEnd, muscleOf) {
   for (const s of sessions) {
     if (s.status === "skipped" || s.date < weekStart || s.date > weekEnd) continue;
     for (const x of s.sets || []) {
-      const muscle = isWork(x) ? muscleOf(x.exercise_id) : "";
+      const muscle = isDoneSet(x) ? muscleOf(x.exercise_id) : "";
       if (muscle) count.set(muscle, (count.get(muscle) ?? 0) + 1);
     }
   }

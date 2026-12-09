@@ -90,3 +90,11 @@ test("precedente: ultima volta del movimento o della stessa giornata, con ritorn
   assert.equal(previousFor(list, "x", "C", "day").id, "b", "giornata senza precedente: ultima volta del movimento");
   assert.equal(previousFor([], "x", "A", "day"), null);
 });
+
+test("serie per gruppo: anche quelle a corpo libero contano (§7.3)", () => {
+  const sessions = [{ status: "done", date: "2026-12-09", sets: [
+    { exercise_id: "pull", kg: null, reps: 8, completed: true, kind: "normal" },
+    { exercise_id: "pull", kg: null, reps: 6, completed: true, kind: "warmup" },
+  ] }];
+  assert.deepEqual(weeklyMuscleSets(sessions, "2026-12-07", "2026-12-13", () => "Dorsali"), [{ muscle: "Dorsali", sets: 1 }]);
+});
