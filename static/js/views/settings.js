@@ -10,6 +10,7 @@ import { TIME24, esc, fmtDate, isoDate, num, optNum, resumedStart, storage, uid 
 import { dropRejected, enqueue, flush, rejected, retryRejected } from "../workout/queue.js";
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
+import { checksNote, openExport, openImport } from "./programio.js";
 import { prefs, setPrefs } from "../workout/timer.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
@@ -289,10 +290,12 @@ function openRevision(rev) {
 /** Più programmi (D-060): nome di quello attivo, gli altri messi da parte, uno nuovo. */
 function programsBlock() {
   const saved = app.state.programs || [];
-  const rows = saved.map((p) => `<div class="entry"><div><div class="entry-title">${esc(p.name)}</div><div class="entry-sub">${daysCount(p.routines)}${p.savedAt ? ` · messo da parte il ${esc(fmtDate(p.savedAt))}` : ""}</div></div><div class="button-row"><button type="button" class="btn small" data-program-use="${esc(p.id)}">Usa</button><button type="button" class="btn small ghost" data-program-drop="${esc(p.id)}" aria-label="Elimina ${esc(p.name)}">${icon("trash-2", "sm")}</button></div></div>`).join("");
+  const rows = saved.map((p) => `<div class="entry"><div><div class="entry-title">${esc(p.name)}</div><div class="entry-sub">${daysCount(p.routines)}${p.programFile?.checks?.length ? ` · ${p.programFile.checks.length} da verificare` : ""}${p.savedAt ? ` · ${p.savedAt === p.programFile?.importedAt ? "importato" : "messo da parte"} il ${esc(fmtDate(p.savedAt))}` : ""}</div></div><div class="button-row"><button type="button" class="btn small" data-program-use="${esc(p.id)}">Usa</button><button type="button" class="btn small ghost" data-program-export="${esc(p.id)}" aria-label="Esporta ${esc(p.name)}">${icon("arrow-up", "sm")}</button><button type="button" class="btn small ghost" data-program-drop="${esc(p.id)}" aria-label="Elimina ${esc(p.name)}">${icon("trash-2", "sm")}</button></div></div>`).join("");
   return `<form id="program-name-form" class="field-row"><div class="field"><label for="program-name">Programma in uso · ${daysCount(app.state.routines)}</label><input id="program-name" name="name" maxlength="60" autocomplete="off" required value="${esc(programNameOf(app.state))}"></div><button class="btn" type="submit">Rinomina</button></form>
-    ${rows ? `<div class="list">${rows}</div>` : ""}
-    <div class="field-row"><p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."}</p><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button></div>
+    ${checksNote(app.state)}
+    ${rows ? `<div class="list program-list">${rows}</div>` : ""}
+    <p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."} Importa un programma da un file o dal PDF della tua scheda; esporta quello in uso per condividerlo.</p>
+    <div class="button-row"><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button><button type="button" class="btn" data-program-import>${icon("download", "sm")}Importa</button><button type="button" class="btn" data-program-export="" aria-label="Esporta il programma in uso">${icon("arrow-up", "sm")}Esporta</button></div>
     ${versionsBlock()}`;
 }
 
@@ -364,11 +367,23 @@ export async function onClick(t) {
   if (t.matches("[data-program-new], [data-program-use]")) {
     if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
     const next = t.dataset.programUse ? app.state.programs.find((p) => p.id === t.dataset.programUse) : { name: `Programma ${(app.state.programs?.length || 0) + 2}`, ...EMPTY_PROGRAM };
-    if (!next || !confirm(`Passare a «${next.name}»? Riparte dalla settimana 1; «${programNameOf(app.state)}» resta tra i tuoi programmi.`)) return false;
+    const toCheck = next?.programFile?.checks?.length ? ` Ha ${next.programFile.checks.length} punti da verificare sul documento originale.` : "";
+    if (!next || !confirm(`Passare a «${next.name}»? Riparte dalla settimana 1; «${programNameOf(app.state)}» resta tra i tuoi programmi.${toCheck}`)) return false;
     app.state = activateProgram(app.state, next, newProgramId, isoDate());
     await persistState();
     await loadAll();
     toast(`Programma in uso: ${next.name}`);
+    return true;
+  }
+  if (t.matches("[data-program-import]")) return openImport(), false;
+  if (t.dataset.programExport != null) {
+    const p = t.dataset.programExport ? app.state.programs.find((x) => x.id === t.dataset.programExport) : { ...app.state, name: programNameOf(app.state) };
+    return openExport(p), false;
+  }
+  if (t.matches("[data-program-checked]")) {
+    app.state = { ...app.state, programFile: { ...app.state.programFile, checks: [] } };
+    await persistState();
+    toast("Punti segnati come verificati");
     return true;
   }
   if (t.dataset.revisionView) return openRevision(revisionsOf(app.state).find((r) => r.id === t.dataset.revisionView)), false;

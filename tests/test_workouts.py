@@ -281,7 +281,7 @@ def test_saved_programs_are_kept_in_the_state_and_validated(auth_client):
     s["data"].update(programs=[saved], programId="p-2", programName="Ipertrofia")
     assert auth_client.put("/api/state", json=s).status_code == 200
     s = auth_client.get("/api/state").json()
-    assert (s["data"]["programs"], s["data"]["programName"]) == ([saved], "Ipertrofia")
+    assert (s["data"]["programs"], s["data"]["programName"]) == ([{**saved, "programFile": None}], "Ipertrofia")
     s["data"]["programs"][0]["schedule"] = {"0": "C"}
     assert auth_client.put("/api/state", json=s).status_code == 422
 
@@ -349,3 +349,23 @@ def test_a_missed_day_is_created_already_skipped_and_never_counts(auth_client):
     today = auth_client.get("/api/v1/today").json()
     assert today["active_session"] is None
     assert auth_client.post("/api/v1/workout-sessions", json={**body, "id": "bad", "status": "done"}).status_code == 422
+
+
+def test_imported_program_keeps_its_file_info_and_the_author_fixture_matches_the_seed(auth_client):
+    """D-068: un programma importato porta impronta e punti da verificare, da salvato e da attivo; la fixture dei
+    test JS del formato è la scheda del PDF di app/seed.py (il round trip prova quella vera)."""
+    import json
+    from pathlib import Path
+    from app.seed import legacy_initial_state
+
+    fixture = json.loads((Path(__file__).parent / "js/fixtures/author-program.json").read_text())
+    assert fixture["routines"] == legacy_initial_state()["routines"]
+    info = {"fingerprint": "0123456789abcdef", "importedAt": "2026-12-10", "checks": ["Seduta A → Panca: settimana 3 da verificare"]}
+    s = auth_client.get("/api/state").json()
+    saved = {"id": "p-imp", "name": "Importato", "routines": {"A": [{"id": "i1", "name": "Panca", "reps": "8", "sets": [3]}]}, "programFile": info}
+    s["data"].update(programs=[saved], programFile=info)
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["programs"][0]["programFile"] == info and s["data"]["programFile"] == info
+    s["data"]["programFile"] = {**info, "fingerprint": "nonesadecimale!!"}
+    assert auth_client.put("/api/state", json=s).status_code == 422

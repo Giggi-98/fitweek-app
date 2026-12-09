@@ -1,0 +1,52 @@
+# Formato `fitweek.program` v1 (F4, D-068)
+
+File di scambio dei programmi di allenamento: si importa ed esporta in Impostazioni → Programma. Nome consigliato
+`nome-del-programma.fitweek.json`, UTF-8, JSON puro (al massimo 512 KB).
+
+**Fonte unica del contratto**: `static/js/workout/programformat.js` (`SCHEMA`, JSON Schema 2020-12; `EXAMPLE`;
+`conversionPrompt()`). Lo stesso schema è quello che l'importatore verifica (`static/js/jsonschema.js`, che rifiuta
+le parole chiave che non controlla) e quello che il prompt per la chat contiene. Cambiarlo = nuova `schemaVersion`.
+
+## Struttura
+
+| Campo | Contenuto |
+|---|---|
+| `format` | sempre `"fitweek.program"` |
+| `schemaVersion` | `1` (separata dalla versione dell'app) |
+| `program` | `title` (≤ 60), `description` (≤ 1000), `weeks` (1–52 o `null` = non indicata), `days` (1–20) |
+| `program.days[]` | `key` (locale al file), `title` (≤ 40), `exercises` (≤ 40): una voce per **ogni presenza** dell'esercizio |
+| `exercises[]` | `key` (univoca nel file), `exerciseKey` (→ `catalog`), `prescriptions` (1–52), `notes` |
+| `prescriptions[]` | `weeks` (le settimane in cui vale), `setGroups` (≤ 10; vuoto = esercizio assente in quelle settimane) |
+| `setGroups[]` | `count` (1–20), `kind` (`normal\|warmup\|drop\|failure`), `target`, `restSeconds` (o `null`), `load` (o `null`) |
+| `target` | `{type:"reps", min, max}` · `{type:"time", seconds}` · `{type:"text", text}` (≤ 20, testo originale) |
+| `load` | `{value, unit: kg\|lb\|percent1RM, basis: total\|perDumbbell\|added\|assisted\|unspecified}` |
+| `catalog[]` | `key`, `name` (≤ 120), `modality`, `equipment`, `muscleGroup`, `videoUrl` (solo `https://`), `notes` |
+| `source` | `kind` (`pdf\|fitweek\|manual\|example`), `fileName` (meglio `null`) |
+| `unresolved[]` | dubbi della conversione: `path`, `original`, `page`, `reason` |
+
+Un valore assente resta `null` o stringa vuota: niente numeri inventati. Nessun dato personale (sedute, date,
+misure, account, server) appartiene al file.
+
+## Cosa fa l'app
+
+1. **Rifiuta** (nulla viene salvato): JSON illeggibile, altro `format`, `schemaVersion` diversa, campi non previsti o
+   fuori dai limiti, key doppie, `exerciseKey` senza catalogo, settimane oltre `weeks`, `min` > `max`. Il messaggio
+   dice dove ("Seduta A → Lat machine → settimana 2"), con il percorso tecnico per la chat.
+2. **Da verificare** (si importa, i punti restano annotati nel programma finché l'utente non preme "Ho verificato"):
+   le voci di `unresolved`, settimane senza prescrizione (contate senza serie), settimane in due prescrizioni (vale la
+   prima), durata assente (si usa l'ultima settimana citata).
+3. **Non importato**, dichiarato nell'anteprima, perché il programma di FitWeek oggi ha per esercizio un solo testo di
+   ripetizioni, un recupero e il numero di serie per settimana: carichi, serie di riscaldamento, tipo delle serie,
+   ripetizioni o recuperi diversi tra serie o settimane (resta il primo), durata al posto delle ripetizioni (resta
+   come testo, es. "30 s"), più di 20 serie in una settimana, note.
+4. L'importazione crea un **programma salvato, non attivo**, con ids nuovi; la seconda presenza dello stesso movimento
+   nella giornata diventa un'altra occorrenza (`of`, D-063). Lo stesso contenuto importato di nuovo è riconosciuto
+   dall'impronta (`programFile.fingerprint`) e si può importare solo come copia.
+
+## Esportazione
+
+Il programma in uso o uno salvato diventa un file v1: una voce di catalogo per movimento (stesso nome, video e gruppo),
+le settimane raggruppate per numero di serie, `"8–10"` → `reps 8–10`, `"12"` → `reps 12`, `"30 s"` → `time 30`, ogni
+altro testo → `text`. La scheda del PDF dell'autore esportata e reimportata dà le stesse giornate, serie per
+settimana, ripetizioni, video e gruppi (test `tests/js/programfile.test.mjs` sulla fixture tenuta uguale a
+`app/seed.py`).

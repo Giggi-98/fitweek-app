@@ -236,6 +236,54 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       restored.programRevisions.some((r) => JSON.stringify(r.routines) === JSON.stringify(prev.routines)) && JSON.stringify(await api('/api/v1/workout-sessions')) === sessionsBefore);
   }
 
+  // D-068: importare un programma (file sbagliato con motivo, anteprima con i punti da verificare, salvato tra i
+  // programmi senza cambiare quello in uso), usarlo, segnare i punti verificati, esportarlo e rileggere il file
+  {
+    const { EXAMPLE } = await page.evaluate(() => import('/static/js/workout/programformat.js').then((m) => ({ EXAMPLE: m.EXAMPLE })));
+    const file = { ...EXAMPLE, unresolved: [{ path: 'program.days[0].exercises[0].prescriptions[1]', original: '4x8-10?', page: 2, reason: 'Numero di serie poco leggibile' }] };
+    const inUse = (await api('/api/state')).data.programName;
+    await page.click('[data-program-import]');
+    await page.fill('#program-text', '{"format": "altro"}');
+    await page.click('#modal-body [data-m=read]');
+    await page.waitForSelector('#modal-body [role=alert]');
+    const refused = await page.textContent('#modal-body [role=alert]');
+    await page.fill('#program-text', 'Ecco il file:\n```json\n' + JSON.stringify(file) + '\n```');
+    await page.click('#modal-body [data-m=read]');
+    await page.waitForSelector('#modal-body [data-m=save]');
+    const preview = await page.textContent('#modal-body');
+    await page.screenshot({ path: `${SHOTS}/program-import-preview.png` });
+    const untouched = (await api('/api/state')).data.programs.length;
+    await page.click('#modal-body [data-m=save]');
+    await closed();
+    await saved();
+    const after = (await api('/api/state')).data;
+    const imported = after.programs.find((x) => x.name === 'Esempio del formato');
+    check('Import (D-068): file di un altro formato rifiutato con il motivo, nulla salvato prima della conferma',
+      /Non è un programma FitWeek/.test(refused) && untouched === after.programs.length - 1, refused);
+    check('Import: anteprima con giornate, serie per settimana e punto da verificare leggibile',
+      /Seduta A/.test(preview) && /3 \(sett\. 1\) · 4 \(sett\. 2\) × 8–10/.test(preview) && /Seduta A → Lat machine → settimana 2/.test(preview) && /Numero di serie poco leggibile/.test(preview) && /Non importato/.test(preview), preview.slice(0, 300));
+    check('Import: salvato tra i programmi con i punti da verificare, il programma in uso non cambia',
+      after.programName === inUse && imported?.programFile?.checks?.length === 1 && imported.routines.A.map((e) => e.reps).join() === '8–10,30 s', JSON.stringify(imported?.programFile));
+    await page.click(`[data-program-use="${imported.id}"]`);
+    await saved();
+    await page.waitForSelector('[data-program-checked]');
+    await page.screenshot({ path: `${SHOTS}/program-import-checks.png` });
+    await page.click('[data-program-checked]');
+    await saved();
+    const active = (await api('/api/state')).data;
+    check('Import: usato, i punti si vedono e "Ho verificato" li toglie',
+      active.programName === 'Esempio del formato' && active.programFile.checks.length === 0 && active.programFile.fingerprint === imported.programFile.fingerprint);
+    await page.click('[data-program-export=""]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#modal-body [data-m=file]')]);
+    const exported = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
+    await page.click('#modal-body [data-m=close]');
+    const again = await page.evaluate((text) => import('/static/js/workout/programfile.js').then((m) => m.readProgramFile(text)), JSON.stringify(exported));
+    check('Export: file con nome dal titolo, rileggibile senza errori, stesse giornate e serie',
+      dl.suggestedFilename() === 'esempio-del-formato.fitweek.json' && !again.errors && again.checks.length === 0 &&
+      JSON.stringify(exported.program.days[0].exercises.map((o) => o.prescriptions.map((x) => [x.weeks, x.setGroups[0].count]))) === JSON.stringify([[[[1], 3], [[2], 4]], [[[1, 2], 2]]]),
+      JSON.stringify(again.errors || exported.program.days[0]));
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

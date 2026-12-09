@@ -200,3 +200,7 @@ client_logs(id INTEGER PK AUTOINCREMENT, received_at, at, client_id, app_version
 ```
 Dati di diagnosi, non dell'utente: fuori dal backup e dal ripristino; il server elimina le voci più vecchie di 30 giorni e oltre le 20.000.
 Sul dispositivo: `fitweek.applog.v1` (al massimo 300 voci, `sent` = già inviata).
+
+## 1.26.0 (schema 16, blob) — programmi importati (D-068)
+
+Blob: `programFile` (programma attivo) e `programs[].programFile` = `{fingerprint: 16 cifre esadecimali, importedAt: data, checks: [testo ≤ 300] ≤ 200}`, solo per i programmi importati da un file `fitweek.program` (`docs/PROGRAM_FORMAT.md`). Si sposta con il programma quando lo si attiva o lo si mette da parte (`PROGRAM_PARTS`). Nessuna migrazione: assente = programma non importato.

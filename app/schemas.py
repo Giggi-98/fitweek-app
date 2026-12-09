@@ -157,6 +157,14 @@ def _days_exist(routines, schedule, day_names):
 Weekday = Literal["0", "1", "2", "3", "4", "5", "6"]
 
 
+class ProgramFileInfo(Strict):
+    """Programma importato da un file `fitweek.program` (D-068): impronta del contenuto (riconosce lo stesso file
+    importato di nuovo) e punti che l'utente deve ancora verificare sul documento originale."""
+    fingerprint: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+    importedAt: IsoDate
+    checks: list[Text(300)] = Field(default_factory=list, max_length=200)  # come MAX_CHECKS in programfile.js
+
+
 class SavedProgram(Strict):
     """Programma messo da parte (D-060): le stesse parti del programma attivo, da ricaricare quando si torna a lui."""
     id: Key
@@ -168,6 +176,7 @@ class SavedProgram(Strict):
     programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
     authorProgram: Optional[bool] = None
     savedAt: Optional[IsoDate] = None
+    programFile: Optional[ProgramFileInfo] = None
 
     @model_validator(mode="after")
     def _days(self):
@@ -206,6 +215,7 @@ class AppState(Strict):
     # Programma attivo (D-060): nome e id; gli altri programmi stanno in `programs`.
     programId: Optional[Key] = None
     programName: Optional[Text(60)] = None
+    programFile: Optional[ProgramFileInfo] = None  # del programma attivo, se importato (D-068)
     programs: list[SavedProgram] = Field(default_factory=list, max_length=20)
     programRevisions: list[ProgramRevision] = Field(default_factory=list, max_length=30)
     routines: dict[Key, list[Exercise]] = Field(max_length=20)

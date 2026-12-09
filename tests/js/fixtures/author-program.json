@@ -1,0 +1,316 @@
+{
+ "routines": {
+  "A": [
+   {
+    "id": "a1",
+    "name": "Lat machine",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://www.youtube.com/shorts/yjAwJcVDZoY"
+   },
+   {
+    "id": "a2",
+    "name": "Face pull al cavo",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtu.be/0Po47vvj9g4"
+   },
+   {
+    "id": "a3",
+    "name": "Military press in piedi (manubri)",
+    "reps": "10–12",
+    "sets": [
+     2,
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    "video": "https://youtube.com/shorts/ZDcXYcZB0ik"
+   },
+   {
+    "id": "a4",
+    "name": "Leg curl sdraiato",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/lGNeJsdqJwg"
+   },
+   {
+    "id": "a5",
+    "name": "Hyperextension con disco",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/SOhkqFNtePg"
+   },
+   {
+    "id": "a6",
+    "name": "Pushdown corda",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/NvZKjiZ8NYc"
+   },
+   {
+    "id": "a7",
+    "name": "French press cavo basso",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/6epaciFny0A"
+   }
+  ],
+  "B": [
+   {
+    "id": "b1",
+    "name": "Chest press",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/Qu7-ceCvq7w"
+   },
+   {
+    "id": "b2",
+    "name": "Croci ai cavi",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/scFDrx8W22M"
+   },
+   {
+    "id": "b3",
+    "name": "Shoulder press machine",
+    "reps": "10–12",
+    "sets": [
+     2,
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    "video": "https://youtube.com/shorts/6v4nrRVySj0"
+   },
+   {
+    "id": "b4",
+    "name": "Leg extension",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/uM86QE59Tg"
+   },
+   {
+    "id": "b5",
+    "name": "Mezzo affondo con manubri",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/XDfEXW1PMAM"
+   },
+   {
+    "id": "b6",
+    "name": "Curl manubri su panca",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/AY6ag7V4SyY"
+   },
+   {
+    "id": "b7",
+    "name": "Bayesian curl ai cavi bassi",
+    "reps": "8–10",
+    "sets": [
+     2,
+     2,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/_Z8Afknw_Fc"
+   }
+  ],
+  "C": [
+   {
+    "id": "c1",
+    "name": "Spinte manubri",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/ctRERPaSzjM"
+   },
+   {
+    "id": "c2",
+    "name": "Pulley sbarra lunga",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     4,
+     4,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/PrmbBJGmxJw"
+   },
+   {
+    "id": "c3",
+    "name": "Leg press 45 gradi",
+    "reps": "8–10",
+    "sets": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     5,
+     5,
+     5
+    ],
+    "video": "https://youtube.com/shorts/EotSw18oR9w"
+   },
+   {
+    "id": "c4",
+    "name": "Curl corda bassa",
+    "reps": "8–10",
+    "sets": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     4,
+     4
+    ],
+    "video": "https://youtube.com/shorts/I8wPlwuTWjQ"
+   },
+   {
+    "id": "c5",
+    "name": "Calf su rialzo con manubri",
+    "reps": "10–12",
+    "sets": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     6,
+     6
+    ],
+    "video": "https://youtube.com/shorts/1H7dFHT3kIU"
+   }
+  ]
+ },
+ "dayNames": null,
+ "programWeeks": null
+}

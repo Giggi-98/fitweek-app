@@ -1,0 +1,132 @@
+// Formato `fitweek.program` v1 (F4, D-068): schema = contratto dell'importatore, esempio valido, file rifiutati con
+// un messaggio utile, punti da verificare, limiti dichiarati, round trip della scheda dell'autore senza perdite.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { validate } from "../../static/js/jsonschema.js";
+import { conversionPrompt, EXAMPLE, SCHEMA } from "../../static/js/workout/programformat.js";
+import { fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram } from "../../static/js/workout/programfile.js";
+import { muscleOf, plannedSets } from "../../static/js/workout/program.js";
+
+const author = JSON.parse(readFileSync(new URL("./fixtures/author-program.json", import.meta.url), "utf8"));
+let n = 0;
+const ids = () => `x${++n}`;
+const read = (obj) => readProgramFile(JSON.stringify(obj));
+const clone = (o) => structuredClone(o);
+const messages = (r) => (r.errors || r.checks || r.limits).map((e) => e.message).join(" | ");
+
+test("l'esempio consegnato alla chat rispetta lo schema e si importa senza punti da verificare", () => {
+  assert.deepEqual(validate(SCHEMA, EXAMPLE), []);
+  const r = read(EXAMPLE);
+  assert.deepEqual([r.errors, r.checks, r.limits.map((l) => l.where)], [undefined, [], ["Seduta A → Plank"]]);
+  assert.match(r.limits[0].message, /durata al posto delle ripetizioni/);
+  const p = toSavedProgram(r.file, r.checks, ids, () => "p1", "2026-12-10");
+  assert.deepEqual(p.routines.A.map((e) => [e.name, e.reps, e.sets, e.rest]), [["Lat machine", "8–10", [3, 4], null], ["Plank", "30 s", [2, 2], 60]]);
+  assert.deepEqual([p.name, p.dayNames, p.programWeeks, p.rotation], ["Esempio del formato", { A: "Seduta A" }, 2, true]);
+});
+
+test("il validatore non accetta parole chiave dello schema che non controlla", () => {
+  assert.throws(() => validate({ type: "object", patternProperties: {} }, {}), /non supportata: patternProperties/);
+});
+
+test("file rifiutati con il motivo: non JSON, altro formato, altra versione, campi estranei, riferimenti rotti", () => {
+  assert.match(messages(readProgramFile("ciao")), /JSON leggibile/);
+  assert.match(messages(read({ ...EXAMPLE, format: "altro" })), /Non è un programma FitWeek/);
+  assert.match(messages(read({ ...EXAMPLE, schemaVersion: 2 })), /Versione del formato 2 non supportata/);
+  assert.match(messages(read({ ...EXAMPLE, __proto__x: 1 })), /campo non previsto: __proto__x/);
+  const bad = clone(EXAMPLE);
+  bad.program.days[0].exercises[0].prescriptions[0].setGroups[0].target = { type: "reps", min: 8 };
+  assert.match(messages(read(bad)), /manca il campo max/);
+  const ref = clone(EXAMPLE);
+  ref.program.days[0].exercises[1].exerciseKey = "squat";
+  ref.program.days[0].exercises[1].key = "giornata_a_lat";
+  ref.program.days[0].exercises[0].prescriptions[1].weeks = [3];
+  ref.program.days[0].exercises[0].prescriptions[0].setGroups[0].target.min = 12;
+  assert.match(messages(read(ref)), /key «giornata_a_lat» è usata più volte/);
+  assert.match(messages(read(ref)), /«squat» non è nel catalogo/);
+  assert.match(messages(read(ref)), /settimana 3 oltre la durata del programma \(2\)/);
+  assert.match(messages(read(ref)), /il minimo supera il massimo/);
+});
+
+test("JSON incollato dalla chat dentro un blocco ```json si legge lo stesso", () => {
+  assert.equal(readProgramFile("Ecco il file:\n```json\n" + JSON.stringify(EXAMPLE) + "\n```").errors, undefined);
+});
+
+test("punti da verificare: dubbi della chat con percorso leggibile, settimane senza indicazione o doppie, durata assente", () => {
+  const f = clone(EXAMPLE);
+  f.program.weeks = 3;
+  f.program.days[0].exercises[1].prescriptions[0].weeks = [1, 2, 2];
+  f.unresolved = [{ path: "program.days[0].exercises[0].prescriptions[1]", original: "4x8-10?", page: 2, reason: "Numero di serie illeggibile" }];
+  const r = read(f);
+  assert.deepEqual(r.checks.map((c) => [c.where, c.message]), [
+    ["Seduta A → Lat machine → settimana 2", "Numero di serie illeggibile"],
+    ["Seduta A → Lat machine", "settimana 3: nessuna indicazione, considerata senza serie"],
+    ["Seduta A → Plank", "settimana 3: nessuna indicazione, considerata senza serie"],
+  ]);
+  const p = toSavedProgram(r.file, r.checks, ids, () => "p", "2026-12-10");
+  assert.deepEqual(p.routines.A[0].sets, [3, 4, 0]);
+  assert.equal(p.programFile.checks[0], "Seduta A → Lat machine → settimana 2: Numero di serie illeggibile");
+  assert.match(fixMessage(r.checks), /program\.days\[0\]\.exercises\[0\]\.prescriptions\[1\]: Numero di serie illeggibile \(testo originale: «4x8-10\?», pagina 2\)/);
+  const open = clone(EXAMPLE);
+  open.program.weeks = null;
+  assert.match(messages(read(open)), /Durata non indicata: FitWeek considera 2 settimane/);
+  const twice = clone(EXAMPLE);
+  twice.program.days[0].exercises[0].prescriptions[1].weeks = [1, 2];
+  assert.match(messages(read(twice)), /settimana 1 indicata più volte: vale la prima/);
+});
+
+test("ciò che FitWeek non rappresenta ancora è dichiarato, non perso in silenzio", () => {
+  const f = clone(EXAMPLE);
+  const groups = f.program.days[0].exercises[0].prescriptions[0].setGroups;
+  groups.unshift({ count: 1, kind: "warmup", target: { type: "reps", min: 15, max: 15 }, restSeconds: null, load: { value: 20, unit: "kg", basis: "total" } });
+  f.program.days[0].exercises[0].prescriptions[1].setGroups[0].target = { type: "reps", min: 6, max: 8 };
+  f.program.days[0].exercises[0].notes = "gomiti stretti";
+  const lat = read(f).limits.find((l) => l.where === "Seduta A → Lat machine");
+  for (const what of [/ripetizioni diverse .* 8–10/, /carichi indicati/, /serie di riscaldamento/, /note/]) assert.match(lat.message, what);
+  const r = read(f);
+  assert.deepEqual(toSavedProgram(r.file, r.checks, ids, () => "p", "x").routines.A[0].sets, [3, 4], "il riscaldamento non conta tra le serie");
+});
+
+test("scheda dell'autore: esportata e reimportata senza perdite (serie per settimana, ripetizioni, video, gruppo, giornate)", () => {
+  const file = JSON.parse(JSON.stringify(toProgramFile({ name: "Programma del PDF", ...author })));
+  assert.deepEqual(validate(SCHEMA, file), []);
+  const r = read(file);
+  assert.deepEqual([r.errors, r.checks, r.limits], [undefined, [], []]);
+  const back = toSavedProgram(r.file, r.checks, ids, () => "p", "2026-12-10");
+  const view = (routines) =>
+    Object.values(routines).map((list) => list.map((e) => [e.name, e.reps, e.video || "", muscleOf(e), e.rest ?? null, Array.from({ length: 8 }, (_, w) => plannedSets(e, w + 1))]));
+  assert.deepEqual(view(back.routines), view(author.routines));
+  assert.deepEqual(Object.values(back.dayNames), ["Giorno A", "Giorno B", "Giorno C"]);
+  assert.equal(back.programWeeks, 8);
+  assert.ok(view(author.routines).flat().every((e) => e[3]), "ogni esercizio del PDF ha il suo gruppo muscolare");
+});
+
+test("lo stesso movimento due volte nella giornata resta tale (D-063); il file non porta ids o dati personali", () => {
+  const prog = { name: "Due volte", routines: { A: [{ id: "a", name: "Panca", reps: "8", sets: [3] }, { id: "b", name: "Panca · 2ª", reps: "12", sets: [2], of: "a" }] }, programWeeks: 1 };
+  const file = toProgramFile(prog);
+  assert.deepEqual(file.catalog.map((c) => c.name), ["Panca"]);
+  assert.deepEqual(file.program.days[0].exercises.map((o) => o.exerciseKey), ["panca", "panca"]);
+  const back = toSavedProgram(read(file).file, [], ids, () => "p", "x").routines.A;
+  assert.equal(back[1].of, back[0].id);
+  assert.deepEqual(back.map((e) => e.name), ["Panca", "Panca · 2ª"]);
+  assert.doesNotMatch(JSON.stringify(file), /startDate|sessions|serverUrl|profile/);
+});
+
+test("impronta: stessa per lo stesso contenuto anche con chiavi in altro ordine; ritrova il programma già importato", () => {
+  const reverse = (v) => (Array.isArray(v) ? v.map(reverse) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reverse(x)])) : v);
+  const reordered = reverse(EXAMPLE);
+  assert.notEqual(JSON.stringify(reordered), JSON.stringify(EXAMPLE));
+  assert.equal(fingerprint(reordered), fingerprint(EXAMPLE));
+  const changed = clone(EXAMPLE);
+  changed.catalog[0].name = "Lat machine presa stretta";
+  assert.notEqual(fingerprint(changed), fingerprint(EXAMPLE));
+  const p = toSavedProgram(EXAMPLE, [], ids, () => "p9", "x");
+  assert.equal(sameImport({ programs: [p] }, fingerprint(EXAMPLE)).name, "Esempio del formato");
+  assert.equal(sameImport({ programs: [p] }, fingerprint(changed)), null);
+});
+
+test("il prompt per la chat contiene lo schema e l'esempio veri", () => {
+  const prompt = conversionPrompt();
+  assert.ok(prompt.includes(JSON.stringify(SCHEMA, null, 1)) && prompt.includes(JSON.stringify(EXAMPLE, null, 1)));
+  assert.match(prompt, /Non creare, ottimizzare o correggere la scheda/);
+});

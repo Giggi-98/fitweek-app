@@ -125,7 +125,7 @@ export function sessionExercises(state, routine, week, plan = {}, loggedIds = []
 }
 
 // ---- più programmi (D-060): uno attivo nelle parti di sempre dello stato, gli altri in `programs` ----
-const PROGRAM_PARTS = ["routines", "dayNames", "schedule", "rotation", "programWeeks"];
+const PROGRAM_PARTS = ["routines", "dayNames", "schedule", "rotation", "programWeeks", "programFile"];
 export const EMPTY_PROGRAM = { routines: { A: [] }, authorProgram: false, rotation: true, schedule: {} };
 
 export const programNameOf = (state) => state.programName || (state.authorProgram === false ? "Il mio programma" : "Programma del PDF");
