@@ -4,7 +4,7 @@
 // server non è raggiungibile. Le regole sono le stesse di app/daily.py, app/tracking.py e app/domain.py: se
 // cambiano lì cambiano qui (tests/e2e/localfirst.e2e.js confronta le due risposte sugli stessi dati).
 import { scheduleOf, weeksOf } from "./constants.js";
-import { addDays, mondayOf } from "./stats.js";
+import { addDays, mondayOf, onePerDay } from "./stats.js";
 import { programClock, programWeek } from "./sync.js";
 
 // `sleep_owned`: giorni delle notti scritte o eliminate dall'utente, che un'importazione dall'orologio non tocca.
@@ -88,8 +88,8 @@ function weeklySummary(db, ctx, weekStart) {
   const profile = ctx.state.profile;
   const expected = {};
   for (const r of db.reminders) if (r.enabled && r.action === "log_meal") expected[r.weekday] = (expected[r.weekday] || 0) + 1;
-  const sessions = ctx.sessions.filter((s) => s.status === "done" && inWeek(s.date));
   const setsDone = (s) => s.sets.filter((x) => x.completed).length;
+  const sessions = onePerDay(ctx.sessions.filter((s) => s.status === "done" && inWeek(s.date)), setsDone);
   const week = programWeek(profile.startDate, programClock(profile, weekStart), weeksOf(ctx.state));
   const planned = Object.fromEntries(
     Object.entries(ctx.state.routines).map(([r, exs]) => [r, exs.reduce((n, ex) => n + (ex.sets.length ? ex.sets[Math.min(week, ex.sets.length) - 1] : 0), 0)]),

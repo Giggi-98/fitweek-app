@@ -125,13 +125,23 @@ export function missedDays(schedule, sessions, todayIso, startIso) {
 }
 
 // ---- confronto tra periodi uguali (piano §7.6) ----
+/** Una giornata registrata più volte lo stesso giorno conta una volta, con la seduta che ha più serie fatte (D-092).
+ *  Come `one_per_day` in app/daily.py: le due regole vanno tenute uguali (confronto in tests/e2e/localfirst.e2e.js); vale anche per il confronto tra periodi. */
+export function onePerDay(sessions, setsDone) {
+  const best = new Map();
+  for (const s of sessions) {
+    const key = `${s.date}|${s.routine}`;
+    if (!best.has(key) || setsDone(s) > setsDone(best.get(key))) best.set(key, s);
+  }
+  return [...best.values()];
+}
 export const PERIOD_DAYS = 28;
 /** Ultimi `days` giorni (oggi compreso) e i `days` prima: sedute concluse, serie di lavoro (confermate, con le
  *  ripetizioni, senza riscaldamento: anche a corpo libero), volume (kg × ripetizioni delle sole serie con carico: il
  *  corpo libero non riceve un volume inventato, §7.3) e minuti. Un periodo senza sedute è `null`, non una serie di zeri. */
 export function periodCompare(sessions, todayIso, days = PERIOD_DAYS) {
   const sum = (from, to) => {
-    const list = sessions.filter((s) => s.status === "done" && s.date >= from && s.date <= to);
+    const list = onePerDay(sessions.filter((s) => s.status === "done" && s.date >= from && s.date <= to), (s) => s.sets.filter(isDoneSet).length);
     if (!list.length) return null;
     const work = list.flatMap((s) => s.sets.filter(isDoneSet));
     const minutes = list.filter((s) => s.duration_min != null);

@@ -197,3 +197,13 @@ test("confronto tra periodi: le serie a corpo libero contano come serie di lavor
   assert.equal(p.current.sets, 2);
   assert.equal(p.current.volume, 200);
 });
+
+test("confronto tra periodi: una giornata rifatta lo stesso giorno conta una seduta (D-092)", async () => {
+  const { periodCompare } = await import("../../static/js/stats.js");
+  const set = { kg: 20, reps: 10, completed: true, kind: "normal" };
+  const p = periodCompare([
+    { status: "done", date: "2026-12-09", routine: "B", duration_min: 60, sets: [set, set] },
+    { status: "done", date: "2026-12-09", routine: "B", duration_min: 2, sets: [set, set, set] },
+  ], "2026-12-09");
+  assert.deepEqual([p.current.sessions, p.current.sets, p.current.minutes], [1, 3, 2]);
+});

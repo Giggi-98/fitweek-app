@@ -130,3 +130,11 @@ test("orologio: passi, battito a riposo, HRV e SpO2 per giorno, letti dalla copi
     [{ date: "2026-11-08", steps: null, resting_hr: 62, hrv_ms: null, spo2: null }, { date: MON, steps: 9100, resting_hr: 60, hrv_ms: 44, spo2: 97 }]);
   assert.equal(applyWrite(db, { method: "PUT", path: "/api/v1/workout-heart/s1", body: { avg_bpm: 1 }, at: MON }), db, "il battito delle sedute non è nella copia");
 });
+
+test("una giornata registrata più volte lo stesso giorno conta una volta, con la seduta più completa (D-092)", async () => {
+  const { onePerDay } = await import("../../static/js/stats.js");
+  const s = (id, date, routine, n) => ({ id, date, routine, sets: Array.from({ length: n }, () => ({ completed: true })) });
+  const setsDone = (x) => x.sets.filter((y) => y.completed).length;
+  const out = onePerDay([s("r1", "2026-12-09", "B", 24), s("r2", "2026-12-09", "B", 0), s("r3", "2026-12-09", "B", 25), s("r4", "2026-12-09", "A", 3), s("r5", "2026-12-07", "B", 1)], setsDone);
+  assert.deepEqual(out.map((x) => x.id).sort(), ["r3", "r4", "r5"]);
+});

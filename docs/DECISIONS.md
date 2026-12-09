@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-092 — Una giornata rifatta lo stesso giorno conta una volta; "Inizia" propone di correggerla · Correzione (1.27.12, 2026-12-10)
+
+**Problema** (segnalato dall'utente): riscrivendo una giornata già registrata, il contatore della settimana passava a 4/3. Nei dati del 2026-12-09 c'erano tre sedute B dello stesso giorno: quella della palestra (24 serie), una vuota e una riscritta in un minuto (24 serie). "Inizia" creava sempre una seduta nuova, e riepilogo settimanale (`app/daily.py` e `static/js/local.js`) e confronto tra periodi contavano ogni seduta.
+**Decisione**: 1) Conteggi: la stessa giornata registrata più volte lo stesso giorno conta una volta, con la seduta che ha più serie fatte (`one_per_day` in `app/daily.py`, `onePerDay` in `static/js/stats.js`, da tenere uguali; usata anche da `periodCompare`). Giornate diverse lo stesso giorno contano a parte. La costanza usava già un insieme. 2) "Inizia" su una giornata con una seduta conclusa oggi apre una scelta: "Correggi la seduta di oggi" (l'editor della seduta di Progressi, `editSession`), "Nuova seduta comunque", "Annulla". Le sedute doppie restano nello storico finché l'utente non le elimina: l'app non cancella nulla da sola.
+**Limiti**: le sedute doppie già registrate restano (si eliminano da Progressi → Allenamento); la scelta non compare per un allenamento avviato dall'orologio.
+**Verifica**: pytest (riepilogo con tre sedute A e una B lo stesso giorno: 2 allenamenti, serie della più completa; rosso prima), JS (`onePerDay`, confronto tra periodi), e2e `workout` (scelta, correzione aperta, nessuna seduta nuova), `localfirst` (telefono = server), `program`, `ux`, `v18`.
+
 ## D-091 — Kg di un manubrio e ripetizioni per lato · Implementata (1.27.11, 2026-12-10, F5)
 
 **Contesto**: piano §7.3 ("carico per manubrio distinto dal totale", "ripetizioni per lato e totali esplicite; non raddoppiare volume per supposizione"). Le serie registravano solo un numero di kg e di ripetizioni, senza dire cosa significano.

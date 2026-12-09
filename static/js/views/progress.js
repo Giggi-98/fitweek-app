@@ -369,7 +369,7 @@ function editWeight(w) {
   );
 }
 
-function editSession(s) {
+export function editSession(s) {
   const sets = [...s.sets].sort((a, b) => a.exercise_id.localeCompare(b.exercise_id) || a.set_index - b.set_index);
   const volume = () =>
     [...document.querySelectorAll(".es-row:not(.removed)")].reduce((v, r) => {

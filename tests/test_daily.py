@@ -116,3 +116,16 @@ def test_restore_v2_keeps_meal_tables(auth_client, settings):
     v2 = {k: b[k] for k in ("version", "data", "workout_sessions")} | {"format": "fitweek-backup-v2"}
     assert auth_client.post("/api/v1/restore", json=v2).status_code == 200
     assert len(auth_client.get(f"/api/v1/meal-logs?from={MON}&to={MON}").json()["items"]) == 1
+
+
+def test_weekly_summary_counts_a_day_redone_once(auth_client):
+    """D-092: la stessa giornata registrata due volte lo stesso giorno (una seduta riscritta) conta una volta,
+    con le serie della seduta più completa; una giornata diversa lo stesso giorno conta a parte."""
+    for sid, routine, n in [("r1", "A", 1), ("r2", "A", 2), ("r3", "A", 0), ("r4", "B", 1)]:
+        auth_client.post("/api/v1/workout-sessions", json={"id": sid, "routine": routine, "week": 1, "date": MON})
+        for i in range(1, n + 1):
+            auth_client.put(f"/api/v1/workout-sessions/{sid}/sets/a1/{i}", json={"kg": 40, "reps": 10})
+        auth_client.patch(f"/api/v1/workout-sessions/{sid}", json={"status": "done"})
+    w = auth_client.get("/api/v1/weekly-summary?week_start=2026-11-11").json()
+    assert sorted((x["routine"], x["sets_done"]) for x in w["days"][0]["workouts"]) == [("A", 2), ("B", 1)]
+    assert w["totals"]["workouts_done"] == 2 and w["totals"]["sets_done"] == 3

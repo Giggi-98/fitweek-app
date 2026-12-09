@@ -81,6 +81,17 @@ def agenda_for(c: sqlite3.Connection, d: date, now: datetime | None = None) -> l
     return out
 
 
+def one_per_day(sessions: list[dict], sets_done: dict) -> list[dict]:
+    """Una giornata del programma registrata più volte lo stesso giorno (seduta riscritta) conta una volta, con la
+    seduta che ha più serie fatte (D-092). Come `onePerDay` in static/js/stats.js: le due regole vanno tenute uguali."""
+    best: dict = {}
+    for s in sessions:
+        key = (s["date"], s["routine"])
+        if key not in best or sets_done.get(s["id"], 0) > sets_done.get(best[key]["id"], 0):
+            best[key] = s
+    return list(best.values())
+
+
 def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
     days = [week_start + timedelta(days=i) for i in range(7)]
     first, last = days[0].isoformat(), days[-1].isoformat()
@@ -94,6 +105,7 @@ def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
         "SELECT session_id, count(*) FROM set_logs WHERE completed=1 AND session_id IN"
         " (SELECT id FROM workout_sessions WHERE date BETWEEN ? AND ? AND deleted_at IS NULL AND status='done')"
         " GROUP BY session_id", (first, last)).fetchall())
+    sessions = one_per_day(sessions, sets_done)
     start = date.fromisoformat(blob["profile"]["startDate"])
     pweek = domain.program_week(start, domain.program_clock(blob, week_start), domain.weeks_of(blob))
     routines = blob.get("routines", {})

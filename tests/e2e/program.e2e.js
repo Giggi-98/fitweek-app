@@ -35,6 +35,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const state = async () => (await api('/api/state')).data;
   const saved = () => page.waitForSelector('#sync[data-state=ok]');
   // Lo stato sul server dopo un salvataggio partito da poco: l'indicatore può essere ancora "ok" da prima.
+  // "Inizia" su una giornata già registrata oggi chiede prima se correggerla (D-092): qui si vuole una seduta nuova
+  const startNew = async () => {
+    await page.click('[data-start]');
+    const next = await page.waitForSelector('#modal[open] [data-m=new], .set-row, [data-finish]');
+    if ((await next.getAttribute('data-m')) === 'new') await next.click();
+  };
   const serverState = async (ok) => {
     for (let i = 0; i < 50; i++) {
       const st = (await api('/api/state')).data;
@@ -139,7 +145,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.reload();
   await page.click('.bottom-nav [data-view=training]');
   await page.click('[data-pick-routine=A]');
-  await page.click('[data-start]');
+  await startNew();
   await page.waitForSelector('#ex-a1');
   check('logger: istruzioni del programma sotto il nome, distinte dalla nota personale (D-074)', (await page.textContent('#ex-a1 .ex-instr'))?.trim() === 'Scapole indietro' && (await page.locator('#ex-a1 .ex-note').count()) === 1);
   await page.waitForSelector('#ex-a1 .ex-goal');
@@ -470,7 +476,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     const linked = st.routines.A[0].group && st.routines.A[0].group === st.routines.A[1].group && !st.routines.A[2]?.group;
     await page.click('[data-edit-program]');
     const pills = await page.locator('#program-panel .pill', { hasText: 'superserie' }).count();
-    await page.click('[data-start]');
+    await startNew();
     await page.locator(`[id="ex-${a}"] .set-row`).first().locator('[data-check]').click();
     await page.locator('#toast', { hasText: 'Superserie: ora' }).waitFor();
     const restAfterFirst = await page.locator('#rest-bar').isVisible();

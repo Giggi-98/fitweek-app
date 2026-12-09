@@ -168,6 +168,18 @@ const shot = (p, n) => p.screenshot({ path: `${SHOTS}/m2-${n}.png`, fullPage: tr
   await page.click('[data-pick-routine=A]');
   await page.click('[data-pick-week="2"]');
   await page.click('[data-start]');
+  // D-092: Giorno A è già registrato oggi → prima si propone di correggere quella seduta
+  await page.waitForSelector('#modal[open] [data-m=fix]');
+  const redo = await page.textContent('#modal-body');
+  await page.click('#modal [data-m=fix]');
+  const fixOpens = await page.waitForSelector('#modal[open] .es-row', { timeout: 5000 }).then(() => true, () => false);
+  await page.click('#modal [data-m=close]');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  const before = (await page.evaluate(() => fetch('/api/v1/workout-sessions').then((r) => r.json()))).items.length;
+  check('Giornata già registrata oggi (D-092): "Inizia" propone di correggere quella seduta, che si apre; nessuna seduta nuova',
+    /già registrato oggi/.test(redo) && fixOpens && before === 1, JSON.stringify({ redo: redo.slice(0, 80), fixOpens, before }));
+  await page.click('[data-start]');
+  await page.click('#modal [data-m=new]');
   await page.waitForSelector('#ex-a1 .set-row');
   const pre = await page.locator('#ex-a1 .set-row').nth(0).locator('[data-field=kg]').inputValue();
   const last = await page.textContent('#ex-a1 .ex-last');
@@ -240,6 +252,8 @@ const shot = (p, n) => p.screenshot({ path: `${SHOTS}/m2-${n}.png`, fullPage: tr
   check('tema chiaro', bg === 'rgb(242, 244, 240)', bg);
   await page.click('.bottom-nav [data-view=training]');
   await page.click('[data-start]');
+  const choice = await page.waitForSelector('#modal[open] [data-m=new], .set-row');
+  if ((await choice.getAttribute('data-m')) === 'new') await choice.click(); // giornata già fatta oggi (D-092)
   await page.waitForSelector('.set-row');
   await shot(page, '6-training-light');
   page.once('dialog', (d) => d.accept());

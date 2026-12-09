@@ -18,6 +18,7 @@ import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
 import { archiveExercise, copyWeek, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, unitsOf, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
+import { editSession } from "./progress.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -504,6 +505,25 @@ export function setFromWatch({ exId, idx, kg, reps }) {
 // ---- azioni -------------------------------------------------------------------------------
 const sessionPath = (s) => `/api/v1/workout-sessions/${encodeURIComponent(s.id)}`;
 const setPath = (s, ex, idx) => `${sessionPath(s)}/sets/${encodeURIComponent(ex)}/${idx}`;
+
+/** La giornata è già registrata oggi (D-092): prima si propone di correggere quella seduta, non di farne un'altra. */
+function askRedo(done, routine) {
+  const n = done.sets.filter((x) => x.completed).length;
+  openModal(
+    `<h2 id="modal-title">${esc(dayLabel(app.state, routine))} è già registrato oggi</h2>
+    <p class="subtle">Hai già una seduta di oggi con ${n === 1 ? "1 serie" : `${n} serie`}. Per cambiare carichi o ripetizioni correggi quella: una seconda seduta della stessa giornata non conta due volte nella settimana, ma resta nello storico.</p>
+    <button type="button" class="btn primary xl full" data-m="fix">${icon("pencil")}Correggi la seduta di oggi</button>
+    <div class="modal-secondary"><button type="button" data-m="new">Nuova seduta comunque</button><button type="button" data-m="close">Annulla</button></div>`,
+    (t) => {
+      if (t.dataset.m === "fix") return editSession(done), false;
+      if (t.dataset.m === "new") {
+        startSession(routine, ui.week || app.today.program_week);
+        app.render();
+      }
+      return true;
+    },
+  );
+}
 
 function startSession(routine, week, date = isoDate()) {
   const s = {
@@ -994,6 +1014,8 @@ export async function onClick(t) {
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {
     const routine = startRoutine();
+    const already = app.sessions.find((s) => s.status === "done" && s.date === isoDate() && s.routine === routine);
+    if (already) return askRedo(already, routine), false;
     startSession(routine, ui.week || app.today.program_week);
     return true;
   }
