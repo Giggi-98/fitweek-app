@@ -145,3 +145,23 @@ export function periodCompare(sessions, todayIso, isWork, days = PERIOD_DAYS) {
   };
   return { current: sum(addDays(todayIso, 1 - days), todayIso), previous: sum(addDays(todayIso, 1 - 2 * days), addDays(todayIso, -days)) };
 }
+
+// ---- calendario delle sedute (piano §7.6) ----
+/** Settimane (lunedì → domenica) del mese `ym` ("2026-12"): ogni cella è null fuori dal mese, altrimenti
+ *  {date, sessions} con le sedute concluse di quel giorno. Le saltate non ci sono: non sono allenamenti (D-065). */
+export function monthGrid(ym, sessions) {
+  const first = `${ym}-01`;
+  const days = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+  const lead = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7; // lunedì = 0
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => {
+    const date = addDays(first, i);
+    return { date, sessions: sessions.filter((s) => s.status === "done" && s.date === date) };
+  })];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+/** "2026-12" spostato di `n` mesi. */
+export const shiftMonth = (ym, n) => {
+  const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};

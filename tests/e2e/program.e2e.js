@@ -460,6 +460,20 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     const panelText = (await page.locator('.panel', { hasText: 'Confronto tra periodi' }).first().textContent()).replace(/\s+/g, ' ');
     await page.locator('.panel', { hasText: 'Confronto tra periodi' }).first().screenshot({ path: `${SHOTS}/progress-periods.png` });
     const done = (await api('/api/v1/workout-sessions?status=done&limit=50')).items.filter((x) => x.date >= '2026-11-12').length;
+    // §7.6: calendario del mese con i giorni di allenamento; un giorno apre la seduta, si sfoglia all'indietro
+    const ym = new Date().toISOString().slice(0, 7);
+    const doneDays = new Set((await api('/api/v1/workout-sessions?status=done&limit=100')).items.filter((x) => x.date.startsWith(ym)).map((x) => x.date)).size;
+    const calDays = await page.locator('table.cal td.done').count();
+    await page.locator('.panel', { hasText: 'Storico allenamenti' }).first().screenshot({ path: `${SHOTS}/progress-calendar.png` });
+    const nextOff = await page.locator('[data-cal-month="1"]').isDisabled();
+    await page.locator('table.cal td.done button').first().click();
+    const opened = await page.locator('#modal .es-row').count() > 0;
+    await page.click('#modal [data-m=close]');
+    await closed();
+    await page.click('[data-cal-month="-1"]');
+    const prevNextOn = !(await page.locator('[data-cal-month="1"]').isDisabled());
+    check('Calendario delle sedute (§7.6): giorni con seduta del mese, un giorno apre la seduta, mesi sfogliabili ma non oltre oggi',
+      calDays === doneDays && doneDays > 0 && nextOff && opened && prevNextOn, JSON.stringify({ calDays, doneDays, nextOff, opened, prevNextOn }));
     check('Progressi: ultime 4 settimane contro le 4 prima; periodo senza sedute = "—", non zero',
       new RegExp(`Sedute ?${done} ?—`).test(panelText) && /Nessuna seduta nelle 4 settimane prima/.test(panelText), panelText.slice(0, 300));
   }

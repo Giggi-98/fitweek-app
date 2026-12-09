@@ -4,7 +4,7 @@ import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
-import { consistency, exerciseHistory, mondayOf, movingAverage, PERIOD_DAYS, periodCompare } from "../stats.js";
+import { consistency, exerciseHistory, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
@@ -15,7 +15,7 @@ import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout
 import { addDays } from "../stats.js";
 import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
 
-const ui = { exercise: null, tab: "weight", list: "readings", loads: "trend" };
+const ui = { exercise: null, tab: "weight", list: "readings", loads: "trend", month: null };
 
 const readings = () =>
   [...app.state.weights].filter((a) => num(a.weight) > 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -280,12 +280,32 @@ function periodPanel() {
     <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con carico e ripetizioni, senza riscaldamento; il volume è kg × ripetizioni di quelle serie. Il tempo somma le sedute con la durata.</p>`;
 }
 
+/** Calendario del mese (piano §7.6): i giorni con una seduta conclusa la aprono, per vederla o correggerla. */
+const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+function sessionCalendar() {
+  const ym = ui.month || app.today.date.slice(0, 7);
+  const weeks = monthGrid(ym, app.sessions);
+  const count = weeks.flat().filter((c) => c?.sessions.length).length;
+  const cell = (c) => {
+    if (!c) return "<td></td>";
+    const day = Number(c.date.slice(8));
+    const s = c.sessions[0];
+    const today = c.date === app.today.date ? " today" : "";
+    return s
+      ? `<td class="done${today}"><button type="button" data-edit-session="${esc(s.id)}" aria-label="${esc(fmtDate(c.date))}: ${esc(sessionLabel(app.state, s))}${c.sessions.length > 1 ? `, ${c.sessions.length} sedute` : ""}">${day}</button></td>`
+      : `<td class="${today.trim()}">${day}</td>`;
+  };
+  return `<div class="cal-head"><button type="button" class="icon-btn" data-cal-month="-1" aria-label="Mese precedente"><span class="flip">${icon("chevron-right", "sm")}</span></button><strong>${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}</strong><span class="subtle">${count} ${count === 1 ? "giorno" : "giorni"} di allenamento</span><button type="button" class="icon-btn" data-cal-month="1" aria-label="Mese successivo" ${ym >= app.today.date.slice(0, 7) ? "disabled" : ""}>${icon("chevron-right", "sm")}</button></div>
+    <table class="cal"><thead><tr>${["L", "M", "M", "G", "V", "S", "D"].map((d) => `<th scope="col">${d}</th>`).join("")}</tr></thead>
+    <tbody>${weeks.map((w) => `<tr>${w.map(cell).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
 function historyPanel() {
   const sessions = app.sessions.filter((s) => s.status === "done");
   return panel(
     `${icon("calendar")}Storico allenamenti`,
     sessions.length
-      ? sessions
+      ? sessionCalendar() + sessions
           .map((s) => {
             const done = s.sets.filter((x) => x.completed);
             const peaks = sessionPeaks(s);
@@ -423,6 +443,7 @@ export async function onClick(t) {
     if (w) editWeight(w);
     return false;
   }
+  if (t.dataset.calMonth) return (ui.month = shiftMonth(ui.month || app.today.date.slice(0, 7), num(t.dataset.calMonth))), true;
   if (t.dataset.editSession) {
     const s = app.sessions.find((x) => x.id === t.dataset.editSession);
     if (s) editSession(s);

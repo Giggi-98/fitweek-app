@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-082 — Calendario delle sedute · Implementata (1.27.2, 2026-12-09, completamento di F5)
+
+**Contesto**: piano §7.6, prima voce: "calendario delle sedute, durata, esercizi e note". Progressi aveva la tabella della costanza (per settimana del programma) e l'elenco delle sedute, ma non una vista per giorni del mese.
+**Decisione**: in testa a "Storico allenamenti" un mese a griglia (lunedì → domenica, `monthGrid` in `stats.js`): i giorni con una seduta conclusa sono pulsanti che aprono la seduta da correggere (lo stesso editor dell'elenco); frecce per i mesi precedenti, mai oltre il mese corrente; numero dei giorni di allenamento del mese. Le sedute saltate non compaiono (D-065). Nessun colore per i giorni senza seduta: una pausa non è un errore (§7.6).
+**Limiti**: con più sedute nello stesso giorno il giorno apre la prima (l'etichetta dice quante sono); legge le sedute già sul dispositivo (le 200 più recenti).
+**Verifica**: JS (`monthGrid`: inizio da lunedì, celle vuote, febbraio, saltate escluse; `shiftMonth`), e2e `program` (giorni del mese uguali a quelli del server, un giorno apre la seduta, mese successivo spento sul mese corrente, mese precedente raggiungibile); schermata a 390 px guardata.
+
 ## D-081 — Privacy e informazioni nell'app · Implementata (1.27.1, 2026-12-09, F7)
 
 **Contesto**: piano §13: "schermata informazioni con versioni"; "le licenze di font e icone non sostituiscono quella del codice dell'app". Il riquadro "Privacy" di Dati e accesso diceva solo dove stanno i dati e come è protetto l'accesso.

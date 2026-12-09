@@ -764,6 +764,17 @@ table.cons td.done { background: var(--chart-1); }
 table.cons td.missed { background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); }
 table.cons td.today { box-shadow: inset 0 0 0 2px var(--color-accent); }
 table.cons td .icon { display: block; margin: auto; }
+/* calendario delle sedute (Progressi → Allenamento) */
+.cal-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.cal-head strong { text-transform: capitalize; }
+.cal-head .subtle { flex: 1; font-size: var(--text-xs); }
+.cal-head .flip { display: inline-flex; transform: scaleX(-1); }
+table.cal { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; margin-bottom: var(--space-4); }
+table.cal th, table.cal td { border: 0; padding: 0; text-align: center; font-size: var(--text-xs); }
+table.cal th { color: var(--color-text-faint); }
+table.cal td { height: 34px; border-radius: var(--radius-xs); color: var(--color-text-muted); }
+table.cal td.done button { width: 100%; height: 100%; border: 0; border-radius: inherit; background: var(--chart-1); color: var(--color-on-accent); font: inherit; font-weight: 700; }
+table.cal td.today { box-shadow: inset 0 0 0 2px var(--color-accent); }
 .set-num.pr { color: var(--color-warning); display: grid; place-items: center; }
 .record-note { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--color-warning-soft); color: var(--color-text); font-weight: 650; font-size: var(--text-sm); }
 .record-note .icon { color: var(--color-warning); }

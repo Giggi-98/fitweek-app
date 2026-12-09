@@ -171,3 +171,18 @@ test("confronto tra periodi: ultime 4 settimane contro le 4 prima; senza sedute 
   assert.deepEqual(p.previous, { sessions: 1, sets: 2, volume: 600, minutes: 40, from: "2026-10-15", to: "2026-11-11" });
   assert.equal(periodCompare(sessions.slice(0, 1), "2026-12-09", isWork).previous, null);
 });
+
+test("calendario delle sedute: settimane da lunedì, celle vuote fuori dal mese, solo sedute concluse (§7.6)", async () => {
+  const { monthGrid, shiftMonth } = await import("../../static/js/stats.js");
+  const s = [{ status: "done", date: "2026-12-09", id: "a" }, { status: "skipped", date: "2026-12-10", id: "b" }, { status: "done", date: "2026-11-30", id: "c" }];
+  const g = monthGrid("2026-12", s);
+  assert.equal(g.length, 5); // 1 dicembre 2026 è martedì
+  assert.equal(g[0][0], null);
+  assert.equal(g[0][1].date, "2026-12-01");
+  assert.deepEqual(g[1][2].sessions.map((x) => x.id), ["a"]);
+  assert.deepEqual(g[1][3].sessions, [], "una seduta saltata non è un allenamento");
+  assert.equal(g[4][3].date, "2026-12-31");
+  assert.equal(g[4][4], null);
+  assert.equal(monthGrid("2026-02", []).flat().filter(Boolean).length, 28);
+  assert.deepEqual([shiftMonth("2026-12", 1), shiftMonth("2026-01", -1)], ["2027-01", "2025-12"]);
+});
