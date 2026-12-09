@@ -130,7 +130,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, group, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, step, notes, group, load, perSide, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
@@ -209,6 +209,25 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await closed(); await saved();
   st = await state();
   check('la scheda non cambia per le scelte di oggi; il recupero scelto resta', st.routines.A.map((e) => e.id).join() === 'a1,a2,a3,a4,a5,a6,a7' && st.routines.A[4].rest === 180 && st.exerciseArchive.some((e) => e.name === 'Rear delt machine'));
+  // D-091: kg di un manubrio e ripetizioni per lato, scelti dal menu dell'esercizio
+  await page.click('[data-ex-menu=a5]');
+  await page.click('#modal [data-unit=load]');
+  await closed();
+  await page.click('[data-ex-menu=a5]');
+  const platesGone = (await page.locator('#modal [data-m=plates]').count()) === 0;
+  await page.click('#modal [data-unit=side]');
+  await closed();
+  const units = await serverState((x) => x.routines.A[4].load === 'perDumbbell' && x.routines.A[4].perSide === true);
+  const unitRow = await page.evaluate(() => [document.querySelector('#ex-a5 .ex-meta')?.textContent || '', document.querySelector('#ex-a5 [data-field=kg]')?.getAttribute('placeholder')]);
+  check('Kg di un manubrio e ripetizioni per lato (D-091): salvati, mostrati in seduta, niente dischi per i manubri',
+    platesGone && /rip\. per lato/.test(unitRow[0]) && /kg di un manubrio/.test(unitRow[0]) && unitRow[1] === 'kg/man.' && units.routines.A[4].rest === 180, JSON.stringify({ unitRow, platesGone }));
+  await page.click('[data-ex-menu=a5]');
+  await page.click('#modal [data-unit=load]');
+  await closed();
+  await page.click('[data-ex-menu=a5]');
+  await page.click('#modal [data-unit=side]');
+  await closed();
+  await serverState((x) => !x.routines.A[4].load && !x.routines.A[4].perSide);
   await swapped.locator('[data-field=kg]').first().fill('25');
   await swapped.locator('[data-field=reps]').first().fill('10');
   await swapped.locator('[data-check]').first().click();

@@ -9,7 +9,7 @@ import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
 import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, storage, uid } from "../util.js";
 import { exerciseSessions } from "./calc.js";
-import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unlinkExercise } from "./program.js";
+import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
@@ -75,7 +75,7 @@ export function openExercisePage(id, routine = null) {
             ? lineChart({ points, unit: m.unit, label: `${ex.name}, ${m.label.toLowerCase()} per seduta: da ${fmtNum(points[0].value)} a ${fmtNum(points[points.length - 1].value)} ${m.unit} in ${points.length} sedute.` })
             : '<p class="subtle">Il grafico compare dalla seconda seduta.</p>'}
           <ul class="ex-history">${[...hist].reverse().slice(0, 5).map((h) => `<li><span>${esc(fmtDate(h.date))}<small>W${esc(h.week)}</small></span><strong>${esc(h.sets.map(fmtSet).join(" · "))}</strong></li>`).join("")}</ul>
-          <p class="subtle">Serie di lavoro (senza riscaldamento). Il massimale è stimato con la formula di Epley fino a 12 ripetizioni: serve a confrontare serie diverse, non è una prova.</p>`
+          <p class="subtle">Serie di lavoro (senza riscaldamento)${unitsOf(ex).note ? `, registrate come ${unitsOf(ex).note}: i numeri sono quelli scritti, mai raddoppiati` : ""}. Il massimale è stimato con la formula di Epley fino a 12 ripetizioni: serve a confrontare serie diverse, non è una prova.</p>`
         : '<p class="subtle">Ancora nessuna serie registrata: storia, record e grafico compaiono dopo la prima seduta conclusa.</p>'}
       ${note ? `<div class="inline-note">${icon("notebook-pen")}<div>${esc(note)}</div></div>` : ""}
       <div class="pick-group"><span class="eyebrow">Storico collegato</span>
@@ -133,6 +133,8 @@ const readForm = () => ({
   muscle: $("#xe-muscle").value,
   video: $("#xe-video").value.trim(),
   notes: $("#xe-notes").value.trim(),
+  load: $("#xe-dumbbell").checked ? "perDumbbell" : null,
+  perSide: $("#xe-side").checked || null,
 });
 
 /** @param ex esercizio da modificare, oppure uno nuovo non ancora in scheda (verrà aggiunto in fondo) */
@@ -156,6 +158,7 @@ export function openExerciseEditor(routine, given) {
       ${field("xe-reps", "Ripetizioni", `<input id="xe-reps" maxlength="20" value="${esc(ex.reps)}" placeholder="es. 8–10">`)}
       ${field("xe-rest", "Recupero", `<select id="xe-rest">${option("", `Predefinito (${fmtClock(prefs().restSeconds)})`, !ex.rest)}${REST_CHOICES.map((s) => option(s, fmtClock(s), ex.rest === s)).join("")}</select>`)}
     </div>
+    <div class="stack"><label class="check"><input type="checkbox" id="xe-dumbbell" ${ex.load === "perDumbbell" ? "checked" : ""}> Scrivo i kg di un manubrio, non il totale</label><label class="check"><input type="checkbox" id="xe-side" ${ex.perSide ? "checked" : ""}> Ripetizioni per lato</label></div>
     <fieldset class="week-sets"><legend>Serie per settimana</legend>
       ${sets.map((n, w) => `<label><span>W${w + 1}</span><input data-week="${w}" inputmode="numeric" maxlength="2" value="${n}" aria-label="Serie nella settimana ${w + 1}"></label>`).join("")}
     </fieldset>
@@ -201,7 +204,7 @@ export function openExerciseEditor(routine, given) {
       if (weeks.some((n) => !(n >= 0 && n <= 20))) return toast("Le serie per settimana vanno da 0 a 20"), false;
       if (video && !safeUrl(video)) return toast("Il video deve essere un link https://"), false;
       const { replaces, ...rest } = given;
-      const saved = { ...rest, name, reps: form.reps, sets: weeks, video, rest: form.rest, muscle: form.muscle, notes: form.notes };
+      const saved = { ...rest, name, reps: form.reps, sets: weeks, video, rest: form.rest, muscle: form.muscle, notes: form.notes, load: form.load, perSide: form.perSide };
       dropDraft();
       commit(replaces ? replaceExercise(app.state, routine, replaces, saved) : saveExercise(app.state, routine, saved), inRoutine ? "Esercizio aggiornato" : `${name} aggiunto a ${dayLabel(app.state, routine)}`);
       return true;

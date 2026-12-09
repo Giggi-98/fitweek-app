@@ -52,7 +52,9 @@ misure, account, server) appartiene al file.
 
 Le superserie (D-078) diventano `group` ("s1", "s2"… per giornata); un `group` senza un esercizio vicino dello stesso gruppo è un limite dichiarato in anteprima e l'esercizio si fa da solo.
 
-Non esportati (il formato non li prevede): passo del peso per esercizio (D-072), programmi salvati oltre a quello scelto, calendario.
+Un carico con `basis: "perDumbbell"` rende l'esercizio "kg di un manubrio" (D-091); il valore resta un limite dichiarato.
+
+Non esportati (il formato non li prevede): passo del peso per esercizio (D-072), kg di un manubrio e ripetizioni per lato (D-091), programmi salvati oltre a quello scelto, calendario.
 
 Il programma in uso o uno salvato diventa un file v2: una voce di catalogo per movimento (stesso nome, video e gruppo),
 le settimane raggruppate per numero di serie, `"8–10"` → `reps 8–10`, `"12"` → `reps 12`, `"30 s"` → `time 30`, ogni

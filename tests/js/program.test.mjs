@@ -263,3 +263,11 @@ test("copia di una settimana: solo le settimane scelte delle giornate scelte, co
   assert.equal(none.state, s);
   assert.deepEqual(none.changed, []);
 });
+
+test("come si leggono le serie: kg di un manubrio e ripetizioni per lato sono solo etichette (D-091)", async () => {
+  const { unitsOf, routineChanges } = await import("../../static/js/workout/program.js");
+  assert.deepEqual(unitsOf({}), { kg: "kg", reps: "rip.", note: "" });
+  assert.deepEqual(unitsOf({ load: "perDumbbell", perSide: true }), { kg: "kg per manubrio", reps: "rip. per lato", note: "carico di un manubrio · ripetizioni per lato" });
+  const base = { id: "c", name: "Curl", reps: "10", sets: [3] };
+  assert.equal(routineChanges([{ ...base, load: "perDumbbell" }], [base]).modified, true);
+});

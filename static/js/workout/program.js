@@ -30,7 +30,15 @@ export function library(state, exclude = []) {
   return [...inRoutines(state), ...archiveOf(state)].filter((e) => !seen.has(e.id) && seen.add(e.id));
 }
 
-const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || "", e.step ?? null, e.notes || "", e.group || ""]);
+const shape = (e) => JSON.stringify([e.name, e.reps, e.sets, e.video || "", e.rest ?? null, e.muscle || "", e.step ?? null, e.notes || "", e.group || "", e.load || null, e.perSide || null]);
+
+/** Come si leggono le serie di un esercizio (piano §7.3, D-091): unità del carico e delle ripetizioni. Solo
+ *  etichette: i numeri registrati non vengono mai raddoppiati né convertiti. */
+export const unitsOf = (ex) => ({
+  kg: ex?.load === "perDumbbell" ? "kg per manubrio" : "kg",
+  reps: ex?.perSide ? "rip. per lato" : "rip.",
+  note: [ex?.load === "perDumbbell" ? "carico di un manubrio" : "", ex?.perSide ? "ripetizioni per lato" : ""].filter(Boolean).join(" · "), // per la storia dell'esercizio
+});
 export const sameExercise = (a, b) => shape(a) === shape(b);
 
 /** Confronto di una giornata con quella del PDF.

@@ -201,3 +201,12 @@ test("punti da verificare collegati all'esercizio del programma in uso (D-088)",
   assert.equal(checkTarget(state, "Seduta B → Panca: giornata rinominata"), null);
   assert.equal(checkTarget(state, "Durata non indicata"), null);
 });
+
+test("un carico per manubrio nel file diventa \"kg di un manubrio\" nell'esercizio; il valore resta un limite dichiarato (D-091)", () => {
+  const f = clone(EXAMPLE);
+  f.program.days[0].exercises[0].prescriptions[0].setGroups[0].load = { value: 12, unit: "kg", basis: "perDumbbell" };
+  const r = read(f);
+  assert.match(messages({ limits: r.limits }), /carichi indicati/);
+  const p = toSavedProgram(r.file, r.checks, ids, () => "p", "x");
+  assert.deepEqual(p.routines.A.map((e) => e.load), ["perDumbbell", undefined]);
+});

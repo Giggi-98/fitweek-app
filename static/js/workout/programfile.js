@@ -179,6 +179,7 @@ export function toSavedProgram(file, checks, newId, newProgramId, today) {
       const rest = work[0]?.restSeconds;
       const sets = Array.from({ length: weeks }, (_, k) => Math.min(MAX_SETS, (prescriptionAt(o, k + 1)?.setGroups || []).filter(isWork).reduce((n, g) => n + g.count, 0)));
       const ex = { id: newId(), name: c.name, reps: work[0] ? repsText(work[0].target) : "", sets, video: c.videoUrl || "", rest: rest >= REST[0] && rest <= REST[1] ? rest : null, muscle: c.muscleGroup || "", notes: [c.notes, o.notes].filter(Boolean).join(" · ").slice(0, 500), of: null };
+      if (o.prescriptions.some((p) => p.setGroups.some((g) => g.load?.basis === "perDumbbell"))) ex.load = "perDumbbell"; // il valore non entra, il significato sì (D-091)
       if (o.group && (d.exercises[d.exercises.indexOf(o) - 1]?.group === o.group || d.exercises[d.exercises.indexOf(o) + 1]?.group === o.group)) ex.group = `g-${r}-${o.group}`; // superserie della giornata (D-078, D-085)
       const main = first.get(o.exerciseKey);
       if (!main) first.set(o.exerciseKey, ex);

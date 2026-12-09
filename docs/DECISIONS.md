@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-091 — Kg di un manubrio e ripetizioni per lato · Implementata (1.27.11, 2026-12-10, F5)
+
+**Contesto**: piano §7.3 ("carico per manubrio distinto dal totale", "ripetizioni per lato e totali esplicite; non raddoppiare volume per supposizione"). Le serie registravano solo un numero di kg e di ripetizioni, senza dire cosa significano.
+**Decisione**: due campi facoltativi dell'esercizio nel programma (nessuna migrazione): `load: "perDumbbell"` e `perSide: true`. Si scelgono dal menu dell'esercizio in seduta ("Come registri le serie") o dall'editor. Cambiano solo le etichette: "kg di un manubrio" e "rip. per lato" nella riga, segnaposto "kg/man.", campi letti dallo screen reader come "Peso per manubrio" / "Ripetizioni per lato", nota nella storia dell'esercizio; per i manubri sparisce "Dischi da caricare". Volume, record e massimale restano sui numeri registrati, mai raddoppiati (`unitsOf` in `program.js`). Un file `fitweek.program` con `basis: "perDumbbell"` imposta il campo; il valore del carico resta tra i limiti dichiarati.
+**Limiti**: niente kg/lb; il CSV dello storico non riporta il significato; la scelta vale per l'esercizio, non per la singola serie.
+**Verifica**: JS (`unitsOf`, modifica rispetto al PDF, importazione), e2e `program` (menu, server, riga e segnaposto, dischi nascosti, ritorno al totale).
+
 ## D-090 — Il diario racconta il lavoro con la copia locale; l'uscita cancella tutti i dati dell'account · Implementata (1.27.10, 2026-12-09)
 
 **Contesto**: l'utente vuole capire dal diario (D-067) se l'app sul telefono lavora bene con i dati in locale. Il diario registrava solo errori, avvisi e richieste fallite: un'app che funziona non lasciava traccia (sul telefono, dopo il rilascio 1.27.5, c'era solo "Avvio app"). Controllando `docs/PRIVACY.md` è emerso che l'uscita lasciava sul telefono seduta in corso (`workoutDrafts`), recupero, battito dall'orologio, ultima importazione da Health Connect e diario non inviato, mentre il documento diceva che venivano eliminati.

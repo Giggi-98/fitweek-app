@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, copyWeek, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, copyWeek, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveDay, moveExercise, supersetNext, toggleSuperset, unitsOf, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
@@ -307,8 +307,8 @@ function setRow(session, ex, idx, prev, ed, bests) {
   const label = `Serie ${idx}, ${KIND_NAME[kind]}${records.length ? `, record di ${records.map((r) => RECORD_LABEL[r]).join(" e ")}` : ""}: tocca per cambiare tipo`;
   return `<div class="set-row ${done ? "done" : ""} ${idx > ex.planned ? "extra" : ""} ${kind} ${just}" data-ex="${esc(ex.id)}" data-idx="${idx}">
     <button type="button" class="set-num ${records.length ? "pr" : ""}" data-kind aria-label="${esc(label)}" title="${esc(label)}">${records.length ? icon("trophy", "sm") : KIND_MARK[kind] || idx}</button>
-    <div class="stepper"><button type="button" data-step="kg" data-dir="-1" aria-label="Meno peso">${icon("minus")}</button><input data-field="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="Peso serie ${idx} ${esc(ex.name)}" placeholder="kg" value="${esc(v.kg == null ? "" : String(v.kg).replace(".", ","))}"><button type="button" data-step="kg" data-dir="1" aria-label="Più peso">${icon("plus")}</button></div>
-    <div class="stepper"><button type="button" data-step="reps" data-dir="-1" aria-label="Meno ripetizioni">${icon("minus")}</button><input data-field="reps" type="text" inputmode="numeric" autocomplete="off" aria-label="Ripetizioni serie ${idx} ${esc(ex.name)}" placeholder="${esc(String(ex.reps).split(/[–-]/)[0])}" value="${esc(v.reps ?? "")}"><button type="button" data-step="reps" data-dir="1" aria-label="Più ripetizioni">${icon("plus")}</button></div>
+    <div class="stepper"><button type="button" data-step="kg" data-dir="-1" aria-label="Meno peso">${icon("minus")}</button><input data-field="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="${unitsOf(ex).kg === "kg" ? "Peso" : "Peso per manubrio"} serie ${idx} ${esc(ex.name)}" placeholder="${ex.load === "perDumbbell" ? "kg/man." : "kg"}" value="${esc(v.kg == null ? "" : String(v.kg).replace(".", ","))}"><button type="button" data-step="kg" data-dir="1" aria-label="Più peso">${icon("plus")}</button></div>
+    <div class="stepper"><button type="button" data-step="reps" data-dir="-1" aria-label="Meno ripetizioni">${icon("minus")}</button><input data-field="reps" type="text" inputmode="numeric" autocomplete="off" aria-label="Ripetizioni${ex.perSide ? " per lato" : ""} serie ${idx} ${esc(ex.name)}" placeholder="${esc(String(ex.reps).split(/[–-]/)[0])}" value="${esc(v.reps ?? "")}"><button type="button" data-step="reps" data-dir="1" aria-label="Più ripetizioni">${icon("plus")}</button></div>
     <button type="button" class="set-check" data-check aria-pressed="${done ? "true" : "false"}" aria-label="${done ? "Annulla serie" : "Serie fatta"} ${idx}">${icon("check")}</button>
   </div>`;
 }
@@ -356,7 +356,7 @@ function renderActive(session) {
           <button type="button" class="ex-toggle" ${isDone ? `data-toggle-ex="${esc(ex.id)}" aria-expanded="${open}"` : 'tabindex="-1"'}>
             <span class="ex-num">${isDone ? icon("check", "sm") : i + 1}</span>
             <span class="ex-main"><span class="ex-name">${esc(ex.name)}${supersetMark(exs, i)}</span>
-            <span class="ex-meta">${p} × ${esc(ex.reps)} rip. · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
+            <span class="ex-meta">${p} × ${esc(ex.reps)} ${unitsOf(ex).reps}${ex.load === "perDumbbell" ? " · kg di un manubrio" : ""} · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
             <span class="ex-dots" aria-label="${completed} serie su ${p}">${dots}</span></span>
           </button>
           ${video ? `<a href="${esc(video)}" target="_blank" rel="noopener noreferrer" class="icon-link" aria-label="Video esecuzione">${icon("circle-play")}</a>` : ""}
@@ -750,7 +750,7 @@ function openExerciseMenu(exId) {
     `<h2 id="modal-title">${esc(ex.name)}</h2>
     <div class="pick-list">
       ${item("page", "chart-line", "Storia e record")}
-      ${item("plates", "dumbbell", "Dischi da caricare", nextKg(ex.id) ? `${fmtNum(nextKg(ex.id))} kg` : "")}
+      ${ex.load === "perDumbbell" ? "" : item("plates", "dumbbell", "Dischi da caricare", nextKg(ex.id) ? `${fmtNum(nextKg(ex.id))} kg` : "")}
       ${started ? "" : ex.added ? item("skip", "x", "Togli da questa seduta") : `${item("swap", "refresh-cw", "Sostituisci solo oggi", "macchina occupata")}${item("skip", "skip-forward", "Salta oggi")}`}
       ${at > 0 ? item("up", "arrow-up", "Sposta prima") : ""}${at < list.length - 1 ? item("down", "arrow-down", "Sposta dopo") : ""}
     </div>
@@ -758,6 +758,9 @@ function openExerciseMenu(exId) {
       <div class="chips" role="group" aria-label="Recupero">${[null, ...REST_QUICK].map((sec) => `<button type="button" class="chip ${(ex.rest || null) === sec ? "active" : ""}" aria-pressed="${(ex.rest || null) === sec}" data-rest="${sec ?? ""}">${sec ? fmtClock(sec) : `Predefinito ${fmtClock(prefs().restSeconds)}`}</button>`).join("")}</div></div>
     <div class="pick-group"><span class="eyebrow">Passo del peso (+/−)</span>
       <div class="chips" role="group" aria-label="Passo del peso">${[null, ...KG_STEPS].map((kg) => `<button type="button" class="chip ${(ex.step || null) === kg ? "active" : ""}" aria-pressed="${(ex.step || null) === kg}" data-kgstep="${kg ?? ""}">${kg ? `${fmtNum(kg, 2)} kg` : `Predefinito ${fmtNum(prefs().kgStep, 2)} kg`}</button>`).join("")}</div></div>
+    <div class="pick-group"><span class="eyebrow">Come registri le serie</span>
+      <div class="chips" role="group" aria-label="Come registri le serie"><button type="button" class="chip ${ex.load === "perDumbbell" ? "active" : ""}" aria-pressed="${ex.load === "perDumbbell"}" data-unit="load">Kg di un manubrio</button><button type="button" class="chip ${ex.perSide ? "active" : ""}" aria-pressed="${Boolean(ex.perSide)}" data-unit="side">Ripetizioni per lato</button></div>
+      <p class="subtle">Cambia solo come si leggono i numeri: volume e record non vengono raddoppiati.</p></div>
     ${started ? '<p class="subtle">Ha già serie segnate: per saltarlo o sostituirlo togli prima le serie.</p>' : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => {
@@ -765,8 +768,10 @@ function openExerciseMenu(exId) {
       if (m === "close") return true;
       if (m === "page") return openExercisePage(ex.id), false;
       if (m === "plates") return openPlates(nextKg(ex.id) || 20), false;
-      if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined) {
-        const fields = t.dataset.rest !== undefined ? { rest: num(t.dataset.rest) || null } : { step: num(t.dataset.kgstep) || null };
+      if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined || t.dataset.unit) {
+        const fields = t.dataset.unit === "load" ? { load: ex.load === "perDumbbell" ? null : "perDumbbell" }
+          : t.dataset.unit === "side" ? { perSide: ex.perSide ? null : true }
+          : t.dataset.rest !== undefined ? { rest: num(t.dataset.rest) || null } : { step: num(t.dataset.kgstep) || null };
         app.state = patchExercise(app.state, ex.id, fields);
         persistState();
       } else if (m === "skip") {

@@ -78,6 +78,10 @@ class Exercise(Strict):
     notes: Text(500) = ""
     # Superserie (D-078): esercizi vicini della stessa giornata con lo stesso `group`.
     group: Optional[Id] = None
+    # Come leggere le serie registrate (D-091): carico di UN manubrio (None = totale/non indicato) e ripetizioni per
+    # lato. Cambiano solo le etichette: volume e record restano sui numeri registrati, mai raddoppiati.
+    load: Optional[Literal["perDumbbell"]] = None
+    perSide: Optional[bool] = None
 
     @model_validator(mode="after")
     def _not_of_itself(self):
