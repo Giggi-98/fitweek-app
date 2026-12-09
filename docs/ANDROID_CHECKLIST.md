@@ -119,3 +119,20 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 - [ ] Dopo l'apertura dell'app, `scripts/app-logs.sh 20` sul server mostra "Avvio app 1.25.9" con l'id del dispositivo.
 - [ ] Senza rete l'app continua a funzionare; tornata la rete, le voci "→ rete" arrivano al server (Impostazioni → Dati e accesso → Diario dell'app: "Tutto inviato").
 - [ ] Dopo un aggiornamento in background, nel diario compaiono i passi del lavoro nativo (`android-update`: "Scaricata e verificata …").
+
+## 14. Allenamento e assistenza (1.26.3–1.27.5)
+
+Prove che i test e2e non possono fare (simulano appunti, Wake Lock e vibrazione nel browser).
+
+- [ ] **Schermo acceso** (D-079): con una seduta aperta lo schermo non si spegne; con "Schermo acceso durante la seduta" tolto in Impostazioni si spegne come sempre.
+- [ ] **Vibrazione** (D-079): a fine recupero e a ogni serie segnata vibra; spenta nelle preferenze, nessuna vibrazione.
+- [ ] **Superserie** (D-078): due esercizi legati in Palestra → Programma → Modifica; in seduta dopo la serie del primo compare "Superserie: ora …" senza recupero, dopo il secondo parte il recupero. Anche con la serie segnata dall'orologio.
+- [ ] **Copia diagnostica** (D-080): Impostazioni → Dati e accesso → Diario dell'app → "Copia diagnostica" dice "Diagnostica copiata" e il testo si incolla in un'altra app (nella WebView in HTTP gli appunti passano dal campo nascosto). Lo stesso per "Copia il prompt" nell'importazione di un programma.
+- [ ] **Primi passi** (D-080): su un'installazione nuova Palestra mostra i tre modi di cominciare; "Importa" apre l'importazione.
+- [ ] **Calendario** (D-082): in Progressi → Allenamento un giorno colorato apre la seduta; le frecce cambiano mese.
+- [ ] **Uscita** (1.26.12): dopo "Esci" e la riapertura non resta nulla della copia locale (prova automatica in `standalone`, da confermare sul telefono).
+
+### Note / esito della prova
+- Data prova:
+- Versione APK provata:
+- Osservazioni:
