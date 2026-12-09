@@ -43,6 +43,10 @@ misure, account, server) appartiene al file.
    nella giornata diventa un'altra occorrenza (`of`, D-063). Lo stesso contenuto importato di nuovo è riconosciuto
    dall'impronta (`programFile.fingerprint`) e si può importare solo come copia.
 
+5. **Aggiornare il programma in uso** (D-069), dall'anteprima: prima le differenze, poi giornate, esercizi e durata del
+   file sostituiscono quelli del programma in uso. Gli esercizi con lo stesso nome tengono il loro id (storico e
+   record continuano), quelli che escono vanno in archivio, la versione di prima resta tra le versioni.
+
 ## Esportazione
 
 Il programma in uso o uno salvato diventa un file v1: una voce di catalogo per movimento (stesso nome, video e gruppo),

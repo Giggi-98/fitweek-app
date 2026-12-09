@@ -1,14 +1,15 @@
 // Importare ed esportare un programma (F4, D-068): finestra con il file o il testo incollato, kit per la chat
 // (prompt con schema ed esempio dentro), anteprima prima di salvare, esportazione del programma. Le regole stanno
 // in workout/programfile.js; qui solo interfaccia. Un programma importato non diventa mai attivo da solo.
-import { app, newProgramId, persistState } from "../store.js";
+import { app, loadAll, newProgramId, persistState } from "../store.js";
 import { openModal, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { esc, isoDate } from "../util.js";
+import { programNameOf } from "../workout/program.js";
 import { standalone } from "../platform.js";
 import { newExerciseId } from "../workout/exercise.js";
 import { conversionPrompt, FILE_SUFFIX } from "../workout/programformat.js";
-import { fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram } from "../workout/programfile.js";
+import { fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../workout/programfile.js";
 
 const MAX_PROGRAMS = 20; // come AppState.programs in app/schemas.py
 
@@ -110,16 +111,43 @@ function openPreview(r) {
     ${r.limits.length ? `<div class="inline-note">${icon("info")}<div><strong>Non importato: FitWeek non lo gestisce ancora (${r.limits.length})</strong>${issueList(r.limits)}</div></div>` : ""}
     ${days}
     <button type="button" class="btn primary full" data-m="save">${icon("download", "sm")}${twin ? "Importa una copia" : "Importa come nuovo programma"}</button>
+    ${twin?.active ? "" : `<button type="button" class="btn full" data-m="update">${icon("refresh-cw", "sm")}Aggiorna il programma in uso</button>`}
     ${found.length ? `<button type="button" class="btn full" data-m="fix">${icon("notebook-pen", "sm")}Copia i punti per la chat</button>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
       if (t.dataset.m === "fix") return copied("Messaggio")(copyText(fixMessage(found))), false;
+      if (t.dataset.m === "update") return openUpdate(r, prog), false;
       if (t.dataset.m !== "save") return false;
       if ((app.state.programs?.length || 0) >= MAX_PROGRAMS) return toast(`Hai già ${MAX_PROGRAMS} programmi: eliminane uno per importarne un altro`), false;
       app.state = { ...app.state, programs: [...(app.state.programs || []), prog] };
       persistState().then(() => app.render());
       toast(`«${prog.name}» è tra i tuoi programmi: tocca «Usa» quando vuoi iniziarlo`);
+      return true;
+    },
+  );
+}
+
+/** Aggiornare il programma in uso con il file (piano §6.7): prima le differenze, poi la conferma. */
+function openUpdate(r, prog) {
+  const c = updateChanges(app.state, prog);
+  const names = (list) => list.map((e) => esc(e.name)).join(", ");
+  const rows = [["Nuovi", c.added], ["Escono (restano nello storico)", c.gone], ["Cambiano", c.changed]].filter(([, list]) => list.length);
+  const name = programNameOf(app.state);
+  openModal(
+    `<h2 id="modal-title">Aggiorna «${esc(name)}»</h2>
+    <p class="subtle">Giornate, esercizi e durata diventano quelli di «${esc(prog.name)}». Gli esercizi con lo stesso nome continuano il loro storico e i loro record; nome, calendario e settimana in corso restano. La versione di adesso resta tra le versioni del programma: puoi tornarci.</p>
+    ${rows.length ? `<ul class="ex-history issues">${rows.map(([what, list]) => `<li><span>${what} (${list.length})</span><strong>${names(list)}</strong></li>`).join("")}</ul>` : '<p class="subtle">Nessun esercizio cambia.</p>'}
+    ${r.checks.length ? `<p class="subtle">${r.checks.length} punti da verificare restano annotati nel programma.</p>` : ""}
+    <button type="button" class="btn primary full" data-m="apply">${icon("refresh-cw", "sm")}Aggiorna il programma</button>
+    <div class="modal-secondary"><button type="button" data-m="back">Torna all'anteprima</button></div>`,
+    (t) => {
+      if (t.dataset.m === "back") return openPreview(r), false;
+      if (t.dataset.m !== "apply") return false;
+      if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
+      app.state = updateFromFile(app.state, prog, isoDate(), newProgramId);
+      persistState().then(loadAll).then(() => app.render());
+      toast(`«${name}» aggiornato`);
       return true;
     },
   );

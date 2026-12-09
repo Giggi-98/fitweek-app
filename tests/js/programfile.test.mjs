@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validate } from "../../static/js/jsonschema.js";
 import { conversionPrompt, EXAMPLE, SCHEMA } from "../../static/js/workout/programformat.js";
-import { fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram } from "../../static/js/workout/programfile.js";
+import { fingerprint, fixMessage, keepIds, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../../static/js/workout/programfile.js";
 import { muscleOf, plannedSets } from "../../static/js/workout/program.js";
 
 const author = JSON.parse(readFileSync(new URL("./fixtures/author-program.json", import.meta.url), "utf8"));
@@ -129,4 +129,34 @@ test("il prompt per la chat contiene lo schema e l'esempio veri", () => {
   const prompt = conversionPrompt();
   assert.ok(prompt.includes(JSON.stringify(SCHEMA, null, 1)) && prompt.includes(JSON.stringify(EXAMPLE, null, 1)));
   assert.match(prompt, /Non creare, ottimizzare o correggere la scheda/);
+});
+
+test("aggiornare il programma in uso: stesso nome = stesso id (storico intatto), versione di prima salvata, usciti in archivio", () => {
+  const state = {
+    programId: "p1",
+    programName: "Forza",
+    routines: { A: [{ id: "a1", name: "Lat machine", reps: "8–10", sets: [3, 3] }, { id: "a2", name: "Curl", reps: "12", sets: [2, 2] }], B: [{ id: "b1", name: "Squat", reps: "5", sets: [5, 5] }] },
+    dayNames: { A: "Tirata", B: "Gambe" },
+    programWeeks: 2,
+    schedule: { 0: "A", 2: "B" },
+    programRevisions: [],
+    exerciseArchive: [],
+  };
+  const r = read(EXAMPLE);
+  const saved = toSavedProgram(r.file, r.checks, ids, () => "p9", "2026-12-10");
+  const c = updateChanges(state, saved);
+  assert.deepEqual([c.added.map((e) => e.name), c.gone.map((e) => e.name), c.changed.map((e) => e.name)], [["Plank"], ["Curl", "Squat"], ["Lat machine"]]);
+  const out = updateFromFile(state, saved, "2026-12-10", ids);
+  assert.deepEqual(out.routines.A.map((e) => [e.id, e.name, e.sets]), [["a1", "Lat machine", [3, 4]], [saved.routines.A[1].id, "Plank", [2, 2]]]);
+  assert.deepEqual([out.programName, out.dayNames, out.schedule, out.programFile.fingerprint], ["Forza", { A: "Seduta A" }, { 0: "A" }, fingerprint(EXAMPLE)]);
+  assert.deepEqual(out.programRevisions.map((v) => [v.programId, Object.keys(v.routines)]), [["p1", ["A", "B"]]]);
+  assert.deepEqual(out.exerciseArchive.map((e) => e.id).sort(), ["a2", "b1"]);
+});
+
+test("id ripresi: prima nella stessa giornata, poi in un'altra; la seconda presenza punta all'id ripreso", () => {
+  const current = { A: [{ id: "x", name: "Panca" }], B: [{ id: "y", name: "Panca" }, { id: "z", name: "Panca · 2ª", of: "y" }] };
+  const incoming = { A: [{ id: "n1", name: "Rematore" }], B: [{ id: "n2", name: "panca " }, { id: "n3", name: "Panca · 2ª", of: "n2" }, { id: "n4", name: "Panca" }] };
+  const out = keepIds(current, incoming);
+  assert.deepEqual(out.B.map((e) => [e.id, e.of ?? null]), [["y", null], ["z", "y"], ["x", null]]);
+  assert.equal(out.A[0].id, "n1");
 });

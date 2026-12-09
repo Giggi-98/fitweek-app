@@ -3,7 +3,7 @@
 // convertirlo in un programma salvato (mai attivo) e convertire un programma in file.
 import { validate } from "../jsonschema.js";
 import { dayLabel, weeksOf } from "../constants.js";
-import { muscleOf, plannedSets } from "./program.js";
+import { muscleOf, norm, plannedSets, restoreRevision, revisionChanges } from "./program.js";
 import { FORMAT, MAX_FILE_CHARS, SCHEMA, SCHEMA_VERSION } from "./programformat.js";
 
 const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // 20 giornate, come `days.maxItems` e `routines` in app/schemas.py
@@ -192,6 +192,38 @@ export function toSavedProgram(file, checks, newId, newProgramId, today) {
 export function sameImport(state, fp) {
   if (state.programFile?.fingerprint === fp) return { id: state.programId, name: state.programName, active: true };
   return (state.programs || []).find((p) => p.programFile?.fingerprint === fp) || null;
+}
+
+// ---- aggiornare il programma in uso da un file (piano §6.7) ----
+/** Un esercizio del file con lo stesso nome di uno del programma in uso ne prende l'id, così storico, record e
+ *  collegamenti continuano: prima nella stessa giornata, poi in un'altra. `of` segue gli id ripresi. */
+export function keepIds(current, routines) {
+  const free = Object.entries(current).flatMap(([r, list]) => list.map((e) => ({ r, e })));
+  const take = (r, name) => {
+    const i = [free.findIndex((x) => x.r === r && norm(x.e.name) === norm(name)), free.findIndex((x) => norm(x.e.name) === norm(name))].find((k) => k >= 0);
+    return i == null ? null : free.splice(i, 1)[0].e.id;
+  };
+  const ids = new Map();
+  const out = Object.fromEntries(Object.entries(routines).map(([r, list]) => [r, list.map((ex) => {
+    const id = take(r, ex.name) ?? ex.id;
+    ids.set(ex.id, id);
+    return { ...ex, id };
+  })]));
+  for (const list of Object.values(out)) for (const ex of list) if (ex.of) ex.of = ids.get(ex.of) ?? ex.of;
+  return out;
+}
+
+/** Il programma in uso con giornate, esercizi e durata del file. La versione di prima resta tra le versioni
+ *  (D-064), gli esercizi che escono vanno in archivio, nome, calendario e settimana in corso restano. */
+export function updateFromFile(state, saved, today, newId) {
+  const next = { routines: keepIds(state.routines, saved.routines), dayNames: saved.dayNames, programWeeks: saved.programWeeks };
+  return { ...restoreRevision(state, next, today, newId), programFile: saved.programFile };
+}
+
+/** Cosa cambia aggiornando il programma in uso: esercizi nuovi, che escono e che cambiano. */
+export function updateChanges(state, saved) {
+  const c = revisionChanges(state, { routines: keepIds(state.routines, saved.routines) });
+  return { added: c.back, gone: c.gone, changed: c.changed };
 }
 
 // ---- dal programma al file ----

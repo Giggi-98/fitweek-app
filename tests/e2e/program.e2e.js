@@ -284,6 +284,33 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       JSON.stringify(again.errors || exported.program.days[0]));
   }
 
+  // D-069: aggiornare il programma in uso da un file: differenze prima, stesso id per lo stesso nome, versione di prima
+  {
+    const before = (await api('/api/state')).data;
+    const file = (await page.evaluate(() => import('/static/js/workout/programfile.js').then(async (m) => m.toProgramFile({ ...(await (await fetch('/api/state')).json()).data, name: 'Esempio v2' }))));
+    file.program.days[0].exercises[0].prescriptions = [{ weeks: [1, 2], setGroups: [{ count: 5, kind: 'normal', target: { type: 'reps', min: 6, max: 8 }, restSeconds: 90, load: null }] }];
+    file.catalog.find((c) => c.name === 'Plank').name = 'Plank laterale';
+    await page.click('[data-program-import]');
+    await page.fill('#program-text', JSON.stringify(file));
+    await page.click('#modal-body [data-m=read]');
+    await page.waitForSelector('#modal-body [data-m=update]');
+    await page.click('#modal-body [data-m=update]');
+    await page.waitForSelector('#modal-body [data-m=apply]');
+    const diff = await page.textContent('#modal-body');
+    await page.screenshot({ path: `${SHOTS}/program-import-update.png` });
+    await page.click('#modal-body [data-m=apply]');
+    await closed();
+    await saved();
+    const after = (await api('/api/state')).data;
+    const lat = before.routines.A[0];
+    check('Aggiorna da file (D-069): differenze mostrate prima di confermare',
+      /Nuovi \(1\)\s*Plank laterale/.test(diff) && /Escono \(restano nello storico\) \(1\)\s*Plank(?! laterale)/.test(diff) && /Cambiano \(1\)\s*Lat machine/.test(diff), diff.slice(0, 400));
+    check('Aggiorna da file: stesso nome = stesso id, nome e programma attivo restano, versione di prima e archivio',
+      after.routines.A[0].id === lat.id && after.routines.A[0].sets.join() === '5,5' && after.routines.A[0].rest === 90 && after.programName === before.programName && after.programId === before.programId &&
+      after.programRevisions.some((r) => r.programId === before.programId && JSON.stringify(r.routines) === JSON.stringify(before.routines)) && after.exerciseArchive.some((e) => e.id === before.routines.A[1].id),
+      JSON.stringify(after.routines.A.map((e) => [e.id, e.name, e.sets])));
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));

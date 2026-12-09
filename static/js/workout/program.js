@@ -216,7 +216,7 @@ export function linkedSessions(state, sessions) {
   return out;
 }
 
-const norm = (name) => name.trim().toLowerCase().replace(/\s+/g, " ");
+export const norm = (name) => name.trim().toLowerCase().replace(/\s+/g, " ");
 /** Un esercizio che hai già, con lo stesso nome (senza badare a maiuscole e spazi). */
 export const sameName = (state, name) => library(state).find((e) => norm(e.name) === norm(name)) || null;
 

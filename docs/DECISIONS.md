@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-069 — Aggiornare il programma in uso da un file · Implementata (1.26.1, 2026-12-09, secondo incremento di F4)
+
+**Contesto**: piano §6.7: "Aggiorna programma esistente" è un percorso distinto dall'importazione, con confronto delle differenze e nuova revisione; importare non sovrascrive mai da solo.
+**Decisione**: nell'anteprima di un file, "Aggiorna il programma in uso" apre le differenze (esercizi nuovi, che escono, che cambiano: `updateChanges`) e solo dopo la conferma `updateFromFile` sostituisce giornate, esercizi e durata del programma in uso. Un esercizio del file con lo stesso nome (senza maiuscole e spazi doppi) di uno del programma prende il suo id, prima nella stessa giornata e poi in un'altra (`keepIds`): storico, record, note e collegamenti continuano; `of` segue gli id ripresi. Riusa `restoreRevision` (D-064): la versione di prima resta tra le versioni, gli esercizi che escono vanno in archivio, il calendario perde solo le giornate che non esistono più. Nome del programma, calendario, inizio e settimana in corso restano; `programFile` diventa quello del file. Non durante una seduta.
+**Limiti**: solo il programma in uso (uno salvato si attiva prima); un esercizio rinominato nel file conta come nuovo (lo storico si può unire con "storico collegato", D-062).
+**Verifica**: JS (differenze, stesso id, versione di prima, archivio, calendario; priorità alla stessa giornata e `of` che segue), e2e `program` (differenze mostrate prima della conferma, stesso id sul server, nome e programma attivo invariati, versione di prima e archivio).
+
 ## D-068 — Formato `fitweek.program` v1, importazione ed esportazione · Implementata (1.26.0, 2026-12-09, primo incremento di F4)
 
 **Contesto**: piano §6: importare una scheda (anche da PDF convertito con una chat esterna scelta dall'utente) con anteprima, ed esportare i programmi, con un solo contratto di dati verificato dall'importatore.
