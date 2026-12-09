@@ -1,5 +1,5 @@
 // Schermata allenamento: avvio seduta, registrazione serie con un tocco, recupero, riepilogo.
-import { CARDIO_MIN, cardioBpm, dayLabel, firstRoutine, sessionLabel, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
+import { CARDIO_MIN, FREE_ROUTINE, cardioBpm, dayLabel, firstRoutine, sessionLabel, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
@@ -222,6 +222,7 @@ function renderStart() {
   ${t.paused ? `<div class="inline-note">${icon("info")}<div>Programma in pausa: le settimane non avanzano. Puoi comunque fare una seduta; per riprendere vai in Impostazioni → Programma.</div></div>` : ""}
   ${t.program_over ? programEndNote(t) : ""}
   ${missedNote(t)}
+  <div class="field-row free-start"><p class="subtle">Oggi senza programma? Scegli tu gli esercizi, uno alla volta.</p><button type="button" class="btn" data-start-free>${icon("dumbbell", "sm")}Allenamento libero</button></div>
   ${!t.routine && !ui.routine && !t.paused ? `<div class="inline-note">${icon("info")}<div>Oggi è giorno di riposo: puoi comunque recuperare una seduta saltata.</div></div>` : ""}
   <div class="train-bar">
     ${choices(Object.keys(app.state.routines).map((r) => [r, dayLabel(app.state, r), null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine")}
@@ -687,7 +688,7 @@ function useToday(picked, isNew, change) {
 function addToday() {
   const s = active();
   openPicker({
-    title: "Aggiungi a questa seduta", hint: "Solo per oggi: la scheda non cambia.", exclude: exercisesOf(s).map((e) => e.id),
+    title: "Aggiungi a questa seduta", hint: s.routine === FREE_ROUTINE ? "Allenamento libero: il programma non cambia." : "Solo per oggi: la scheda non cambia.", exclude: exercisesOf(s).map((e) => e.id),
     onPick: (picked, isNew) => useToday(picked, isNew, (plan) => plan.added.push(picked.id)),
   });
 }
@@ -850,6 +851,12 @@ export async function onClick(t) {
     const routine = startRoutine();
     startSession(routine, ui.week || app.today.program_week);
     return true;
+  }
+  if (t.matches("[data-start-free]")) {
+    startSession(FREE_ROUTINE, app.today.program_week);
+    app.render();
+    addToday();
+    return false;
   }
   if (t.dataset.pickRoutine) return (ui.routine = t.dataset.pickRoutine), true;
   if (t.dataset.missedDo) return (ui.routine = t.dataset.missedDo), true;

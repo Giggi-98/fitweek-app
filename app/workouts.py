@@ -124,10 +124,13 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             if paused:  # D-056: in pausa non si propone nessuna giornata
                 routine = None
             elif state.get("rotation"):  # D-054: la giornata non dipende dal giorno della settimana
-                last = c.execute("SELECT routine FROM workout_sessions WHERE status='done'"
-                                 " ORDER BY date DESC, created_at DESC LIMIT 1").fetchone()
-                routine = done_today[0]["routine"] if done_today else domain.next_in_rotation(
-                    list(state["routines"]), last["routine"] if last else None)
+                # Contano solo le sedute delle giornate del programma: non le eliminate né le libere (D-071).
+                order = list(state["routines"])
+                last = c.execute(f"SELECT routine FROM workout_sessions WHERE status='done' AND deleted_at IS NULL"
+                                 f" AND routine IN ({','.join('?' * len(order))}) ORDER BY date DESC, created_at DESC LIMIT 1",
+                                 order).fetchone() if order else None
+                ours = [x for x in done_today if x["routine"] in order]
+                routine = ours[0]["routine"] if ours else domain.next_in_rotation(order, last["routine"] if last else None)
             else:
                 routine = domain.routine_for(d, domain.schedule_of(state))
         return {

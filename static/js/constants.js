@@ -9,7 +9,7 @@ export const scheduleOf = (state) =>
 /** Rotazione libera (D-054), come app/domain.py next_in_rotation: la giornata dopo l'ultima seduta fatta, nell'ordine
  *  della scheda; all'inizio la prima. `sessions` dalla più recente, come le restituisce il server. */
 export function nextInRotation(order, sessions) {
-  const last = sessions.find((s) => s.status === "done")?.routine;
+  const last = sessions.find((s) => s.status === "done" && order.includes(s.routine))?.routine; // non le libere (D-071)
   return order.length ? order[(order.indexOf(last) + 1) % order.length] : null;
 }
 /** Giornata proposta per ogni giorno della settimana: dal calendario, o la stessa per tutti in rotazione. */
@@ -27,7 +27,10 @@ export const isAuthorProgram = (state) => state?.authorProgram !== false;
 /** Focus e cardio della giornata: esistono solo nella scheda dell'autore. */
 export const routineInfo = (state, r) => (isAuthorProgram(state) ? ROUTINES[r] || null : null);
 /** Nome della giornata scelto dall'utente (D-059), altrimenti "Giorno A". */
-export const dayLabel = (state, r) => state?.dayNames?.[r] || `Giorno ${r}`;
+// Allenamento libero (D-071): una seduta senza giornata del programma; le chiavi delle giornate sono lettere, quindi
+// non può coincidere. Non conta nella rotazione (`nextInRotation`, `/today` in app/workouts.py).
+export const FREE_ROUTINE = "libero";
+export const dayLabel = (state, r) => (r === FREE_ROUTINE ? "Allenamento libero" : state?.dayNames?.[r] || `Giorno ${r}`);
 /** Nome della giornata di una seduta: quello fissato all'avvio (D-061), altrimenti quello di oggi nel programma. */
 export const sessionLabel = (state, s) => s?.plan?.day || dayLabel(state, s?.routine);
 export const firstRoutine = (state) => Object.keys(state?.routines || {})[0] || null;

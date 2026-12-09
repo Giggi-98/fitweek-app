@@ -125,6 +125,7 @@ test("rotazione: ogni giorno la giornata dopo l'ultima fatta, come il server (D-
   assert.equal(nextInRotation(["A", "B", "C"], sessions), "C");
   assert.equal(nextInRotation(["A", "B", "C"], []), "A");
   assert.equal(nextInRotation(["A", "B"], [{ status: "done", routine: "Z" }]), "A");
+  assert.equal(nextInRotation(["A", "B", "C"], [{ status: "done", routine: "libero" }, ...sessions]), "C", "una seduta libera non sposta la rotazione (D-071)");
   const plan = dayPlan({ rotation: true, routines: { A: [], B: [], C: [] } }, sessions);
   assert.deepEqual(Object.values(plan), Array(7).fill("C"));
   assert.deepEqual(dayPlan({ routines: { A: [] } }, sessions), DEFAULT_SCHEDULE);

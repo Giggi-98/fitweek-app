@@ -369,3 +369,22 @@ def test_imported_program_keeps_its_file_info_and_the_author_fixture_matches_the
     assert s["data"]["programs"][0]["programFile"] == info and s["data"]["programFile"] == info
     s["data"]["programFile"] = {**info, "fingerprint": "nonesadecimale!!"}
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_rotation_ignores_deleted_sessions_and_sessions_outside_the_program(auth_client):
+    """Rotazione (D-054): una seduta eliminata non conta più; una seduta libera (giornata fuori dal programma,
+    D-071) non sposta la rotazione e non diventa la giornata di oggi."""
+    from datetime import date, timedelta
+    s = auth_client.get("/api/state").json()
+    s["data"].update(rotation=True, routines={"A": [], "B": [], "C": []})
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    for sid, routine, d in [("s-a", "A", day(3)), ("s-b", "B", day(2)), ("s-free", "libero", day(1))]:
+        new_session(auth_client, sid, routine, d=d)
+        auth_client.patch(f"/api/v1/workout-sessions/{sid}", json={"status": "done"})
+    assert auth_client.get("/api/v1/today").json()["routine"] == "C", "la seduta libera di ieri non conta"
+    assert auth_client.delete("/api/v1/workout-sessions/s-b").status_code == 200
+    assert auth_client.get("/api/v1/today").json()["routine"] == "B", "B eliminata: la prossima è quella dopo A"
+    new_session(auth_client, "s-free2", "libero", d=date.today().isoformat())
+    auth_client.patch("/api/v1/workout-sessions/s-free2", json={"status": "done"})
+    assert auth_client.get("/api/v1/today").json()["routine"] == "B", "libera oggi: oggi resta la giornata del programma"

@@ -326,6 +326,33 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       csv.split('\n').slice(0, 3).join(' | '));
   }
 
+  // D-071: allenamento libero: nessuna giornata del programma, esercizi scelti al momento, la rotazione non si sposta
+  {
+    const todayBefore = (await api('/api/v1/today')).routine;
+    await page.click('.bottom-nav [data-view=training]');
+    await page.click('[data-start-free]');
+    await page.waitForSelector('#modal [data-pick]');
+    const pickId = await page.getAttribute('#modal [data-pick]', 'data-pick');
+    await page.click(`#modal [data-pick="${pickId}"]`);
+    await closed();
+    const row = page.locator(`[id="ex-${pickId}"] .set-row`).first();
+    await row.locator('[data-field=kg]').fill('30');
+    await row.locator('[data-field=reps]').fill('10');
+    await row.locator('[data-check]').click();
+    await saved();
+    const head = await page.textContent('#content');
+    await page.screenshot({ path: `${SHOTS}/program-free.png` });
+    await page.click('[data-finish]');
+    await page.waitForSelector('.hero.finish');
+    await page.click('[data-close-summary]');
+    await saved();
+    const free = (await api('/api/v1/workout-sessions?limit=5')).items.find((x) => x.routine === 'libero');
+    check('Allenamento libero (D-071): seduta senza giornata, esercizio scelto, serie registrata e conclusa',
+      /Allenamento libero/.test(head) && free?.status === 'done' && free.plan.day === 'Allenamento libero' && free.sets.some((x) => x.exercise_id === pickId && x.kg === 30 && x.completed),
+      JSON.stringify(free && { status: free.status, plan: free.plan, sets: free.sets }));
+    check('Allenamento libero: la giornata proposta oggi non cambia', (await api('/api/v1/today')).routine === todayBefore, todayBefore);
+  }
+
   check('nessun errore JS', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(out.join('\n'));
