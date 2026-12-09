@@ -313,3 +313,15 @@ def test_exercise_links_are_kept_and_never_point_to_themselves(auth_client):
     assert s["data"]["exerciseLinks"] == {"x-old": "a1"}
     s["data"]["exerciseLinks"] = {"a1": "a1"}
     assert auth_client.put("/api/state", json=s).status_code == 422
+
+
+def test_exercise_can_repeat_in_a_day_but_not_be_of_itself(auth_client):
+    """D-063: un'altra occorrenza dello stesso movimento ha un id suo e `of`; `of` uguale all'id è rifiutato."""
+    s = auth_client.get("/api/state").json()
+    first = {"id": "x-bench", "name": "Panca piana", "reps": "6", "sets": [4], "video": ""}
+    s["data"]["routines"]["A"] = [first, {**first, "id": "x-again", "of": "x-bench", "name": "Panca piana · 2ª"}]
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["routines"]["A"][-1]["of"] == first["id"]
+    s["data"]["routines"]["A"][-1]["of"] = "x-again"
+    assert auth_client.put("/api/state", json=s).status_code == 422

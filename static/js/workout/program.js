@@ -89,6 +89,15 @@ export function moveExercise(state, routine, id, dir) {
 /** Riporta la giornata a quella del PDF; gli esercizi aggiunti dall'utente restano in archivio. */
 export const restoreRoutine = (state, routine, original) => withRoutine(state, routine, original.map((e) => ({ ...e })));
 
+/** Lo stesso movimento un'altra volta nella giornata (piano §5.1, D-063): copia di `ex` con un id suo, così
+ *  serie, "ultima volta" e record restano separati; `of` dice di quale esercizio è un'altra occorrenza. */
+export function repeatExercise(state, routine, ex, id) {
+  const of = ex.of || ex.id;
+  const n = (state.routines[routine] || []).filter((e) => (e.of || e.id) === of).length + 1;
+  const base = findExercise(state, of)?.name || ex.name;
+  return { ...ex, id, of, muscle: muscleOf(ex), name: `${base.slice(0, 112)} · ${n}ª` };
+}
+
 /** Serie previste per la settimana (oltre l'ultima colonna vale l'ultima). */
 export const plannedSets = (ex, week) => Number(ex.sets[Math.min(Math.max(week, 1), ex.sets.length) - 1]) || 0;
 

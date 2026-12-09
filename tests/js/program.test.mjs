@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findExercise, library, moveExercise, muscleOf, removeExercise, replaceExercise, restoreRoutine, routineChanges, saveExercise, sessionExercises } from "../../static/js/workout/program.js";
+import { findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRoutine, routineChanges, saveExercise, sessionExercises } from "../../static/js/workout/program.js";
 
 const ex = (id, name, extra = {}) => ({ id, name, reps: "8–10", sets: [3, 3, 4], video: "", ...extra });
 const ORIGINAL = [ex("a1", "Lat machine"), ex("a2", "Face pull"), ex("a3", "Military press")];
@@ -125,4 +125,16 @@ test("storico collegato: le serie di prima contano per l'esercizio di adesso, se
   assert.deepEqual(unlinkExercise(linked, "old").exerciseLinks, {});
   assert.equal(sameName(base, "  panca   PIANA ").id, "new");
   assert.equal(sameName(base, "Squat"), null);
+});
+
+test("lo stesso movimento due volte nella giornata: id proprio, serie separate, riferimento al movimento (D-063)", () => {
+  let s = state();
+  const again = repeatExercise(s, "A", s.routines.A[0], "x-a1b");
+  assert.deepEqual([again.id, again.of, again.name, again.muscle], ["x-a1b", "a1", "Lat machine · 2ª", "Dorsali"]);
+  s = saveExercise(s, "A", again);
+  const third = repeatExercise(s, "A", again, "x-a1c"); // ripetere una ripetizione resta lo stesso movimento
+  assert.deepEqual([third.of, third.name], ["a1", "Lat machine · 3ª"]);
+  s = saveExercise(s, "A", { ...third, sets: [1, 1, 1] });
+  const today = sessionExercises(s, "A", 1, {}, ["a1", "x-a1b"]);
+  assert.deepEqual(today.map((e) => [e.id, e.planned]), [["a1", 3], ["a2", 3], ["a3", 3], ["x-a1b", 3], ["x-a1c", 1]]);
 });

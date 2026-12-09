@@ -63,7 +63,7 @@ export function openExercisePage(id, routine = null) {
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
     openModal(
       `<h2 id="modal-title">${esc(ex.name)}</h2>
-      <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
+      <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", ex.of ? `un'altra volta di ${exerciseName(ex.of)}` : "", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
       ${hist.length
         ? `<div class="metrics three">
             ${tile("Carico massimo", `${fmtNum(best((h) => h.top.kg))}<small> kg</small>`, `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`)}
@@ -129,7 +129,7 @@ export function openExerciseEditor(routine, ex) {
   const option = (value, label, selected) => `<option value="${esc(value)}" ${selected ? "selected" : ""}>${esc(label)}</option>`;
   openModal(
     `<h2 id="modal-title">${inRoutine ? "Modifica esercizio" : "Nuovo esercizio"}</h2>
-    <p class="subtle">${esc(dayLabel(app.state, routine))}. Vale dalle prossime sedute: quelle già fatte non cambiano.</p>
+    <p class="subtle">${esc(dayLabel(app.state, routine))}. Vale dalle prossime sedute: quelle già fatte non cambiano.${ex.of ? ` Un'altra volta di ${esc(exerciseName(ex.of))}: serie e storico restano separati.` : ""}</p>
     ${field("xe-name", "Nome", `<input id="xe-name" maxlength="120" value="${esc(ex.name)}">`)}
     <div class="form-grid two">
       ${field("xe-reps", "Ripetizioni", `<input id="xe-reps" maxlength="20" value="${esc(ex.reps)}" placeholder="es. 8–10">`)}
@@ -184,10 +184,13 @@ export function openExerciseEditor(routine, ex) {
 }
 
 // ---- scelta di un esercizio ------------------------------------------------------------------
+export const newExerciseId = () => `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`;
+
 /** Elenco degli esercizi disponibili (altre giornate e archivio) più "crea nuovo".
  *  @param onPick (esercizio, isNew) → chiamata alla scelta; con isNew l'esercizio non è ancora nello stato.
- *                Restituisce true se ha aperto un'altra finestra (questa non va chiusa). */
-export function openPicker({ title, hint = "", exclude = [], onPick, existingOnly = false }) {
+ *                Restituisce true se ha aperto un'altra finestra (questa non va chiusa).
+ *  @param again esercizi già nella giornata da proporre un'altra volta (D-063), con `onAgain(esercizio)` */
+export function openPicker({ title, hint = "", exclude = [], onPick, existingOnly = false, again = [], onAgain = null }) {
   const items = library(app.state, exclude);
   const where = (e) => (routinesOf(e.id).length ? routinesOf(e.id).map((d) => dayLabel(app.state, d)).join(", ") : "già usato");
   openModal(
@@ -195,17 +198,23 @@ export function openPicker({ title, hint = "", exclude = [], onPick, existingOnl
     ${hint ? `<p class="subtle">${esc(hint)}</p>` : ""}
     ${existingOnly ? "" : `<div class="new-ex"><input id="xp-name" maxlength="120" placeholder="Nuovo esercizio: scrivi il nome" aria-label="Nome del nuovo esercizio"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>`}
     ${items.length ? `<div class="pick-group"><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    ${again.length ? `<div class="pick-group"><span class="eyebrow">Un'altra volta nella giornata</span><div class="pick-list">${again.map((e) => `<button type="button" class="pick" data-again="${esc(e.id)}"><span>${esc(e.name)}</span><small>serie e storico separati</small></button>`).join("")}</div></div>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
       if (t.dataset.pick) return !onPick({ ...items.find((e) => e.id === t.dataset.pick) }, false);
+      if (t.dataset.again) return !onAgain(again.find((e) => e.id === t.dataset.again));
       if (t.dataset.m !== "new") return false;
       const name = $("#xp-name").value.trim();
       if (!name) return toast("Scrivi il nome dell'esercizio"), false;
       const twin = sameName(app.state, name); // D-062: stesso nome di un esercizio che hai già
-      if (twin && exclude.includes(twin.id)) return toast(`${twin.name} c'è già`), false;
+      if (twin && exclude.includes(twin.id)) {
+        const same = again.find((e) => e.id === twin.id);
+        if (same && confirm(`${twin.name} c'è già in questa giornata.\n\nOK: aggiungilo un'altra volta, con serie e storico separati.`)) return !onAgain(same);
+        return toast(`${twin.name} c'è già`), false;
+      }
       if (twin && confirm(`Hai già «${twin.name}», con il suo storico.\n\nOK: usa quello (lo storico resta unito).\nAnnulla: crea un esercizio nuovo, con uno storico separato.`)) return !onPick({ ...twin }, false);
-      return !onPick({ id: `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`, name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
+      return !onPick({ id: newExerciseId(), name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
     },
   );
 }

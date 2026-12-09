@@ -10,11 +10,11 @@ import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid 
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
 import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSessions, exerciseSummary, isWork, repRange, setRecords, setTarget } from "../workout/calc.js";
-import { openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
+import { newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
-import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, findExercise, moveExercise, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -756,6 +756,7 @@ function editProgram(t) {
       title: `Aggiungi a ${dayLabel(app.state, routine)}`, exclude: list.map((e) => e.id),
       // sempre dall'editor: serie, ripetizioni e recupero si confermano prima di entrare in scheda
       onPick: (picked) => (openExerciseEditor(routine, picked), true),
+      again: list, onAgain: (ex) => (openExerciseEditor(routine, repeatExercise(app.state, routine, ex, newExerciseId())), true),
     });
     return false;
   }

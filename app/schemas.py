@@ -68,6 +68,15 @@ class Exercise(Strict):
     # Scelti dall'utente nell'editor della scheda (1.13); assenti negli esercizi del PDF mai modificati.
     rest: Optional[int] = Field(default=None, ge=15, le=600)  # recupero in secondi; None = quello predefinito
     muscle: Text(30) = ""
+    # Seconda occorrenza dello stesso movimento nella giornata (F3.11, D-063): id dell'esercizio che ripete.
+    # Ha un id suo, quindi serie e storico restano separati.
+    of: Optional[Id] = None
+
+    @model_validator(mode="after")
+    def _not_of_itself(self):
+        if self.of == self.id:
+            raise ValueError("Un esercizio non può essere un'altra occorrenza di sé stesso")
+        return self
 
 
 class WorkoutSet(Strict):

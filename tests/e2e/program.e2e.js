@@ -97,7 +97,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await saved();
   st = await state();
   const pdf = (await api('/api/v1/program/original')).routines.A;
-  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
+  check('ripristino: Giorno A identico alla scheda del PDF', JSON.stringify(st.routines.A.map(({ rest, muscle, of, ...e }) => e)) === JSON.stringify(pdf) && st.exerciseArchive.some((e) => e.name === 'Alzate laterali'));
   check('ripristino: sparisce l\'avviso di scheda modificata', !/diversa da quella del PDF/.test(await page.textContent('#program-panel')));
   await page.click('[data-edit-program]');
 
@@ -201,9 +201,20 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-edit-program]');
     await page.click('[data-add-ex]');
     await page.fill('#xp-name', `  ${a1.name.toUpperCase()} `);
-    await page.click('#modal-body [data-m=new]');
-    await page.locator('#toast', { hasText: "c'è già" }).waitFor();
-    check('Stesso nome: un esercizio già nella giornata non viene creato una seconda volta', (await api('/api/state')).data.routines.A.filter((e) => e.name === a1.name).length === 1);
+    await page.click('#modal-body [data-m=new]'); // il nome c'è già nella giornata: la conferma (accettata) propone un'altra volta
+    await page.waitForSelector('#xe-name');
+    const editorText = await page.textContent('#modal-body');
+    await page.click('#modal-body [data-m=save]');
+    await saved();
+    const dayA = (await api('/api/state')).data.routines.A;
+    const again = dayA.find((e) => e.of === 'a1');
+    check('Un\'altra volta nella giornata (D-063): id proprio, stesso movimento, nessun doppione dell\'originale',
+      again && again.id !== 'a1' && again.name === `${a1.name} · 2ª` && dayA.filter((e) => e.name === a1.name).length === 1 && /serie e storico restano separati/.test(editorText),
+      JSON.stringify(again));
+    await page.click(`#program-panel [data-ex-page="${again.id}"]`);
+    const againPage = await page.textContent('#modal-body');
+    await page.screenshot({ path: `${SHOTS}/program-again.png` });
+    check('Un\'altra volta: storico separato da quello dell\'originale', /Ancora nessuna serie registrata/.test(againPage) && /un'altra volta di/.test(againPage), againPage.slice(0, 200));
     await page.click('#modal-body [data-m=close]');
   }
 
