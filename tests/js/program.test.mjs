@@ -223,3 +223,16 @@ test("superserie: legare e slegare con il successivo, fila di vicini, nessun gru
   assert.equal(supersetNext(exs, [set("a", 3)], "a", 3), null, "b ha solo 2 serie: dopo a3 recupero");
   assert.equal(supersetNext(exs, [set("c", 1)], "c", 1), null, "fuori da una superserie: recupero");
 });
+
+test("giornata duplicata: stessi esercizi e id, nome con (copia), la giornata d'origine non cambia (D-083)", async () => {
+  const { duplicateDay } = await import("../../static/js/workout/program.js");
+  const st = { routines: { A: [{ id: "a1", name: "Panca", reps: "8", sets: [3, 4], group: "g" }, { id: "a2", name: "Rematore", reps: "10", sets: [3, 3], group: "g" }] }, dayNames: { A: "Spinta" }, exerciseArchive: [] };
+  const r = duplicateDay(st, "A");
+  assert.equal(r.key, "B");
+  assert.deepEqual(r.state.routines.B, st.routines.A);
+  assert.notEqual(r.state.routines.B[0].sets, st.routines.A[0].sets, "serie copiate, non condivise");
+  assert.equal(r.state.dayNames.B, "Spinta (copia)");
+  assert.deepEqual(r.state.routines.A, st.routines.A);
+  const full = { routines: Object.fromEntries([..."ABCDEFGHIJKLMNOPQRST"].map((k) => [k, []])) };
+  assert.equal(duplicateDay(full, "A"), null);
+});

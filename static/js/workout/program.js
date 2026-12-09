@@ -54,6 +54,17 @@ export const DAY_KEYS = "ABCDEFGHIJKLMNOPQRST"; // 20 giornate, come `days.maxIt
 /** Prima lettera libera per una giornata nuova, o null se ce ne sono già 20. */
 export const freeDayKey = (state) => [...DAY_KEYS].find((k) => !state.routines[k]) || null;
 
+/** Copia di una giornata in una giornata nuova (piano §7.7, D-083): stessi esercizi (stesso id: lo storico è
+ *  unico), stesse serie, superserie e istruzioni; nome "… (copia)". @returns {{state, key}} o null se ci sono già
+ *  20 giornate. */
+export function duplicateDay(state, routine) {
+  const key = freeDayKey(state);
+  if (!key) return null;
+  const list = (state.routines[routine] || []).map((e) => ({ ...e, sets: [...e.sets] }));
+  const named = withRoutine(state, key, list);
+  return { state: { ...named, dayNames: { ...(state.dayNames || {}), [key]: `${dayLabel(state, routine)} (copia)`.slice(0, 40) } }, key };
+}
+
 /** Una seduta (di solito l'allenamento libero) diventa una giornata nuova del programma (piano §7.1, D-077): gli
  *  esercizi nell'ordine della seduta, con le serie fatte (confermate, senza riscaldamento) uguali in ogni settimana.
  *  Gli esercizi restano gli stessi (stesso id): lo storico continua. @returns {{state, key}} o null. */

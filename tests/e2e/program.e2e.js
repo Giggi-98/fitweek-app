@@ -453,6 +453,24 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.reload();
   }
 
+  // D-083: duplicare una giornata (stessi esercizi, stesso id, nome con "(copia)")
+  {
+    await page.click('.bottom-nav [data-view=training]');
+    await page.click('[data-pick-routine=A]');
+    await page.click('[data-edit-program]');
+    const before = (await api('/api/state')).data;
+    await page.click('[data-copy-day]');
+    const after = await serverState((x) => Object.keys(x.routines).length > Object.keys(before.routines).length);
+    const key = Object.keys(after.routines).find((k) => !before.routines[k]);
+    const shown = await page.locator('[data-pick-routine].active, [data-pick-routine][aria-checked=true]').first().textContent().catch(() => '');
+    check('Giornata duplicata (D-083): stessi esercizi con lo stesso id, nome "(copia)", è quella mostrata',
+      key && JSON.stringify(after.routines[key].map((e) => e.id)) === JSON.stringify(before.routines.A.map((e) => e.id)) && /\(copia\)/.test(after.dayNames?.[key] || '') && /\(copia\)/.test(shown),
+      JSON.stringify({ key, names: after.dayNames, shown }));
+    await page.click('[data-edit-program]');
+    await api('/api/state').then(async (x) => { delete x.data.routines[key]; delete x.data.dayNames[key]; await api('/api/state', 'PUT', x); });
+    await page.reload();
+  }
+
   // §7.6: confronto tra le ultime 4 settimane e le 4 prima, in tabella (le sedute di prova di ottobre sono più vecchie)
   {
     await page.click('.bottom-nav [data-view=progress]');

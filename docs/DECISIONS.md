@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-083 — Duplicare una giornata · Implementata (1.27.3, 2026-12-09, F3)
+
+**Contesto**: piano §7.7 (copia di giornate, come Boostcamp) e punto rimasto di F3 ("copia di una giornata").
+**Decisione**: nell'editor della giornata, "Duplica <giornata>" crea la prima giornata libera con gli stessi esercizi (stesso id: lo storico resta unico, come quando il selettore riusa un esercizio), le stesse serie per settimana, superserie e istruzioni, e il nome "<giornata> (copia)"; poi la mostra. Regola pura `duplicateDay` in `program.js`. Con il calendario la copia non ha ancora un giorno della settimana.
+**Limiti**: non si copiano settimane; per avere storici separati serve sostituire l'esercizio nella copia con uno nuovo.
+**Verifica**: JS (stessi id, serie copiate e non condivise, nome, origine intatta, 20 giornate), e2e `program` (pulsante, server, giornata mostrata).
+
 ## D-082 — Calendario delle sedute · Implementata (1.27.2, 2026-12-09, completamento di F5)
 
 **Contesto**: piano §7.6, prima voce: "calendario delle sedute, durata, esercizi e note". Progressi aveva la tabella della costanza (per settimana del programma) e l'elenco delle sedute, ma non una vista per giorni del mese.

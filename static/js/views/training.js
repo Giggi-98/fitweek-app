@@ -16,7 +16,7 @@ import { setPeaks } from "../health.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { archiveExercise, dayFromSession, findExercise, freeDayKey, groupRun, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
+import { archiveExercise, dayFromSession, duplicateDay, findExercise, freeDayKey, groupRun, moveExercise, supersetNext, toggleSuperset, patchExercise, plannedSets, repeatExercise, restoreRoutine, routineChanges, linkedSessions, sessionExercises, sessionPlan } from "../workout/program.js";
 import { openImport } from "./programio.js";
 
 const EDITS_KEY = "fitweek.workoutEdits.v1";
@@ -292,7 +292,7 @@ function programPanel(routine, week, exs, prev, info) {
       ${ui.editing || !info?.cardio ? "" : `<div class="ex-line"><span class="ex-idx">${icon("timer", "sm")}</span><div class="ex-line-main"><div class="entry-title">${esc(info?.cardio || "Cardio")}</div><div class="entry-sub">riferimento PDF ${cardioBpm(week)} BPM, non un obiettivo personalizzato</div></div><span class="ex-plan">${CARDIO_MIN}′</span></div>`}
     </div>
     ${ui.editing ? `<form id="day-name-form" class="field-row"><input type="hidden" name="routine" value="${esc(routine)}"><div class="field"><label for="day-name">Nome della giornata</label><input id="day-name" name="name" maxlength="40" autocomplete="off" placeholder="Giorno ${esc(routine)}" value="${esc(app.state.dayNames?.[routine] || "")}"></div><button class="btn" type="submit">Rinomina</button></form>` : ""}
-    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>` : ""}
+    ${ui.editing ? `<div class="button-row"><button type="button" class="btn" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button>${diff?.modified ? `<button type="button" class="btn ghost" data-restore-routine>${icon("rotate-ccw", "sm")}Ripristina ${esc(dayLabel(app.state, routine))} dal PDF</button>` : ""}<button type="button" class="btn ghost" data-add-day>${icon("plus", "sm")}Aggiungi giornata</button>${exs.length ? `<button type="button" class="btn ghost" data-copy-day>Duplica ${esc(dayLabel(app.state, routine))}</button>` : ""}${!exs.length && Object.keys(app.state.routines).length > 1 ? `<button type="button" class="btn ghost" data-remove-day>Togli ${esc(dayLabel(app.state, routine))}</button>` : ""}</div>` : ""}
   </section>`;
 }
 
@@ -861,6 +861,16 @@ async function saveAsDay(session) {
   toast(`Salvato come ${dayLabel(app.state, made.key)}: lo trovi in Palestra, tra le giornate del programma`);
 }
 
+async function copyDay() {
+  const made = duplicateDay(app.state, startRoutine());
+  if (!made) return toast("Hai già 20 giornate"), false;
+  app.state = made.state;
+  ui.routine = made.key;
+  await persistState();
+  toast(`Creata ${dayLabel(app.state, made.key)}: modificala come vuoi, lo storico degli esercizi è lo stesso`);
+  return true;
+}
+
 async function addDay() {
   const key = freeDayKey(app.state);
   if (!key) return toast("Hai già 20 giornate"), false;
@@ -904,6 +914,7 @@ async function chooseProgramEnd(choice) {
 
 export async function onClick(t) {
   if (t.matches("[data-add-day]")) return addDay();
+  if (t.matches("[data-copy-day]")) return copyDay();
   if (t.matches("[data-remove-day]")) return removeDay(startRoutine());
   if (t.dataset.programEnd) return await chooseProgramEnd(t.dataset.programEnd).catch((e) => toast("Non riuscito: " + e.message)), true;
   if (t.matches("[data-start]")) {
