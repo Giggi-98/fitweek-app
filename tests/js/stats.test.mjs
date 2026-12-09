@@ -155,3 +155,19 @@ test("giornate non fatte (D-065): né seduta quel giorno né la stessa giornata 
   assert.deepEqual(missedDays(schedule, [], "2026-12-10", "2026-12-08").map((m) => m.date), ["2026-12-09"]);
   assert.deepEqual(missedDays(schedule, [session("s3", "2026-12-09", 1, "C", [], "in_progress")], "2026-12-10", "2026-12-08"), []); // quel giorno ha fatto altro
 });
+
+test("confronto tra periodi: ultime 4 settimane contro le 4 prima; senza sedute è vuoto, non zero (§7.6)", async () => {
+  const { periodCompare } = await import("../../static/js/stats.js");
+  const { isWork } = await import("../../static/js/workout/calc.js");
+  const set = (kg, reps, extra = {}) => ({ kg, reps, completed: true, kind: "normal", ...extra });
+  const sessions = [
+    { status: "done", date: "2026-12-09", duration_min: 50, sets: [set(40, 10), set(20, 12, { kind: "warmup" }), set(45, 8, { completed: false })] },
+    { status: "done", date: "2026-11-12", duration_min: null, sets: [set(0, 15)] },
+    { status: "skipped", date: "2026-12-01", sets: [] },
+    { status: "done", date: "2026-11-11", duration_min: 40, sets: [set(30, 10), set(30, 10)] },
+  ];
+  const p = periodCompare(sessions, "2026-12-09", isWork);
+  assert.deepEqual(p.current, { sessions: 2, sets: 2, volume: 400, minutes: 50, from: "2026-11-12", to: "2026-12-09" });
+  assert.deepEqual(p.previous, { sessions: 1, sets: 2, volume: 600, minutes: 40, from: "2026-10-15", to: "2026-11-11" });
+  assert.equal(periodCompare(sessions.slice(0, 1), "2026-12-09", isWork).previous, null);
+});

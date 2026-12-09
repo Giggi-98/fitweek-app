@@ -34,6 +34,15 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   }
   const state = async () => (await api('/api/state')).data;
   const saved = () => page.waitForSelector('#sync[data-state=ok]');
+  // Lo stato sul server dopo un salvataggio partito da poco: l'indicatore può essere ancora "ok" da prima.
+  const serverState = async (ok) => {
+    for (let i = 0; i < 50; i++) {
+      const st = (await api('/api/state')).data;
+      if (ok(st)) return st;
+      await page.waitForTimeout(100);
+    }
+    return (await api('/api/state')).data;
+  };
   const closed = () => page.waitForSelector('#modal', { state: 'hidden' });
   await page.reload();
   await page.waitForSelector('#shell:not(.hidden)');
@@ -269,8 +278,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.waitForSelector('[data-program-checked="0"]');
     await page.screenshot({ path: `${SHOTS}/program-import-checks.png` });
     await page.click('[data-program-checked="0"]');
-    await saved();
-    const active = (await api('/api/state')).data;
+    const active = await serverState((st) => st.programFile?.checks?.length === 0);
     check('Import: usato, i punti si vedono e "Ho verificato" li toglie',
       active.programName === 'Esempio del formato' && active.programFile.checks.length === 0 && active.programFile.fingerprint === imported.programFile.fingerprint);
     await page.click('[data-program-export=""]');
@@ -362,6 +370,17 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       /Allenamento libero/.test(head) && free?.status === 'done' && free.plan.day === 'Allenamento libero' && free.sets.some((x) => x.exercise_id === pickId && x.kg === 30 && x.completed),
       JSON.stringify(free && { status: free.status, plan: free.plan, sets: free.sets }));
     check('Allenamento libero: la giornata proposta oggi non cambia', (await api('/api/v1/today')).routine === todayBefore, todayBefore);
+  }
+
+  // §7.6: confronto tra le ultime 4 settimane e le 4 prima, in tabella (le sedute di prova di ottobre sono più vecchie)
+  {
+    await page.click('.bottom-nav [data-view=progress]');
+    await page.click('[data-tab=training]');
+    const panelText = (await page.locator('.panel', { hasText: 'Confronto tra periodi' }).first().textContent()).replace(/\s+/g, ' ');
+    await page.locator('.panel', { hasText: 'Confronto tra periodi' }).first().screenshot({ path: `${SHOTS}/progress-periods.png` });
+    const done = (await api('/api/v1/workout-sessions?status=done&limit=50')).items.filter((x) => x.date >= '2026-11-12').length;
+    check('Progressi: ultime 4 settimane contro le 4 prima; periodo senza sedute = "—", non zero',
+      new RegExp(`Sedute ?${done} ?—`).test(panelText) && /Nessuna seduta nelle 4 settimane prima/.test(panelText), panelText.slice(0, 300));
   }
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));

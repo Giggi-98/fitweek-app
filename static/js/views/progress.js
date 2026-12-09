@@ -4,12 +4,12 @@ import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
-import { consistency, exerciseHistory, mondayOf, movingAverage } from "../stats.js";
+import { consistency, exerciseHistory, mondayOf, movingAverage, PERIOD_DAYS, periodCompare } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
 import { icon } from "../icons.js";
-import { weeklyMuscleSets } from "../workout/calc.js";
+import { isWork, weeklyMuscleSets } from "../workout/calc.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
 import { addDays } from "../stats.js";
@@ -262,6 +262,24 @@ function musclePanel() {
     <p class="subtle">Serie di lavoro fatte, senza riscaldamento. Il gruppo di ogni esercizio si cambia dalla scheda in Palestra.</p>`;
 }
 
+/** Ultime 4 settimane contro le 4 prima (piano §7.6): tabella, nessun grafico; un periodo vuoto resta "—". */
+function periodPanel() {
+  const { current, previous } = periodCompare(app.sessions, app.today.date, isWork);
+  if (!current && !previous) return empty("Ancora nessuna seduta", "Il confronto compare dopo la prima seduta conclusa.");
+  const time = (m) => (m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
+  const rows = [
+    ["Sedute", (p) => p.sessions],
+    ["Serie di lavoro", (p) => p.sets],
+    ["Volume", (p) => `${fmtNum(p.volume, 0)} kg`],
+    ["Tempo", (p) => time(p.minutes)],
+  ];
+  const weeks = PERIOD_DAYS / 7;
+  const col = (p, f) => esc(p ? f(p) : "—");
+  return `<div class="table-scroll"><table><thead><tr><th scope="col"><span class="sr-only">Misura</span></th><th scope="col">Ultime ${weeks} settimane</th><th scope="col">${weeks} settimane prima</th></tr></thead>
+    <tbody>${rows.map(([label, f]) => `<tr><th scope="row">${label}</th><td>${col(current, f)}</td><td>${col(previous, f)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con carico e ripetizioni, senza riscaldamento; il volume è kg × ripetizioni di quelle serie. Il tempo somma le sedute con la durata.</p>`;
+}
+
 function historyPanel() {
   const sessions = app.sessions.filter((s) => s.status === "done");
   return panel(
@@ -279,7 +297,7 @@ function historyPanel() {
 }
 
 const trainingTab = () =>
-  `<div class="split"><div class="stack">${panel(`${icon("list-checks")}Costanza`, consistencyPanel())}${panel(`${icon("dumbbell")}Serie per gruppo · questa settimana`, musclePanel())}${historyPanel()}</div>
+  `<div class="split"><div class="stack">${panel(`${icon("list-checks")}Costanza`, consistencyPanel())}${panel(`${icon("calendar")}Confronto tra periodi`, periodPanel())}${panel(`${icon("dumbbell")}Serie per gruppo · questa settimana`, musclePanel())}${historyPanel()}</div>
   ${panel(
     `${icon("trending-up")}Carichi`,
     `${tabs([["trend", "Per esercizio"], ["recent", "Ultimi carichi"]], ui.loads, "Carichi", "loads", "progress-loads-panel")}${tabpanel("progress-loads-panel", "Carichi", ui.loads, ui.loads === "recent" ? loadsTable() : exercisePanel())}`,

@@ -122,3 +122,26 @@ export function missedDays(schedule, sessions, todayIso, startIso) {
   }
   return out;
 }
+
+// ---- confronto tra periodi uguali (piano §7.6) ----
+export const PERIOD_DAYS = 28;
+/** Ultimi `days` giorni (oggi compreso) e i `days` prima: sedute concluse, serie di lavoro (confermate, con carico e
+ *  ripetizioni, senza riscaldamento: `isWork`), volume (kg × ripetizioni di quelle serie) e minuti. Un periodo senza
+ *  sedute è `null`, non una serie di zeri. */
+export function periodCompare(sessions, todayIso, isWork, days = PERIOD_DAYS) {
+  const sum = (from, to) => {
+    const list = sessions.filter((s) => s.status === "done" && s.date >= from && s.date <= to);
+    if (!list.length) return null;
+    const work = list.flatMap((s) => s.sets.filter(isWork));
+    const minutes = list.filter((s) => s.duration_min != null);
+    return {
+      sessions: list.length,
+      sets: work.length,
+      volume: work.reduce((v, x) => v + x.kg * x.reps, 0),
+      minutes: minutes.length ? minutes.reduce((m, s) => m + s.duration_min, 0) : null,
+      from,
+      to,
+    };
+  };
+  return { current: sum(addDays(todayIso, 1 - days), todayIso), previous: sum(addDays(todayIso, 1 - 2 * days), addDays(todayIso, -days)) };
+}

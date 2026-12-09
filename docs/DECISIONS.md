@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-073 — Confronto tra periodi in Progressi · Implementata (1.26.6, 2026-12-09, quarto incremento di F5)
+
+**Contesto**: piano §7.6: "frequenza e volume di lavoro, con regole esplicite per riscaldamento, drop set e serie non confermate", "confronto tra periodi omogenei e tabella alternativa ai grafici", "un periodo senza dati non è una serie di zeri".
+**Decisione**: in Progressi → Allenamento "Confronto tra periodi": tabella con sedute concluse, serie di lavoro, volume e tempo delle ultime 4 settimane (oggi compreso) e delle 4 prima (`periodCompare` in `stats.js`, regola pura). Serie di lavoro = `isWork` (confermate, con carico e ripetizioni, senza riscaldamento; drop e cedimento contano); volume = kg × ripetizioni di quelle serie; tempo = somma delle sedute con la durata. Un periodo senza sedute è "—", con la frase "niente da confrontare". Le regole sono scritte sotto la tabella.
+**Limiti**: legge le sedute già sul dispositivo (le 200 più recenti, più che sufficienti per 8 settimane); nessuna percentuale di variazione (due periodi corti con poche sedute la renderebbero fuorviante).
+**Verifica**: JS (`periodCompare`: confini dei periodi, riscaldamento e serie non confermate esclusi, saltate escluse, periodo vuoto = null), e2e `program` (tabella con le sedute del periodo e "—" per quello vuoto).
+
 ## D-072 — Passo del peso per esercizio · Implementata (1.26.5, 2026-12-09, terzo incremento di F5)
 
 **Contesto**: piano §7.2 "comandi rapidi per carico e ripetizioni; incremento configurabile per esercizio/attrezzatura". Fino alla 1.26.4 il passo dei +/− del carico e della proposta di progressione era uno solo per tutti gli esercizi (Impostazioni → preferenze, `kgStep`).
