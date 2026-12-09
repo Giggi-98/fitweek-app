@@ -32,6 +32,8 @@ export function log(level, source, message, detail = "", at = new Date().toISOSt
 }
 
 export const logEntries = () => entries;
+/** Versione dell'app nota al diario ("?" prima dell'avvio). */
+export const appVersion = () => context.version;
 
 /** Testo di diagnostica da incollare in una richiesta di aiuto (piano §13): versioni, stato dei dati e ultimi eventi.
  *  Niente dettagli (pile di chiamate, user agent completo), indirizzo del server senza credenziali. */

@@ -437,6 +437,14 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('Copia diagnostica (§13): versione, server, stato dei dati e ultimi eventi, senza i dettagli',
       /^FitWeek \d+\.\d+\.\d+ · web\nServer: stessa origine · \d+\.\d+\.\d+/.test(copied) && /Modifiche in attesa: 0/.test(copied) && /prova del diario/.test(copied) && !/pila finta/.test(copied),
       copied.slice(0, 300));
+    // §13: versione e licenze di carattere e icone raggiungibili dall'app
+    const info = (await page.locator('.panel', { hasText: 'Privacy e informazioni' }).textContent()).replace(/\s+/g, ' ');
+    const licenses = [];
+    for (const href of await page.locator('.panel', { hasText: 'Privacy e informazioni' }).locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
+      licenses.push((await page.request.get(new URL(href, page.url()).href)).status());
+    }
+    check('Privacy e informazioni (§13): versione dell\'app, nessun servizio di terzi, licenze di carattere e icone raggiungibili',
+      /FitWeek \d+\.\d+\.\d+/.test(info) && /Nessun servizio di terzi/.test(info) && licenses.length === 2 && licenses.every((x) => x === 200), JSON.stringify([info.slice(0, 200), licenses]));
   }
 
   check('nessun errore JS', errors.length === 0, errors.join(' | '));

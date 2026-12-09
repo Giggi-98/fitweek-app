@@ -5,7 +5,7 @@ cambia un flusso di dati, questo file va aggiornato nello stesso lavoro.
 
 ## In breve
 
-Nell'app: Impostazioni → Dati e accesso → Privacy (riassunto) e Diario dell'app.
+Nell'app: Impostazioni → Dati e accesso → Privacy e informazioni (riassunto, versione, licenze) e Diario dell'app.
 
 - I dati stanno **sul server che configuri tu** (il tuo, in casa o dove lo installi) e in una copia sul telefono.
 - L'app non manda nulla a servizi di terzi: niente pubblicità, niente analisi d'uso, niente account esterni.

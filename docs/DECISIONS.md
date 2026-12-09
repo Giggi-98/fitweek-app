@@ -156,6 +156,12 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-081 — Privacy e informazioni nell'app · Implementata (1.27.1, 2026-12-09, F7)
+
+**Contesto**: piano §13: "schermata informazioni con versioni"; "le licenze di font e icone non sostituiscono quella del codice dell'app". Il riquadro "Privacy" di Dati e accesso diceva solo dove stanno i dati e come è protetto l'accesso.
+**Decisione**: il riquadro diventa "Privacy e informazioni": copia sul dispositivo cancellata all'uscita, nessun servizio di terzi (il diario va solo al proprio server, orologio e Health Connect solo se accesi), versione dell'app (`appVersion()` dal diario) e collegamenti alle licenze già incluse di Inter (SIL OFL 1.1) e Lucide (ISC). Nessuna licenza del progetto è indicata: la sceglie il titolare.
+**Verifica**: e2e `ux` (testo del riquadro, i due file di licenza rispondono 200).
+
 ## D-080 — Primo passo di F7: privacy, recupero dei dati, diagnostica da copiare · Implementata (1.27.0, 2026-12-09)
 
 **Contesto**: piano §13 (F7): "descrivere quali dati restano sul dispositivo, quali vanno al server configurato e quali vengono letti dalle integrazioni"; "documentazione separata per uso locale e server"; "istruzioni comprensibili per cambiare telefono, esportare un backup, ripristinare e scollegare il server"; "diagnostica esportabile sanificata; niente token, password o database completo nei log di supporto". F2 e F6 restano bloccate dalla prova dello storage sul telefono; questi punti di F7 non ne dipendono.

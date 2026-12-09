@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request, serverHealth } from "../api.js";
-import { diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
+import { appVersion, diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { choices, copyText, downloadFile, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
@@ -357,8 +357,8 @@ export function render() {
         ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p>`
         : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><p class="subtle">Storico degli allenamenti, una riga per serie, da aprire in un foglio di calcolo. Non è un backup: non si può ripristinare.</p><button type="button" class="btn" data-history-csv>${icon("download", "sm")}Storico in CSV</button><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
     )}${notSentPanel()}${sessionPanel()}${appLogPanel()}${panel(
-      `${icon("info")}Privacy`,
-      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div></div>`,
+      `${icon("info")}Privacy e informazioni`,
+      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker, più una copia su questo dispositivo che l'uscita cancella.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div><div class="summary-row"><i>${icon("wifi-off", "sm")}</i><div><strong>Nessun servizio di terzi</strong><small>Niente pubblicità né analisi d'uso; il diario dell'app va solo al tuo server. Orologio e Health Connect solo se li accendi.</small></div></div><div class="summary-row"><i>${icon("smartphone", "sm")}</i><div><strong>FitWeek ${esc(appVersion())}</strong><small>Carattere Inter (<a href="/static/fonts/LICENSE-Inter.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>), icone Lucide (<a href="/static/js/LICENSE-lucide.txt" target="_blank" rel="noopener">ISC</a>).</small></div></div></div>`,
     )}</div>`;
   const body = ui.tab === "reminders" ? remindersPanel() : ui.tab === "app" ? (canReadHealth() ? `<div class="stack">${androidPanel()}${watchPanel()}</div>` : androidPanel()) : ui.tab === "data" ? data() : general();
   return `${tabs([["general", "Generale", "user"], ["reminders", "Promemoria", "bell"], ["app", "App Android", "smartphone"], ["data", "Dati e accesso", "download"]], ui.tab, "Impostazioni", "tab", "settings-panel")}${tabpanel("settings-panel", "Impostazioni", ui.tab, body)}`;
