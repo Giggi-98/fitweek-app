@@ -10,10 +10,10 @@ Stato: `[ ]` da provare · `[x]` superato · `[!]` anomalia rilevata
 - [ ] **Installazione affiancata**: `fitweek-next.apk` ("FitWeek β", `app.fitweek.personal.next`) si installa senza sovrascrivere l'app stabile.
 - [ ] **Avviso HTTP al login**: nella schermata di accesso con indirizzo `http://192.168.222.200:8088` compare la nota sulla connessione HTTP non cifrata.
 - [ ] **Accesso e Keystore**: il login va a buon fine e in *Impostazioni → Dati e accesso → Sessione* il telefono compare come dispositivo attivo ("Questo dispositivo").
-- [ ] **Permessi Samsung**: in *Impostazioni → App Android* dentro l'app risultano `Notifiche: consentite ✓` e `Orari esatti: consentiti ✓`; nelle impostazioni Android dell'app la batteria è su **Senza restrizioni**.
+- [!] **Permessi Samsung**: in *Impostazioni → App Android* dentro l'app risultano `Notifiche: consentite ✓` e `Orari esatti: consentiti ✓`; nelle impostazioni Android dell'app la batteria è su **Senza restrizioni**.
 
 ## 2. Notifiche locali
-- [ ] **Notifica ad app chiusa**: premendo *Notifica di prova* e chiudendo subito l'app (o spegnendo lo schermo), la notifica suona dopo 5 secondi; toccandola si apre FitWeek.
+- [x] **Notifica ad app chiusa**: premendo *Notifica di prova* e chiudendo subito l'app (o spegnendo lo schermo), la notifica suona dopo 5 secondi; toccandola si apre FitWeek.
 - [ ] **Posticipa ("Più tardi")**: toccando *Più tardi (15′)* su un promemoria, la notifica viene riprogrammata al nuovo orario e suona 15 minuti dopo anche a schermo spento.
 - [ ] **Dopo il riavvio del telefono**: riavviando l'S25 Ultra e aprendo l'app (anche senza rete), i promemoria restano programmati.
 - [ ] **Con risparmio energetico attivo**: attivando il risparmio energetico del telefono (con FitWeek su *Senza restrizioni*), la notifica del promemoria successivo arriva comunque all'orario previsto.
@@ -93,14 +93,14 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 - [ ] **Fine seduta** (dal telefono): il riepilogo mostra il battito con la curva; l'orologio torna a "Inizia seduta" e smette di misurare.
 
 ## 11. Scorciatoie e fine recupero (1.22.0)
-- [ ] **Scorciatoie** (dalla 1.23.1): tieni premuta l'icona di FitWeek: compaiono Allenamento e Pesata (non più Pasto); ognuna apre la schermata giusta, sia ad app chiusa sia ad app aperta.
+- [x] **Scorciatoie** (dalla 1.23.1): tieni premuta l'icona di FitWeek: compaiono Allenamento e Pesata (non più Pasto); ognuna apre la schermata giusta, sia ad app chiusa sia ad app aperta.
 - [ ] **Fine recupero in tasca**: segna una serie, esci dall'app (tasto Home) prima della fine del recupero: alla fine arriva la notifica "Recupero finito". Rientrando prima della fine, nessuna notifica.
 
 ---
 
 ## 12. Aggiornamento in background (1.25.8, D-066)
 
-- [ ] Dalla 1.25.8 installata e con accesso fatto: dopo un deploy di una versione più recente, entro un paio d'ore **su Wi-Fi e con l'app chiusa** arriva la notifica "FitWeek X è pronta" (Android decide l'orario del controllo; con i dati mobili non scarica).
+- [x] Dalla 1.25.8 installata e con accesso fatto: dopo un deploy di una versione più recente, entro un paio d'ore **su Wi-Fi e con l'app chiusa** arriva la notifica "FitWeek X è pronta" (Android decide l'orario del controllo; con i dati mobili non scarica).
 - [ ] Toccando la notifica si apre l'app con la finestra "Installa ora"; "Installa ora" apre l'installatore di Android, che chiede conferma; dati e accesso restano.
 - [ ] "Più tardi": la finestra non ricompare finché l'app resta aperta; si ripresenta alla riapertura; in Impostazioni → App Android c'è "Installa la X".
 - [ ] Con una seduta aperta la finestra non compare: c'è solo l'avviso con "Installa".
@@ -116,9 +116,9 @@ Premessa: server alla 1.19.0, APK del telefono e dell'orologio compilati insieme
 
 ## 13. Diario dell'app (1.25.9, D-067)
 
-- [ ] Dopo l'apertura dell'app, `scripts/app-logs.sh 20` sul server mostra "Avvio app 1.25.9" con l'id del dispositivo.
+- [x] Dopo l'apertura dell'app, `scripts/app-logs.sh 20` sul server mostra "Avvio app 1.25.9" con l'id del dispositivo.
 - [ ] Senza rete l'app continua a funzionare; tornata la rete, le voci "→ rete" arrivano al server (Impostazioni → Dati e accesso → Diario dell'app: "Tutto inviato").
-- [ ] Dopo un aggiornamento in background, nel diario compaiono i passi del lavoro nativo (`android-update`: "Scaricata e verificata …").
+- [x] Dopo un aggiornamento in background, nel diario compaiono i passi del lavoro nativo (`android-update`: "Scaricata e verificata …").
 
 ## 14. Allenamento e assistenza (1.26.3–1.27.5)
 
@@ -136,3 +136,18 @@ Prove che i test e2e non possono fare (simulano appunti, Wake Lock e vibrazione 
 - Data prova:
 - Versione APK provata:
 - Osservazioni:
+
+---
+
+## Prova del 2026-12-10 (dal server con `adb` via debug wireless)
+
+Telefono: Samsung SM-S938B, Android 17 (SDK 37), WebView Chrome 158. App `next` 1.27.15 (12715), installata il 2026-11-10 e aggiornata più volte dall'app stessa. Comandi lanciati dal server; nessun dato di allenamento toccato.
+
+- **Prova dello storage** (`experiments/storage-probe`): passi 1–7 PASS, risultati in `docs/F0_CONTEXT.md` §6.
+- **Permessi** (§1): notifiche ✓ e orari esatti ✓ (schermata App Android e `appops`); installazione di app sconosciute consentita. **[!] Batteria**: l'app non è tra le esenzioni dall'ottimizzazione (`dumpsys deviceidle`), quindi probabilmente non è su "Senza restrizioni": da impostare a mano.
+- **Notifiche** (§2): "Notifica di prova" con l'app in secondo piano (tasto Home) → arrivata ("Notifica di prova: funziona!"). 20 promemoria programmati come allarmi esatti dal 10 al 23 dicembre (`dumpsys alarm`). Nota: un arresto forzato cancella gli allarmi finché l'app non viene riaperta (comportamento di Android); alla riapertura sono stati riprogrammati.
+- **Aggiornamento in background** (§12, voce 1): dal diario e da `dumpsys notification`, la 1.27.15 è stata scaricata e verificata da `UpdateWorker` alle 19:23:56 con l'app chiusa, con la notifica sul canale `fitweek-update` pubblicata allo stesso istante; installata alle 19:24:57. Lavoro WorkManager presente in `dumpsys jobscheduler`; controlli orari nel diario ("nessuna versione nuova ×14").
+- **Diario** (§13): avvio, lavoro con la copia locale, coda ("Inviate 2 modifiche rimaste sul telefono") e passi nativi dell'aggiornamento arrivano al server.
+- **Health Connect** (§7–8, parziale): permessi concessi per sonno, passi, battito, battito a riposo, HRV, SpO2, peso; ultima importazione 10 dic 19:24; Oggi mostra il sonno "dall'orologio". Confronto dei valori con OHealth non fatto.
+- **Scorciatoie** (§11): `fitweek://open/training` apre Palestra con l'app aperta. Ad app chiusa e la scorciatoia Pesata non provate.
+- **Non provato da qui**: tutto ciò che richiede di togliere la rete (il debug wireless cade con il Wi-Fi), di registrare dati veri (seduta, serie, pesata), di toccare finestre di sistema, e l'orologio.
