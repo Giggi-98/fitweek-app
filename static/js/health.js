@@ -182,7 +182,7 @@ export function heartSummary(samples, { start, end }) {
 
 /**
  * Battito di ogni serie completata, dall'orario in cui è stata segnata (D-098). La serie occupa il tratto tra la fine
- * della serie precedente (al più 3 minuti prima) e 30 s dopo averla segnata (il battito sale ancora un poco dopo
+ * della serie precedente (30 s dopo averla segnata; al più 3 minuti prima) e 30 s dopo averla segnata (il battito sale ancora un poco dopo
  * lo sforzo). Nel tratto: `peak` = il massimo; `from` = la media più bassa prima del picco (da dove è partita);
  * `drop` = picco meno la media del primo punto ad almeno 60 s dal picco, purché prima che cominci la serie dopo
  * (si considera cominciata 60 s prima di essere segnata): il recupero in un minuto, null se non misurabile.
@@ -195,14 +195,17 @@ export function setHeart(curve, start, sets) {
     .sort((a, b) => a.at - b.at);
   const out = new Map();
   done.forEach((x, i) => {
-    const from = Math.max(i ? done[i - 1].at : 0, x.at - SET_WINDOW_S);
-    const points = (curve || []).filter(([sec]) => sec + CURVE_STEP_S > from && sec <= x.at + AFTER_SET_S);
+    // tratti disgiunti: ogni punto (preso a metà del suo tratto di 30 s) appartiene a una sola serie, anche quando
+    // l'orologio passa un campione ogni qualche minuto
+    const from = Math.max(i ? done[i - 1].at + AFTER_SET_S : -Infinity, x.at - SET_WINDOW_S);
+    const points = (curve || []).filter(([sec]) => sec + CURVE_STEP_S / 2 > from && sec + CURVE_STEP_S / 2 <= x.at + AFTER_SET_S);
     if (!points.length) return;
     const top = points.reduce((a, b) => (b[2] > a[2] ? b : a));
     const before = points.filter(([sec]) => sec < top[0]).map(([, avg]) => avg);
     const until = done[i + 1] ? done[i + 1].at - RECOVERY_S : top[0] + 3 * RECOVERY_S;
     const after = (curve || []).find(([sec]) => sec >= top[0] + RECOVERY_S && sec <= until);
-    out.set(x.key, { peak: top[2], from: before.length ? Math.min(...before) : null, drop: after ? top[2] - after[1] : null });
+    const drop = after ? top[2] - after[1] : null;
+    out.set(x.key, { peak: top[2], from: before.length ? Math.min(...before) : null, drop: drop > 0 ? drop : null }); // risalito: non è un recupero
   });
   return out;
 }

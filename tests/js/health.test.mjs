@@ -149,3 +149,20 @@ test("stesso carico con il battito: il più alto ripetuto in due sedute con la c
   assert.deepEqual([r.kg, r.first.date, r.first.peak, r.last.date, r.last.peak, r.last.reps], [60, "2026-11-02", 150, "2026-11-23", 141, 10]);
   assert.equal(sameLoadHeart(hist, hearts.slice(1)), null, "62,5 e 60 una volta sola ciascuno");
 });
+
+test("battito della serie con un campione ogni qualche minuto: un punto conta per una sola serie, la risalita non è un recupero", () => {
+  const start = "2026-11-09T18:30:00Z";
+  const at = (sec) => new Date(Date.parse(start) + sec * 1000).toISOString();
+  const curve = [[90, 100, 120], [240, 110, 125]];
+  const sets = [
+    { exercise_id: "a1", set_index: 1, completed: true, logged_at: at(100) }, // il punto a 90 s è suo
+    { exercise_id: "a1", set_index: 2, completed: true, logged_at: at(150) }, // 50 s dopo: nessun punto proprio
+    { exercise_id: "a1", set_index: 3, completed: true, logged_at: at(400) },
+  ];
+  const h = setHeart(curve, start, sets);
+  assert.equal(h.get("a1:1").peak, 120);
+  assert.equal(h.has("a1:2"), false, "il punto della serie 1 non viene contato due volte");
+  assert.equal(h.get("a1:1").drop, null, "a 240 s la media (110) è sotto il picco ma dopo l'inizio della serie dopo");
+  const rise = setHeart([[0, 90, 140], [60, 145, 150]], start, [{ ...sets[0], logged_at: at(10) }]).get("a1:1");
+  assert.deepEqual([rise.peak, rise.drop], [140, null], "un minuto dopo il battito è più alto: nessun recupero");
+});
