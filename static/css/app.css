@@ -911,7 +911,7 @@ body.in-logger .app-main { padding-top: env(safe-area-inset-top); padding-bottom
   display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--color-surface); border-top: 1px solid var(--color-border);
 }
-.lg-rest { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); }
+.lg-rest { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--tap); } /* elemento di griglia: senza min-width 0 non si restringe sotto il nome dell'esercizio */
 .lg-rest-live, .lg-rest-idle { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); }
 .lg-rest-live .eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-rest-live .lg-timer { order: -1; }
