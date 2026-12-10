@@ -17,12 +17,12 @@ automaticamente*, *provato sul dispositivo*, *rilasciato*. Si dichiara solo ciò
 | F3 Programmi generici | ✅ chiusa, rilasciata | — |
 | F4 Import/export programmi | ✅ chiusa, rilasciata | — |
 | F5 Allenamento potenziato | ✅ chiusa, rilasciata | prova sul telefono dei singoli punti |
-| F6 Server facoltativo e sincronizzazione | 🔄 implementata, provata in parte sul telefono, non rilasciata | deploy, prova dell'unione e di più dispositivi, schermata dei conflitti (fase grafica) |
+| F6 Server facoltativo e sincronizzazione | 🔄 rilasciata (1.30.2), provata in parte sul telefono | prova dell'unione e di più dispositivi, schermata dei conflitti (fase grafica) |
 | F7 Pronta per altre persone | 🔄 metà | inglese, licenza, testi della scheda dell'autore nell'APK, canale di distribuzione |
 | F8 Restyling grafico | ⏸ fermo per scelta dell'autore | aspetta il prompt con i binari |
 
-Server in produzione e APK `next` pubblicato: **1.28.0** (deploy del 2026-12-10). Codice su `main`: **1.30.2**, non
-ancora rilasciato. Test alla 1.30.2: 235 pytest, 265 test JS, 18 file e2e Playwright (ultimo giro completo, alla
+Server in produzione e APK `next` pubblicato: **1.30.2** (deploy del 2026-12-10, migrazioni 17 e 18 applicate al DB
+in uso con il backup automatico prima). Test alla 1.30.2: 235 pytest, 265 test JS, 18 file e2e Playwright (ultimo giro completo, alla
 1.29.1: 336 PASS; poi i file toccati, elenco in `docs/UI_HANDOFF.md` §8).
 
 ## Cosa è stato fatto, per fase
@@ -90,7 +90,7 @@ in 60 s) e del singolo esercizio nel tempo (D-098). *Provato sul telefono* con i
 - Ripristino sul telefono con copia recuperabile e verifica; migrazioni 17–18 provate sulle 260 sedute della fixture;
   `docs/COMPATIBILITY.md`; APK di prova con un altro id (D-107).
 
-### F6 — implementata, non rilasciata
+### F6 — rilasciata (1.30.2)
 Vedi sopra. Prova nativa del 2026-12-10 sul Samsung S25 Ultra (Android 17) con l'APK di prova `app.fitweek.test` 1.30.2,
 installato via adb accanto all'app vera (non toccata) e disinstallato alla fine; server di prova usa-e-getta, poi
 tolto. WebView guidata via adb, arresto del processo con `am force-stop`. **11 controlli su 11 passati**: archivio
@@ -99,7 +99,7 @@ id della serie, "Dopo" ancora lì; collegamento al server vuoto con stessa sedut
 segnata con il server e arresto subito dopo, arrivata al server alla riapertura; accesso scaduto (sessioni revocate
 sul server): si continua, "Invio sospeso", la serie parte dopo il nuovo accesso; server ripristinato: invio sospeso;
 scollegamento con le 3 serie rimaste sul telefono; nessun errore JavaScript.
-Restano: deploy della 1.30.x, prova sul telefono dell'unione con un server che ha dati e di più dispositivi, schermata di confronto dei conflitti
+Restano: prova sul telefono dell'unione con un server che ha dati e di più dispositivi, schermata di confronto dei conflitti
 (oggi le copie in conflitto compaiono nello storico come sedute in più), fusione campo per campo dello stato.
 
 ### F7 — a metà (1.27.0–1.27.1)

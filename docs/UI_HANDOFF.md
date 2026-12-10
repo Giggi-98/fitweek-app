@@ -15,8 +15,9 @@ nuova in `docs/DECISIONS.md`.
   del primo avvio 1 (`WIZARD_VERSION`); backup `fitweek-backup-v5`; programma `fitweek.program` v2. Matrice in
   `docs/COMPATIBILITY.md`.
 - **Stato del checkout** al momento della consegna: `main` allineato a `origin/main`; non tracciati e da non
-  committare i documenti dell'autore `FITWEEK_00…03` nella radice. Nessun deploy fatto: il server in uso e l'APK
-  `next` in `mobile/dist` sono ancora alla **1.28.0**.
+  committare i documenti dell'autore `FITWEEK_00…03` nella radice. Dopo la consegna, deploy della **1.30.2** del
+  2026-12-10 (lanciato dall'autore): server in uso e APK `next` in `mobile/dist` alla 1.30.2, migrazioni 17 e 18
+  applicate, stesse sedute (15) e serie (273) di prima.
 - **Artefatti**: APK di prova `/root/fitweek-prova/fitweek-test.apk` (1.30.2, id `app.fitweek.test`, server
   predefinito `http://192.168.222.200:18089`, SHA-256 che comincia con `7c87711f3cfe814c`), fuori dal repository e mai
   in `mobile/dist`.
