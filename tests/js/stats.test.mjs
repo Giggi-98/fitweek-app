@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestLoads, consistency, exerciseHistory, isRecord, isTransient, missedDays, mondayOf, movingAverage, niceTicks,
-} from "../../static/js/stats.js";
+  bestLoads, consistency, exerciseHistory, isRecord, isTransient, missedDays, mondayOf, movingAverage, niceTicks, loadRecords, weeklyLoad } from "../../static/js/stats.js";
 import { DEFAULT_SCHEDULE, routineDays, scheduleOf } from "../../static/js/constants.js";
 
 const set = (exercise_id, kg, reps, completed = true) => ({ exercise_id, set_index: 1, kg, reps, completed });
@@ -206,4 +205,25 @@ test("confronto tra periodi: una giornata rifatta lo stesso giorno conta una sed
     { status: "done", date: "2026-12-09", routine: "B", duration_min: 2, sets: [set, set, set] },
   ], "2026-12-09");
   assert.deepEqual([p.current.sessions, p.current.sets, p.current.minutes], [1, 3, 2]);
+});
+
+test("volume per settimana: dalla prima settimana con sedute, una giornata al giorno, senza riscaldamento", () => {
+  const warm = { ...set("e1", 40, 10), kind: "warmup" };
+  const sessions = [
+    session("a", "2026-11-24", 1, "A", [set("e1", 50, 10), warm]), // martedì 24/11
+    session("b", "2026-11-26", 1, "B", [set("e1", 60, 8), set("e2", null, 12)]),
+    session("b2", "2026-11-26", 1, "B", [set("e1", 60, 8)]), // stessa giornata, meno serie: non conta (D-092)
+    session("c", "2026-12-08", 3, "A", [set("e1", 55, 10)]),
+    session("x", "2026-12-09", 3, "B", [set("e1", 99, 1)], "skipped"),
+  ];
+  const w = weeklyLoad(sessions, "2026-12-10", 12);
+  assert.deepEqual(w.map((x) => x.monday), ["2026-11-23", "2026-11-30", "2026-12-07"]);
+  assert.deepEqual(w.map((x) => [x.sessions, x.sets, x.volume]), [[2, 3, 980], [0, 0, 0], [1, 1, 550]]);
+  assert.deepEqual(weeklyLoad([], "2026-12-10"), [], "nessuna seduta: nessuna settimana");
+});
+
+test("record di carico: serve un precedente; lo scarto è sul massimo di prima", () => {
+  const hist = [{ date: "d1", kg: 50 }, { date: "d2", kg: 55 }, { date: "d3", kg: 52.5 }, { date: "d4", kg: 60 }];
+  assert.deepEqual(loadRecords(hist).map((r) => [r.date, r.gain]), [["d2", 5], ["d4", 5]]);
+  assert.deepEqual(loadRecords([{ date: "d1", kg: 80 }]), []);
 });

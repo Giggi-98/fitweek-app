@@ -157,6 +157,35 @@ export function periodCompare(sessions, todayIso, days = PERIOD_DAYS) {
   return { current: sum(addDays(todayIso, 1 - days), todayIso), previous: sum(addDays(todayIso, 1 - 2 * days), addDays(todayIso, -days)) };
 }
 
+// ---- grafici di Progressi (incarico 02) ----
+/** Volume e serie di lavoro per settimana (lunedì → domenica), dalla prima settimana con una seduta a quella di oggi,
+ *  al massimo `weeks`. Stesse regole di `periodCompare`: una giornata al giorno (D-092), serie confermate senza
+ *  riscaldamento, volume solo delle serie con carico. Una settimana senza sedute è un fatto (0 sedute), non un dato mancante. */
+export function weeklyLoad(sessions, todayIso, weeks = 12) {
+  const first = addDays(mondayOf(todayIso), -7 * (weeks - 1));
+  const done = onePerDay(sessions.filter((s) => s.status === "done" && s.date >= first && s.date <= todayIso), (s) => s.sets.filter(isDoneSet).length);
+  const out = Array.from({ length: weeks }, (_, i) => {
+    const monday = addDays(first, 7 * i);
+    const work = done.filter((s) => mondayOf(s.date) === monday);
+    const sets = work.flatMap((s) => s.sets.filter(isDoneSet));
+    return { monday, sessions: work.length, sets: sets.length, volume: sets.reduce((v, x) => v + (x.kg ?? 0) * x.reps, 0) };
+  });
+  const start = out.findIndex((w) => w.sessions);
+  return start < 0 ? [] : out.slice(start);
+}
+
+/** Record di carico nella storia di un esercizio (`exerciseHistory`): le sedute in cui la serie più pesante supera
+ *  tutte quelle prima, con lo scarto. La prima seduta non è un record (come `isRecord`). */
+export function loadRecords(hist) {
+  const out = [];
+  let best = null;
+  for (const h of hist) {
+    if (best != null && h.kg > best) out.push({ ...h, gain: h.kg - best });
+    if (best == null || h.kg > best) best = h.kg;
+  }
+  return out;
+}
+
 // ---- calendario delle sedute (piano §7.6) ----
 /** Settimane (lunedì → domenica) del mese `ym` ("2026-12"): ogni cella è null fuori dal mese, altrimenti
  *  {date, sessions} con le sedute concluse di quel giorno. Le saltate non ci sono: non sono allenamenti (D-065). */

@@ -121,8 +121,9 @@
   --color-danger-soft: rgb(255 138 155 / 0.12);
   --color-focus: #e8ffb0;
   --color-scrim: rgb(0 0 0 / 0.6);
-  --chart-1: #5fa82a;
-  --chart-wash: rgb(95 168 42 / 0.12);
+  --chart-1: #c8ff47; /* una sola serie: l'accento */
+  --chart-wash: rgb(200 255 71 / 0.14);
+  --chart-muted: #5a6b80; /* barre delle settimane passate */
   --chart-grid: #262e38;
   --shadow-1: none;
   --shadow-2: 0 16px 40px rgb(0 0 0 / 0.5);
@@ -156,8 +157,9 @@
     --color-danger-soft: rgb(180 35 53 / 0.08);
     --color-focus: #1f5fbf;
     --color-scrim: rgb(20 32 43 / 0.45);
-    --chart-1: #3d7a00;
-    --chart-wash: rgb(61 122 0 / 0.1);
+    --chart-1: #3f6200;
+    --chart-wash: rgb(63 98 0 / 0.1);
+    --chart-muted: #7d8ea2;
     --chart-grid: #e2e8ef;
     --shadow-2: 0 16px 40px rgb(20 32 43 / 0.16);
     color-scheme: light;
@@ -187,8 +189,9 @@
   --color-danger-soft: rgb(180 35 53 / 0.08);
   --color-focus: #1f5fbf;
   --color-scrim: rgb(20 32 43 / 0.45);
-  --chart-1: #3d7a00;
-  --chart-wash: rgb(61 122 0 / 0.1);
+  --chart-1: #3f6200;
+  --chart-wash: rgb(63 98 0 / 0.1);
+  --chart-muted: #7d8ea2;
   --chart-grid: #e2e8ef;
   --shadow-2: 0 16px 40px rgb(20 32 43 / 0.16);
   color-scheme: light;

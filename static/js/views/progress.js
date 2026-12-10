@@ -4,7 +4,7 @@ import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
-import { consistency, exerciseHistory, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth } from "../stats.js";
+import { consistency, exerciseHistory, loadRecords, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth, weeklyLoad } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
 import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
@@ -16,7 +16,7 @@ import { addDays } from "../stats.js";
 import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
 import { fmtW, fromUnit, inputW, massUnit, toUnit, typedKg } from "../units.js";
 
-const ui = { exercise: null, tab: "weight", list: "readings", loads: "trend", month: null };
+const ui = { exercise: null, tab: "training", list: "readings", month: null };
 
 const readings = () =>
   [...app.state.weights].filter((a) => num(a.weight) > 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -183,54 +183,6 @@ function consistencyPanel() {
     <p class="subtle">Una seduta recuperata in un altro giorno vale per la sua settimana. Conta la continuità nel tempo, non la settimana perfetta.</p>`;
 }
 
-function exercisePanel() {
-  const all = [...Object.entries(app.state.routines).flatMap(([routine, exs]) => exs.map((ex) => ({ ...ex, routine }))), ...(app.state.exerciseArchive || []).map((ex) => ({ ...ex, routine: "" }))];
-  const withData = all.filter((ex) => exerciseHistory(linkedSessions(app.state, app.sessions), ex.id).length);
-  if (!withData.length) return empty("Nessun carico registrato", "Il grafico compare dopo la prima seduta conclusa.");
-  const ex = withData.find((e) => e.id === ui.exercise) || withData[0];
-  const hist = exerciseHistory(linkedSessions(app.state, app.sessions), ex.id);
-  const best = hist.reduce((a, b) => (b.kg > a.kg ? b : a));
-  const last = hist[hist.length - 1];
-  const options = [...Object.keys(app.state.routines), ""]
-    .map((r) => {
-      const items = withData.filter((e) => e.routine === r);
-      return items.length ? `<optgroup label="${r ? esc(dayLabel(app.state, r)) : "Non più in scheda"}">${items.map((e) => `<option value="${esc(e.id)}" ${e.id === ex.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</optgroup>` : "";
-    })
-    .join("");
-  return `<div class="field-row"><div class="field"><label for="ex-pick">Esercizio</label><select id="ex-pick" data-ex-pick>${options}</select></div><button type="button" class="btn" data-ex-page="${esc(ex.id)}">Storia e record</button></div>
-    <div class="metrics three">
-      ${stat("Ultima", `${fmtW(last.kg)}<small> ${massUnit()}</small>`, `× ${esc(last.reps ?? "—")} rip. · ${esc(fmtDate(last.date))}`)}
-      ${stat("Carico massimo", `${fmtW(best.kg)}<small> ${massUnit()}</small>`, esc(fmtDate(best.date)))}
-      ${stat("Dalla prima", hist.length > 1 ? `${signed(toUnit(last.kg - hist[0].kg))}<small> ${massUnit()}</small>` : "—", `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`, { calc: true })}
-    </div>
-    ${hist.length > 1
-      ? lineChart({
-          points: hist.map((h) => ({ date: h.date, value: toUnit(h.kg), tip: `× ${h.reps ?? "—"} rip. · W${h.week}` })),
-          unit: massUnit(),
-          label: `${ex.name}: serie più pesante per seduta, da ${fmtW(hist[0].kg)} a ${fmtW(last.kg)} ${massUnit()} in ${hist.length} sedute. Valori nella tabella sotto.`,
-        })
-      : '<p class="subtle">Il grafico dell\'andamento compare dalla seconda seduta.</p>'}
-    <p class="subtle">Serie più pesante di ogni seduta. Il carico sale quando completi le ripetizioni con buona tecnica.</p>
-    <div class="table-scroll"><table><thead><tr><th>Seduta</th><th>Serie più pesante</th><th>Volume <span class="badge-calc">calc.</span></th></tr></thead><tbody>${[...hist].reverse().slice(0, 4).map((h) => `<tr><td>${esc(fmtDate(h.date))}<small>W${esc(h.week)} · ${h.sets} serie</small></td><td>${fmtW(h.kg)} ${massUnit()} × ${esc(h.reps ?? "—")}</td><td>${fmtW(h.volume, 0)} ${massUnit()}</td></tr>`).join("")}</tbody></table></div>`;
-}
-
-function loadsTable() {
-  const rows = [];
-  for (const [routine, exs] of Object.entries(app.state.routines)) {
-    for (const ex of exs) {
-      const hist = exerciseHistory(linkedSessions(app.state, app.sessions), ex.id);
-      if (!hist.length) continue;
-      const last = hist[hist.length - 1];
-      const prev = hist[hist.length - 2];
-      const delta = prev ? last.kg - prev.kg : null;
-      rows.push(`<tr><td>${esc(ex.name)}<small>${esc(dayLabel(app.state, routine))}</small></td><td>${fmtW(last.kg)} ${massUnit()}<small>${esc(fmtDate(last.date))}</small></td><td>${delta == null ? "—" : `${signed(toUnit(delta))} ${massUnit()}`}</td></tr>`);
-    }
-  }
-  return rows.length
-    ? `<div class="table-scroll"><table><thead><tr><th>Esercizio</th><th>Carico max ultima</th><th>vs precedente</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
-    : empty("Nessun carico registrato", "I confronti compaiono dopo le prime sedute.");
-}
-
 function weightTab() {
   const arr = readings();
   const weigh = [...app.state.weights].sort((a, b) => b.date.localeCompare(a.date));
@@ -260,25 +212,7 @@ function musclePanel() {
   if (!rows.length) return empty("Nessuna serie questa settimana", "Compare dopo la prima seduta della settimana.");
   const max = rows[0].sets;
   return `<div class="hbars">${rows.map((x) => `<div class="hbar"><span>${esc(x.muscle)}</span><div class="bar" role="img" aria-label="${x.sets} serie"><div data-pct-w="${Math.round((x.sets / max) * 100)}"></div></div><strong>${x.sets}</strong></div>`).join("")}</div>
-    <p class="subtle">Serie di lavoro fatte, senza riscaldamento. Il gruppo di ogni esercizio si cambia dalla scheda in Palestra.</p>`;
-}
-
-/** Ultime 4 settimane contro le 4 prima (piano §7.6): tabella, nessun grafico; un periodo vuoto resta "—". */
-function periodPanel() {
-  const { current, previous } = periodCompare(app.sessions, app.today.date);
-  if (!current && !previous) return empty("Ancora nessuna seduta", "Il confronto compare dopo la prima seduta conclusa.");
-  const time = (m) => (m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
-  const rows = [
-    ["Sedute", (p) => p.sessions],
-    ["Serie di lavoro", (p) => p.sets],
-    ["Volume", (p) => `${fmtW(p.volume, 0)} ${massUnit()}`],
-    ["Tempo", (p) => time(p.minutes)],
-  ];
-  const weeks = PERIOD_DAYS / 7;
-  const col = (p, f) => esc(p ? f(p) : "—");
-  return `<div class="table-scroll"><table><thead><tr><th scope="col"><span class="sr-only">Misura</span></th><th scope="col">Ultime ${weeks} settimane</th><th scope="col">${weeks} settimane prima</th></tr></thead>
-    <tbody>${rows.map(([label, f]) => `<tr><th scope="row">${label}</th><td>${col(current, f)}</td><td>${col(previous, f)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="subtle">${previous ? "" : `Nessuna seduta nelle ${weeks} settimane prima: niente da confrontare. `}Contano le serie confermate con le ripetizioni, senza riscaldamento, anche a corpo libero; il volume è ${massUnit()} × ripetizioni delle serie con carico. Il tempo somma le sedute con la durata.</p>`;
+    <p class="subtle">Serie di lavoro fatte, senza riscaldamento. Il gruppo di ogni esercizio si cambia in Programma.</p>`;
 }
 
 /** Calendario del mese (piano §7.6): i giorni con una seduta conclusa la aprono, per vederla o correggerla. */
@@ -304,7 +238,7 @@ function sessionCalendar() {
 function historyPanel() {
   const sessions = app.sessions.filter((s) => s.status === "done");
   return panel(
-    `${icon("calendar")}Storico allenamenti`,
+    "Storico allenamenti",
     sessions.length
       ? sessionCalendar() + sessions
           .map((s) => {
@@ -317,16 +251,123 @@ function historyPanel() {
   );
 }
 
+// ---- Allenamento: numeri delle ultime settimane, volume, record, andamento per esercizio (incarico 02) ----------
+/** Volume in kg (o lb) leggibile: sopra mille in migliaia, con l'unità scelta. */
+const fmtVolume = (kg) => {
+  const v = toUnit(kg);
+  return v >= 1000 ? `${fmtNum(v / 1000, 1)}${massUnit() === "kg" ? " t" : "k lb"}` : `${fmtNum(v, 0)} ${massUnit()}`;
+};
+
+/** Variazione rispetto al periodo prima: freccia e scarto; senza un periodo prima solo "—". */
+function delta(now, before, fmt = (n) => fmtNum(n, 0)) {
+  if (before == null || now == null) return `<span class="delta flat">—</span>`;
+  const d = now - before;
+  if (!d) return `<span class="delta flat">uguale</span>`;
+  return `<span class="delta ${d > 0 ? "up" : "down"}">${icon(d > 0 ? "arrow-up" : "arrow-down", "sm")}${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}</span>`;
+}
+
+function kpis() {
+  const { current: c, previous: p } = periodCompare(app.sessions, app.today.date);
+  if (!c && !p) return "";
+  const minutes = (m) => (m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)}<small> h </small>${Math.round(m % 60)}<small> min</small>` : `${Math.round(m)}<small> min</small>`);
+  const tile = (label, value, d) => `<div class="kpi"><span class="kpi-label">${label}</span><strong class="kpi-value num">${value}</strong>${d}</div>`;
+  return `<section class="kpis" aria-labelledby="kpi-title">
+    <h2 id="kpi-title" class="sec-title">Ultime ${PERIOD_DAYS / 7} settimane <small>rispetto alle ${PERIOD_DAYS / 7} prima</small></h2>
+    <div class="kpi-grid">
+      ${tile("Sedute", c ? c.sessions : 0, delta(c?.sessions ?? 0, p?.sessions))}
+      ${tile("Serie di lavoro", c ? c.sets : 0, delta(c?.sets ?? 0, p?.sets))}
+      ${tile("Volume", c ? fmtVolume(c.volume).replace(/ (t|kg|lb|k lb)$/, "<small> $1</small>") : "—", delta(c?.volume, p?.volume, fmtVolume))}
+      ${tile("Tempo", minutes(c?.minutes), delta(c?.minutes, p?.minutes, (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`)))}
+    </div>
+  </section>`;
+}
+
+/** Barre del volume per settimana: la settimana in corso in evidenza, valore scritto solo su quella e sul massimo. */
+function volumePanel() {
+  const weeks = weeklyLoad(app.sessions, app.today.date, 12);
+  if (!weeks.length) return "";
+  const max = Math.max(...weeks.map((w) => w.volume), 1);
+  const top = weeks.reduce((a, b) => (b.volume > a.volume ? b : a));
+  const now = mondayOf(app.today.date);
+  const short = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
+  const bar = (w, i) => {
+    const label = `Settimana dal ${fmtDate(w.monday)}: ${w.sessions} ${w.sessions === 1 ? "seduta" : "sedute"}, ${w.sets} serie, volume ${fmtVolume(w.volume)}`;
+    const show = w.monday === now || w === top;
+    return `<li class="vcol ${w.monday === now ? "now" : ""}" tabindex="0" aria-label="${esc(label)}">
+      <span class="vval ${show ? "" : "hover-only"}">${esc(fmtVolume(w.volume))}</span>
+      <span class="vtrack"><i data-pct-h="${Math.max(w.volume ? 3 : 0, Math.round((w.volume / max) * 100))}"></i></span>
+      <span class="vday ${i % 2 && weeks.length > 6 && w.monday !== now ? "minor" : ""}">${esc(short(w.monday))}</span>
+    </li>`;
+  };
+  const total = weeks.reduce((v, w) => v + w.volume, 0);
+  return panel(`Volume per settimana`,
+    `<p class="chart-sub">${weeks.length} ${weeks.length === 1 ? "settimana" : "settimane"} · ${esc(fmtVolume(total))} in tutto</p>
+    <ol class="vbars" aria-label="Volume per settimana">${weeks.map(bar).join("")}</ol>
+    <p class="subtle">${massUnit()} × ripetizioni delle serie di lavoro con carico. Tocca una barra per il valore.</p>`);
+}
+
+/** Esercizi con dati, per la scelta e per i record. */
+function exercisesWithData() {
+  const linked = linkedSessions(app.state, app.sessions);
+  const all = [...Object.entries(app.state.routines).flatMap(([routine, exs]) => exs.map((ex) => ({ ...ex, routine }))), ...(app.state.exerciseArchive || []).map((ex) => ({ ...ex, routine: "" }))];
+  const seen = new Set();
+  return all.filter((ex) => !seen.has(ex.id) && seen.add(ex.id)).map((ex) => ({ ex, hist: exerciseHistory(linked, ex.id) })).filter((x) => x.hist.length);
+}
+
+const RECORDS_DAYS = 28;
+function recordsPanel() {
+  const since = addDays(app.today.date, -RECORDS_DAYS);
+  const recs = exercisesWithData()
+    .flatMap(({ ex, hist }) => loadRecords(hist).map((r) => ({ ...r, ex })))
+    .filter((r) => r.date > since)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const body = recs.length
+    ? `<ul class="records">${recs.slice(0, 6).map((r) => `<li><button type="button" class="record" data-ex-page="${esc(r.ex.id)}">
+        <span class="record-ic">${icon("trophy", "sm")}</span>
+        <span class="record-main"><strong>${esc(r.ex.name)}</strong><small>${esc(fmtDate(r.date))} · ${esc(fmtW(r.kg))} ${massUnit()} × ${esc(r.reps ?? "—")}</small></span>
+        <span class="record-gain num">+${esc(fmtW(r.gain))} ${massUnit()}</span></button></li>`).join("")}</ul>${recs.length > 6 ? `<p class="subtle">E altri ${recs.length - 6}.</p>` : ""}`
+    : `<p class="subtle">Nessun nuovo massimo di carico nelle ultime ${RECORDS_DAYS / 7} settimane.</p>`;
+  return panel(`Record recenti`, `${body}<p class="subtle">Serie più pesante di una seduta oltre tutte quelle prima.</p>`);
+}
+
+function exerciseTrend() {
+  const list = exercisesWithData();
+  if (!list.length) return panel("Andamento per esercizio", empty("Nessun carico registrato", "Il grafico compare dopo la prima seduta conclusa."));
+  const { ex, hist } = list.find((x) => x.ex.id === ui.exercise) || list[0];
+  const best = hist.reduce((a, b) => (b.kg > a.kg ? b : a));
+  const last = hist[hist.length - 1];
+  const options = [...Object.keys(app.state.routines), ""].map((r) => {
+    const items = list.filter((x) => x.ex.routine === r);
+    return items.length ? `<optgroup label="${r ? esc(dayLabel(app.state, r)) : "Non più in scheda"}">${items.map((x) => `<option value="${esc(x.ex.id)}" ${x.ex.id === ex.id ? "selected" : ""}>${esc(x.ex.name)}</option>`).join("")}</optgroup>` : "";
+  }).join("");
+  const change = hist.length > 1 ? last.kg - hist[0].kg : null;
+  return panel("Andamento per esercizio",
+    `<div class="trend-pick"><label class="sr-only" for="ex-pick">Esercizio</label><select id="ex-pick" data-ex-pick>${options}</select><button type="button" class="btn small ghost" data-ex-page="${esc(ex.id)}">Storia</button></div>
+    <div class="trend-facts">
+      <div><span>Ultima</span><strong class="num">${fmtW(last.kg)}<small> ${massUnit()} × ${esc(last.reps ?? "—")}</small></strong></div>
+      <div><span>Massimo</span><strong class="num">${fmtW(best.kg)}<small> ${massUnit()}</small></strong></div>
+      <div><span>Dalla prima</span><strong class="num ${change > 0 ? "up" : ""}">${change == null ? "—" : `${signed(toUnit(change))}<small> ${massUnit()}</small>`}</strong></div>
+    </div>
+    ${hist.length > 1
+      ? lineChart({
+          points: hist.map((h) => ({ date: h.date, value: toUnit(h.kg), tip: `× ${h.reps ?? "—"} rip. · ${h.sets} serie` })),
+          unit: massUnit(),
+          label: `${ex.name}: serie più pesante per seduta, da ${fmtW(hist[0].kg)} a ${fmtW(last.kg)} ${massUnit()} in ${hist.length} sedute.`,
+        })
+      : '<p class="subtle">La linea compare dalla seconda seduta.</p>'}
+    <p class="subtle">Serie più pesante di ogni seduta (${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}).</p>`);
+}
+
 const trainingTab = () =>
-  `<div class="split"><div class="stack">${panel(`${icon("list-checks")}Costanza`, consistencyPanel())}${panel(`${icon("calendar")}Confronto tra periodi`, periodPanel())}${panel(`${icon("dumbbell")}Serie per gruppo · questa settimana`, musclePanel())}${historyPanel()}</div>
-  ${panel(
-    `${icon("trending-up")}Carichi`,
-    `${tabs([["trend", "Per esercizio"], ["recent", "Ultimi carichi"]], ui.loads, "Carichi", "loads", "progress-loads-panel")}${tabpanel("progress-loads-panel", "Carichi", ui.loads, ui.loads === "recent" ? loadsTable() : exercisePanel())}`,
-    "", "", "ex-panel",
-  )}</div>`;
+  `${kpis()}
+  <div class="pgrid">
+    <div class="pcol">${volumePanel()}${exerciseTrend()}</div>
+    <div class="pcol">${recordsPanel()}${panel("Serie per gruppo · questa settimana", musclePanel())}${panel("Costanza", consistencyPanel())}</div>
+  </div>
+  ${historyPanel()}`;
 
 // Schede di ciò che l'utente segue (D-052); l'allenamento c'è sempre.
-const TABS = [["weight", "Peso", "scale", "weight"], ["training", "Allenamento", "dumbbell", null], ["sleep", "Sonno", "moon", "sleep"], ["heart", "Orologio", "watch", "watch"]];
+const TABS = [["training", "Allenamento", "dumbbell", null], ["weight", "Peso", "scale", "weight"], ["sleep", "Sonno", "moon", "sleep"], ["heart", "Orologio", "watch", "watch"]];
 
 export function render() {
   const shown = TABS.filter(([, , , f]) => !f || tracks(app.state.features, f)).map(([k, l, i]) => [k, l, i]);
@@ -437,7 +478,6 @@ export async function onClick(t) {
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage), false;
   if (t.dataset.tab) return (ui.tab = t.dataset.tab), true;
   if (t.dataset.list) return (ui.list = t.dataset.list), true;
-  if (t.dataset.loads) return (ui.loads = t.dataset.loads), true;
   if (t.matches("[data-add-sleep]")) return openSleepLog({ date: app.today.date }), false;
   if (t.dataset.editSleep) return openSleepLog({ date: t.dataset.editSleep }), false;
   if (t.dataset.editWeight) {

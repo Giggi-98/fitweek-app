@@ -1089,3 +1089,75 @@ button.srow:active, label.srow:active { background: var(--color-surface-2); }
 .settings .program-list .entry .button-row { gap: 0; }
 .topbar .icon-btn.active { color: var(--color-accent-text); }
 .program-actions .btn { padding: 0 var(--space-2); }
+
+/* ================================================================== Progressi (incarico 02) */
+.panel { box-shadow: none; border-radius: var(--radius-md); padding: var(--space-4); }
+.panel-head h3 { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; }
+.panel-head h3 .icon { color: var(--color-accent-text); }
+.sec-title { font-size: var(--text-lg); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
+.sec-title small { font-family: var(--font); font-size: var(--text-sm); font-weight: 500; color: var(--color-text-muted); }
+.kpis { display: grid; gap: var(--space-3); }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.kpi { display: grid; gap: 2px; align-content: start; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); }
+.kpi-label { font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 600; }
+.kpi-value { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.1; font-weight: 700; }
+.kpi-value small { font-family: var(--font); font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 600; }
+.delta { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); font-weight: 650; color: var(--color-text-muted); }
+.delta.up { color: var(--color-accent-text); }
+.delta .icon { width: 14px; height: 14px; }
+.pgrid { display: grid; gap: var(--space-4); }
+.pcol { display: grid; gap: var(--space-4); align-content: start; }
+.chart-sub { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: calc(-1 * var(--space-2)); }
+/* barre verticali del volume: HTML, nessuna libreria; altezza dai dati con data-pct-h */
+.vbars { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; height: 200px; }
+.vcol { position: relative; display: grid; grid-template-rows: auto 1fr auto; height: 100%; gap: 4px; outline: none; }
+.vval { font-size: 11px; font-weight: 650; text-align: center; white-space: nowrap; color: var(--color-text); min-height: 14px; }
+.vval.hover-only { visibility: hidden; }
+.vcol:hover .vval, .vcol:focus-visible .vval, .vcol:focus .vval { visibility: visible; }
+.vcol:focus-visible .vday { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.vtrack { position: relative; min-height: 0; }
+.vtrack i { position: absolute; left: 0; right: 0; bottom: 0; display: block; border-radius: 4px 4px 0 0; background: var(--chart-muted); transform-origin: bottom; transition: background var(--motion-state); }
+.vcol.now .vtrack i { background: var(--chart-1); }
+.vcol:hover .vtrack i { background: var(--color-text-faint); }
+.vcol.now:hover .vtrack i { background: var(--color-accent-hover); }
+.vday { font-size: 11px; text-align: center; color: var(--color-text-faint); white-space: nowrap; }
+.vday.minor { visibility: hidden; }
+.vcol.now .vday { color: var(--color-accent-text); font-weight: 700; }
+/* in testa allo scorrimento della pagina: le barre crescono una dopo l'altra, la linea si disegna */
+#content[data-anim="enter"] .vtrack i { animation: grow-y var(--motion-celebrate) var(--ease-enter) both; }
+#content[data-anim="enter"] .vcol:nth-child(2) .vtrack i { animation-delay: 30ms; }
+#content[data-anim="enter"] .vcol:nth-child(3) .vtrack i { animation-delay: 60ms; }
+#content[data-anim="enter"] .vcol:nth-child(4) .vtrack i { animation-delay: 90ms; }
+#content[data-anim="enter"] .vcol:nth-child(5) .vtrack i { animation-delay: 120ms; }
+#content[data-anim="enter"] .vcol:nth-child(6) .vtrack i { animation-delay: 150ms; }
+#content[data-anim="enter"] .vcol:nth-child(7) .vtrack i { animation-delay: 180ms; }
+#content[data-anim="enter"] .vcol:nth-child(8) .vtrack i { animation-delay: 210ms; }
+#content[data-anim="enter"] .vcol:nth-child(n+9) .vtrack i { animation-delay: 240ms; }
+.trend-pick { display: flex; gap: var(--space-2); align-items: center; }
+.trend-pick select { flex: 1; font-weight: 650; }
+.trend-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.trend-facts > div { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.trend-facts span { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 600; }
+.trend-facts strong { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.1; }
+.trend-facts strong small { font-family: var(--font); font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 600; }
+.trend-facts strong.up { color: var(--color-accent-text); }
+.records { list-style: none; margin: 0; padding: 0; display: grid; }
+.records li + li { border-top: 1px solid var(--color-border); }
+.record { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) 0; border: 0; background: none; color: inherit; text-align: left; }
+.record-ic { flex: 0 0 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-accent-text); }
+.record-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.record-main strong { font-weight: 600; }
+.record-main small { color: var(--color-text-muted); font-size: var(--text-sm); }
+.record-gain { font-weight: 700; color: var(--color-accent-text); }
+#content[data-anim="enter"] .records li { animation: rise var(--motion-panel) var(--ease-enter) both; }
+#content[data-anim="enter"] .records li:nth-child(2) { animation-delay: 60ms; }
+#content[data-anim="enter"] .records li:nth-child(3) { animation-delay: 120ms; }
+#content[data-anim="enter"] .records li:nth-child(n+4) { animation-delay: 180ms; }
+.hbar .bar { height: 10px; background: var(--color-surface-2); }
+table.cons td.done { background: var(--chart-1); color: var(--color-on-accent); }
+table.cons thead th.current { color: var(--color-accent-text); }
+@media (min-width: 900px) {
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pgrid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .vbars { height: 240px; }
+}
