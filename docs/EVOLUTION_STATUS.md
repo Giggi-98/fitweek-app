@@ -13,11 +13,11 @@ automaticamente*, *provato sul dispositivo*, *rilasciato*. Si dichiara solo ciò
 |---|---|---|
 | F0 Contesto e storage | ✅ chiusa | — |
 | F1 Solo allenamento, dati legacy protetti | ✅ chiusa, rilasciata | — |
-| F2 Archivio locale e avvio senza server | 🔄 quasi chiusa | prova dell'uso senza server sul telefono (APK di prova pronto) |
+| F2 Archivio locale e avvio senza server | ✅ chiusa nel codice, provata sul telefono (APK di prova) | rilascio |
 | F3 Programmi generici | ✅ chiusa, rilasciata | — |
 | F4 Import/export programmi | ✅ chiusa, rilasciata | — |
 | F5 Allenamento potenziato | ✅ chiusa, rilasciata | prova sul telefono dei singoli punti |
-| F6 Server facoltativo e sincronizzazione | 🔄 implementata, non rilasciata | deploy, prova sul telefono, schermata dei conflitti (fase grafica) |
+| F6 Server facoltativo e sincronizzazione | 🔄 implementata, provata in parte sul telefono, non rilasciata | deploy, prova dell'unione e di più dispositivi, schermata dei conflitti (fase grafica) |
 | F7 Pronta per altre persone | 🔄 metà | inglese, licenza, testi della scheda dell'autore nell'APK, canale di distribuzione |
 | F8 Restyling grafico | ⏸ fermo per scelta dell'autore | aspetta il prompt con i binari |
 
@@ -91,8 +91,15 @@ in 60 s) e del singolo esercizio nel tempo (D-098). *Provato sul telefono* con i
   `docs/COMPATIBILITY.md`; APK di prova con un altro id (D-107).
 
 ### F6 — implementata, non rilasciata
-Vedi sopra. Restano: deploy della 1.30.x, prova sul telefono con l'APK di prova (compilato,
-`/root/fitweek-prova/fitweek-test.apk`; non installato: il telefono non era raggiungibile con adb), schermata di confronto dei conflitti
+Vedi sopra. Prova nativa del 2026-12-10 sul Samsung S25 Ultra (Android 17) con l'APK di prova `app.fitweek.test` 1.30.2,
+installato via adb accanto all'app vera (non toccata) e disinstallato alla fine; server di prova usa-e-getta, poi
+tolto. WebView guidata via adb, arresto del processo con `am force-stop`. **11 controlli su 11 passati**: archivio
+SQLite nativo con coda durevole; seduta senza server con serie e "Dopo"; dopo l'arresto forzato stessa seduta, stesso
+id della serie, "Dopo" ancora lì; collegamento al server vuoto con stessa seduta, stessi id e stessa revisione; serie
+segnata con il server e arresto subito dopo, arrivata al server alla riapertura; accesso scaduto (sessioni revocate
+sul server): si continua, "Invio sospeso", la serie parte dopo il nuovo accesso; server ripristinato: invio sospeso;
+scollegamento con le 3 serie rimaste sul telefono; nessun errore JavaScript.
+Restano: deploy della 1.30.x, prova sul telefono dell'unione con un server che ha dati e di più dispositivi, schermata di confronto dei conflitti
 (oggi le copie in conflitto compaiono nello storico come sedute in più), fusione campo per campo dello stato.
 
 ### F7 — a metà (1.27.0–1.27.1)
@@ -127,7 +134,9 @@ i binari.
 
 Provati sul telefono reale (2026-12-10): notifiche e sveglie esatte, aggiornamento dell'app in background ad app
 chiusa, diario dell'app, permessi di Health Connect e sonno importato, scorciatoia Allenamento, archivio dello
-storico, battito per serie. **Mai provati**: tutto ciò che è nuovo nelle 1.29–1.30 (`docs/UI_HANDOFF.md` §9), l'uso senza server, l'app per l'orologio Wear OS, il lavoro senza rete
+storico, battito per serie. Provati con l'APK di prova (2026-12-10): uso senza server, coda durevole dopo l'arresto, collegamento, accesso
+scaduto, server ripristinato, scollegamento (`docs/UI_HANDOFF.md` §9). **Mai provati**: le altre novità delle
+1.29–1.30 elencate nello stesso §9, l'app per l'orologio Wear OS, il lavoro senza rete
 in palestra con una seduta vera (le sedute vere dell'autore lo usano già, ma senza una prova guidata della checklist).
 Checklist: `docs/ANDROID_CHECKLIST.md`.
 

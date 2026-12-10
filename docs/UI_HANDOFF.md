@@ -116,16 +116,23 @@ dell'autore e i suoi dati non sono fixture.
   toccati: `pairing` 14 (3 lanci di fila), `merge` 5, `devices` 6, `logger` 10, `workout` 45, `wear` 12, `localfirst`
   16, `program` 63, `reliability` 28, `standalone` 18, `nosrv` 10, `live` 5, `native` 31, `ux` 39, `health` 27,
   `screens` 5 PASS.
-- Prova nativa sul telefono: **vedi §9**.
+- Prova nativa sul telefono: 11 controlli su 11 (§9).
 
 ## 9. Prova sul dispositivo e limiti
 
 - APK di prova: `TEST_APP_ID=app.fitweek.test APK_OUT=<cartella> scripts/build-apk.sh http://<server-di-prova> next`
-  (nome "FitWeek prova", WebView guidabile via adb, nessun aggiornamento automatico). Stato della prova: in
-  `docs/EVOLUTION_STATUS.md`.
-- Non provati su un telefono: tutto ciò che è nuovo nelle 1.29–1.30 (logger fuori ordine, coda in SQLite dopo un
-  arresto, uso senza server, collegamento, unione, credenziali scadute, più dispositivi, ripristino sicuro), l'app
-  Wear OS (il comando dall'orologio ora porta `sid`).
+  (nome "FitWeek prova", WebView guidabile via adb, nessun aggiornamento automatico).
+- Prova nativa del 2026-12-10 sul Samsung S25 Ultra (Android 17) con l'APK di prova `app.fitweek.test` 1.30.2,
+  installato via adb accanto all'app vera (non toccata) e disinstallato alla fine; server di prova usa-e-getta, poi
+  tolto. WebView guidata via adb, arresto del processo con `am force-stop`. **11 controlli su 11 passati**: archivio
+  SQLite nativo con coda durevole; seduta senza server con serie e "Dopo"; dopo l'arresto forzato stessa seduta, stesso
+  id della serie, "Dopo" ancora lì; collegamento al server vuoto con stessa seduta, stessi id e stessa revisione; serie
+  segnata con il server e arresto subito dopo, arrivata al server alla riapertura; accesso scaduto (sessioni revocate
+  sul server): si continua, "Invio sospeso", la serie parte dopo il nuovo accesso; server ripristinato: invio sospeso;
+  scollegamento con le 3 serie rimaste sul telefono; nessun errore JavaScript.
+- Non provati su un telefono: unione con un server che ha dati, più dispositivi sulla stessa seduta, ripristino da
+  file sul telefono, serie "già fatta", sostituzione dopo alcune serie, l'app Wear OS (il comando dall'orologio ora
+  porta `sid`).
 - Limiti noti: nessuna schermata di confronto per le copie in conflitto; lo stato del telefono non si fonde campo per
   campo con quello del server; i tag GitHub arrivano alla v1.8.0; `reliability.e2e.js` a volte resta su
   "Caricamento…" (problema noto, CLAUDE.md).
