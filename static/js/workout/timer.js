@@ -1,6 +1,6 @@
 // Timer di recupero basato su un orario di fine (non su contatori): sopravvive a schermo spento,
 // cambi di scheda e ricariche.
-import { $, fmtClock, storage } from "../util.js";
+import { fmtClock, storage } from "../util.js";
 
 const KEY = "fitweek.restTimer.v1";
 const PREFS = "fitweek.prefs.v1";
@@ -26,21 +26,21 @@ function beep() {
   }
 }
 
+/** Aggiorna solo i testi del recupero (blocco del logger, barra della seduta): nessun ridisegno della pagina, così
+ *  campi, fuoco e cursore restano dove sono. Cifre stabili, senza animazione di conteggio. */
 function paint() {
-  const bar = $("#rest-bar");
   const t = storage.get(KEY);
+  const body = document.body;
+  body.classList.toggle("has-rest", Boolean(t));
   if (!t) {
-    bar.classList.add("hidden");
-    document.body.classList.remove("has-rest");
+    body.classList.remove("rest-done");
     return;
   }
   const left = (t.end - Date.now()) / 1000;
-  bar.classList.remove("hidden");
-  document.body.classList.add("has-rest");
-  $("#rest-label").textContent = left > 0 ? "Recupero" : "Recupero finito";
-  $("#rest-time").textContent = left > 0 ? fmtClock(left) : "Vai!";
-  $("#rest-progress").style.width = `${Math.max(0, Math.min(100, (left / t.total) * 100))}%`;
-  bar.dataset.done = left <= 0 ? "1" : "";
+  body.classList.toggle("rest-done", left <= 0);
+  const label = left > 0 ? `Recupero${t.label ? ` · ${t.label}` : ""}` : "Recupero terminato";
+  for (const el of document.querySelectorAll(".js-rest-label")) el.textContent = label;
+  for (const el of document.querySelectorAll(".js-rest-time")) el.textContent = fmtClock(Math.max(0, left));
   if (left <= 0 && !t.alerted) {
     storage.set(KEY, { ...t, alerted: true });
     if (prefs().vibrate) navigator.vibrate?.([250, 120, 250]);
@@ -53,9 +53,10 @@ function paint() {
 export const restEnd = () => storage.get(KEY)?.end || 0;
 const announce = () => globalThis.dispatchEvent?.(new Event("fitweek:rest"));
 
-/** @param origin id della serie che ha fatto partire il recupero (D-102): toglierne un'altra non lo ferma */
-export function startRest(seconds = prefs().restSeconds, origin = null) {
-  storage.set(KEY, { end: Date.now() + seconds * 1000, total: seconds, alerted: false, origin });
+/** @param origin id della serie che ha fatto partire il recupero (D-102): toglierne un'altra non lo ferma
+ *  @param label nome dell'esercizio da cui viene ("Recupero · Lat machine") */
+export function startRest(seconds = prefs().restSeconds, origin = null, label = "") {
+  storage.set(KEY, { end: Date.now() + seconds * 1000, total: seconds, alerted: false, origin, label });
   // Sblocca l'audio su iOS: deve nascere da un gesto dell'utente.
   if (prefs().sound) {
     try {
@@ -72,7 +73,7 @@ export function addRest(seconds) {
   const t = storage.get(KEY);
   if (!t) return startRest(seconds);
   const end = Math.max(Date.now(), t.end) + seconds * 1000;
-  storage.set(KEY, { end, total: Math.max(t.total, (end - Date.now()) / 1000), alerted: false });
+  storage.set(KEY, { ...t, end, total: Math.max(t.total, (end - Date.now()) / 1000), alerted: false });
   run();
   announce();
 }
@@ -94,6 +95,8 @@ function run() {
   clearInterval(tick);
   tick = setInterval(paint, 250);
 }
+/** Ridisegna i testi del recupero dopo un render (i nodi sono nuovi). */
+export const paintRest = () => paint();
 export function initRestTimer() {
   if (storage.get(KEY)) run();
   else paint();

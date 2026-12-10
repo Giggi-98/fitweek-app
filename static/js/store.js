@@ -28,7 +28,7 @@ export const app = {
   sleep: { items: [], summary: null }, // ultime 60 notti (/api/v1/sleep)
   health: [], // passi e battito a riposo degli ultimi 60 giorni, dall'orologio (/api/v1/health-days)
   exNotes: {}, // note per esercizio: id → testo
-  view: "dashboard",
+  view: "training",
   render: () => {}, // impostata da main.js
   onUnauthorized: () => {}, // impostata da main.js
 };

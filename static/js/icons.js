@@ -52,9 +52,20 @@ const P = {
   "droplet": "<path d='M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z' />",
   "pencil": "<path d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z' /> <path d='m15 5 4 4' />",
   "link": "<path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' /> <path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' />",
+  "chevron-left": "<path d='m15 18-6-6 6-6' />",
+  "chevron-down": "<path d='m6 9 6 6 6-6' />",
+  "history": "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' /> <path d='M3 3v5h5' /> <path d='M12 7v5l4 2' />",
+  "list": "<path d='M3 12h.01' /> <path d='M3 18h.01' /> <path d='M3 6h.01' /> <path d='M8 12h13' /> <path d='M8 18h13' /> <path d='M8 6h13' />",
+  "upload": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' /> <polyline points='17 8 12 3 7 8' /> <line x1='12' x2='12' y1='3' y2='15' />",
+  "file-text": "<path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' /> <path d='M14 2v4a2 2 0 0 0 2 2h4' /> <path d='M10 9H8' /> <path d='M16 13H8' /> <path d='M16 17H8' />",
+  "server": "<rect width='20' height='8' x='2' y='2' rx='2' ry='2' /> <rect width='20' height='8' x='2' y='14' rx='2' ry='2' /> <line x1='6' x2='6.01' y1='6' y2='6' /> <line x1='6' x2='6.01' y1='18' y2='18' />",
 };
 
 export function icon(name, cls = "") {
   const body = P[name] || P.info;
   return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 }
+
+/** Segno del prodotto (la "A" del logo Adnixus), colore dal testo: si usa con la classe del contenitore. */
+export const brandMark = (label = "") =>
+  `<svg class="brand-svg" viewBox="380 308 494 408" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} focusable="false"><path fill="currentColor" d="M568 314h116l61 127-80 66-42-86-57 124 31 45-82 120H398Z M755 464l113 246H737l-85-120 31-47c22-31 46-58 72-79Z M626 642l46 68h-92Z"/></svg>`;

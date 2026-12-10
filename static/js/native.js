@@ -160,17 +160,18 @@ async function restNotification(background) {
 const shortcutOf = (url) => /^fitweek:\/\/open\/([a-z]+)$/.exec(url || "")?.[1] || null;
 
 /** Da chiamare all'avvio: listener per tocco sulle notifiche, tasto indietro, riallineamento, scorciatoie. */
-export function initNative({ openReminderById, openShortcut }) {
+export function initNative({ openReminderById, openShortcut, back }) {
   if (!isNative()) return;
   document.documentElement.classList.add("native");
   LN()?.addListener("localNotificationActionPerformed", ({ notification }) => {
     const { reminderId, date } = notification.extra || {};
     if (reminderId && date === app.today?.date) openReminderById(reminderId);
   });
-  AppPlugin()?.addListener("backButton", ({ canGoBack }) => {
+  // Indietro: chiude prima la finestra aperta, poi chiede all'app (primo avvio, seduta → Allenamento); da
+  // Allenamento riduce l'app senza chiudere nulla. La tastiera la chiude Android prima di questo evento.
+  AppPlugin()?.addListener("backButton", () => {
     if (modalOpen()) return closeModal();
-    if (location.hash && location.hash !== "#dashboard") return history.back();
-    if (canGoBack) return history.back();
+    if (back?.()) return;
     AppPlugin().minimizeApp();
   });
   AppPlugin()?.addListener("pause", () => restNotification(true));

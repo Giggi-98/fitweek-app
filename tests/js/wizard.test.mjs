@@ -43,13 +43,31 @@ test("completare crea e attiva il programma una volta sola, con i giorni scelti"
   const first = complete(d, state, ctx);
   assert.equal(first.state.programName, "Forza");
   assert.deepEqual([first.state.rotation, first.state.schedule], [false, { 0: "A", 4: "A" }]);
-  assert.deepEqual(first.prefs, { massUnit: "lb" });
+  assert.deepEqual(first.prefs, { massUnit: "lb", theme: "auto" });
+  assert.deepEqual(first.state.programs || [], [], "il programma vuoto di partenza non resta tra quelli salvati");
   assert.equal(first.draft.status, "completed");
   const again = complete(first.draft, first.state, ctx);
   assert.equal(again.already, true);
   assert.equal(again.state, first.state, "nessun cambiamento");
   const replay = complete(d, first.state, ctx); // la stessa bozza completata due volte (doppio tocco prima del salvataggio)
   assert.equal(replay.state.programs.filter((p) => p.name === "Forza").length + (replay.state.programName === "Forza" ? 1 : 0), 1, "un solo programma");
+});
+
+test("crea: il nome della prima giornata entra nel programma; il tema scelto arriva alle preferenze", () => {
+  let d = setStep(fresh(), "preferences", { units: "kg", theme: "light" }, NOW);
+  d = setStep(setStep(d, "program", { mode: "create", name: "Forza", day: "  Spinta  " }, NOW), "rhythm", { mode: "rotation" }, NOW);
+  const r = complete(d, initialState("2026-12-01"), ctx);
+  assert.deepEqual([r.state.dayNames, r.state.routines], [{ A: "Spinta" }, { A: [] }]);
+  assert.equal(r.prefs.theme, "light");
+});
+
+test("un programma già in uso con esercizi resta tra i salvati quando il primo avvio ne crea un altro", () => {
+  const state = { ...initialState("2026-12-01"), routines: { A: [{ id: "e1", name: "Panca", sets: [3], reps: "8" }] } };
+  let d = setStep(fresh(), "preferences", { units: "kg" }, NOW);
+  d = setStep(setStep(d, "program", { mode: "create", name: "Nuovo" }, NOW), "rhythm", { mode: "rotation" }, NOW);
+  const r = complete(d, state, ctx);
+  assert.equal(r.state.programs.length, 1);
+  assert.equal(r.state.programs[0].routines.A[0].id, "e1");
 });
 
 test("importare: il programma del file diventa quello in uso, a rotazione", () => {
@@ -71,6 +89,8 @@ test("allenamento libero: nessun programma, una seduta con id fisso; più tardi:
   assert.equal(r.state, state);
   assert.deepEqual(r.session, { id: freeSessionIdOf(d), routine: "libero", week: 1, date: "2026-12-10" });
   assert.equal(complete(d, state, ctx).session.id, r.session.id, "stesso id a ogni completamento");
+  const withEx = complete(setStep(d, "program", { mode: "free", exercise: { id: "x-panca", name: "Panca", isNew: true } }, NOW), state, ctx);
+  assert.deepEqual(withEx.session.exercise, { id: "x-panca", name: "Panca", isNew: true }, "il primo esercizio arriva con la seduta, non prima");
   const later = complete(setStep(d, "program", { mode: "later" }, NOW), state, ctx);
   assert.deepEqual([later.state, later.session], [state, null]);
 });

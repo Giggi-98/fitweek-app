@@ -7,7 +7,7 @@ set -euo pipefail
 : "${APP_URL:?}" "${APP_VERSION:?}"
 CHANNEL="${CHANNEL:-stable}"
 APP_ID="app.fitweek.personal"
-APP_NAME="FitWeek"
+APP_NAME="Adnixus"   # nome visibile (incarico 02); id, file e chiavi restano fitweek
 STEM="fitweek"
 if [[ "$CHANNEL" == next ]]; then
   APP_ID="app.fitweek.personal.next"   # id storico dell'app autonoma: cambiarlo impedirebbe di aggiornarla
@@ -15,7 +15,7 @@ if [[ "$CHANNEL" == next ]]; then
 fi
 if [[ -n "${TEST_APP_ID:-}" ]]; then   # prova accanto all'app vera: altro id, altro nome, nessun aggiornamento
   APP_ID="$TEST_APP_ID"
-  APP_NAME="FitWeek prova"
+  APP_NAME="Adnixus prova"
   STEM="fitweek-test"
 fi
 WEBVIEW_DEBUG=""   # solo nell'APK di prova: la WebView si guida dal computer via adb (prova nativa, incarico 01 §10)
@@ -973,19 +973,26 @@ IFS=. read -r MA MI PA <<<"$APP_VERSION"
 CODE=$((MA * 10000 + MI * 100 + PA))
 sed -i "s/versionCode [0-9]*/versionCode ${CODE}/; s/versionName \"[^\"]*\"/versionName \"${APP_VERSION}\"/" android/app/build.gradle
 
-# Icone: quadrato verde con rombo (launcher) e rombo bianco monocromatico (barra notifiche).
+# Icone (incarico 02): segno "A" di Adnixus in lime su grafite (launcher) e in bianco pieno (barra notifiche).
+# Lo stesso tracciato di brandMark() in static/js/icons.js.
 RES=android/app/src/main/res
+BRAND_PATH='M568 314h116l61 127-80 66-42-86-57 124 31 45-82 120H398Z M755 464l113 246H737l-85-120 31-47c22-31 46-58 72-79Z M626 642l46 68h-92Z'
+brand_svg() { # $1 colore del segno, $2 sfondo ("none" o colore), $3 margine attorno al segno (unità del tracciato)
+  local side=$((470 + 2 * $3)) # il segno occupa x 398–868, y 314–710: centro 633,512
+  local x=$((633 - side / 2)) y=$((512 - side / 2))
+  cat <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="$x $y $side $side"><rect x="$x" y="$y" width="$side" height="$side" rx="$((side * 22 / 100))" fill="$2"/><path fill="$1" d="$BRAND_PATH"/></svg>
+SVG
+}
+brand_svg '#c8ff47' '#0b0d10' 120 > /work/ic_launcher.svg
+brand_svg '#ffffff' 'none' 30 > /work/ic_stat.svg
 rm -rf "$RES/mipmap-anydpi-v26"
 for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-  d=${pair%%:*}; s=${pair##*:}; r=$((s * 22 / 100)); c=$((s / 2)); k=$((s * 30 / 100)); i=$((s * 14 / 100))
-  mkdir -p "$RES/mipmap-$d"
-  convert -size ${s}x${s} xc:none -fill '#b8ee7b' -draw "roundrectangle 0,0 $((s-1)),$((s-1)) $r,$r" \
-    -fill '#11260f' -draw "polygon $c,$((c-k)) $((c+k)),$c $c,$((c+k)) $((c-k)),$c" \
-    -fill '#b8ee7b' -draw "polygon $c,$((c-i)) $((c+i)),$c $c,$((c+i)) $((c-i)),$c" "$RES/mipmap-$d/ic_launcher.png"
+  d=${pair%%:*}; s=${pair##*:}; n=$((s / 2))
+  mkdir -p "$RES/mipmap-$d" "$RES/drawable-$d"
+  convert -background none -density 300 /work/ic_launcher.svg -resize ${s}x${s} "$RES/mipmap-$d/ic_launcher.png"
   cp "$RES/mipmap-$d/ic_launcher.png" "$RES/mipmap-$d/ic_launcher_round.png"
-  n=$((s / 2)); nc=$((n / 2)); nk=$((n * 42 / 100))
-  mkdir -p "$RES/drawable-$d"
-  convert -size ${n}x${n} xc:none -fill white -draw "polygon $nc,$((nc-nk)) $((nc+nk)),$nc $nc,$((nc+nk)) $((nc-nk)),$nc" "$RES/drawable-$d/ic_stat_fitweek.png"
+  convert -background none -density 300 /work/ic_stat.svg -resize ${n}x${n} "$RES/drawable-$d/ic_stat_fitweek.png"
 done
 rm -f "$RES"/mipmap-*/ic_launcher_foreground.png
 

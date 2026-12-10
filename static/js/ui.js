@@ -158,9 +158,12 @@ export function dayOptions(selected = isoDate(), n = 14) {
 
 // ---- finestra modale (una alla volta) ------------------------------------------------------
 let modalHandler = null;
-/** Apre la modale con `html`; `handler(target)` riceve i click e restituisce true per chiudere. */
-export function openModal(html, handler) {
+/** Apre la modale con `html`; `handler(target)` riceve i click e restituisce true per chiudere.
+ *  `layout` è l'impaginazione ("sheet": pannello alto per un elenco, come gli esercizi della seduta). */
+export function openModal(html, handler, { layout = "" } = {}) {
   const dlg = $("#modal");
+  if (layout) dlg.dataset.layout = layout;
+  else delete dlg.dataset.layout;
   $("#modal-body").innerHTML = html;
   applyDynamicStyles($("#modal-body"));
   modalHandler = handler;

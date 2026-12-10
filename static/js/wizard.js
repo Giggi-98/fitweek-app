@@ -3,8 +3,10 @@
 // sta fuori dai passi e il server non è mai un passo obbligatorio.
 //
 // Bozza: { id, version, status: open|completed|abandoned|unrecoverable, createdAt, updatedAt, lastValid, data, result? }
-//   data.preferences = { units: "kg"|"lb" }                         (nessun dato corporeo)
-//   data.program     = { mode: "create"|"import"|"free"|"later", name?, text? }
+//   data.preferences = { units: "kg"|"lb", theme?: "auto"|"dark"|"light" }  (nessun dato corporeo)
+//   data.program     = { mode: "create"|"import"|"free"|"later", name?, day?, text?, exercise?: {id, name, isNew}, pdf? }
+//                      (day = nome della prima giornata; exercise = primo esercizio del libero, solo una bozza;
+//                       pdf = conversione del PDF con una chat in corso: "Riprendi importazione" dopo)
 //   data.rhythm      = { mode: "fixed"|"rotation", weekdays?: [0..6] } (solo per "create" e "import")
 // Regole: tornare indietro non cancella gli altri passi; finché non si completa, lo stato dell'app non cambia;
 // completare due volte non crea due programmi né due sedute (id derivati dall'id della bozza).
@@ -112,13 +114,24 @@ export function complete(draft, state, { newId, today, now }) {
   const exists = state.programId === id || (state.programs || []).some((x) => x.id === id);
   if (!exists && (p.mode === "create" || p.mode === "import")) {
     const read = p.mode === "import" ? readProgramFile(p.text) : null;
-    const base = read ? toSavedProgram(read.file, read.checks, newId, () => id, today) : { id, name: p.name.trim(), routines: { A: [] }, dayNames: {}, authorProgram: false };
+    const day = typeof p.day === "string" && p.day.trim() ? { A: p.day.trim().slice(0, 40) } : {};
+    const base = read ? toSavedProgram(read.file, read.checks, newId, () => id, today) : { id, name: p.name.trim(), routines: { A: [] }, dayNames: day, authorProgram: false };
     const rhythm = r.mode === "fixed" ? { rotation: false, schedule: scheduleFor(base.routines, r.weekdays) } : { rotation: true, schedule: {} };
-    next = activateProgram(state, { ...base, ...rhythm }, newId, today);
+    next = withoutEmptyStart(state, activateProgram(state, { ...base, ...rhythm }, newId, today));
   }
-  const session = p.mode === "free" ? { id: freeSessionIdOf(draft), routine: FREE_ROUTINE, week: 1, date: today } : null;
+  const ex = p.mode === "free" && p.exercise?.id ? { exercise: { id: p.exercise.id, name: String(p.exercise.name || "").slice(0, 120), isNew: Boolean(p.exercise.isNew) } } : {};
+  const session = p.mode === "free" ? { id: freeSessionIdOf(draft), routine: FREE_ROUTINE, week: 1, date: today, ...ex } : null;
   const done = { ...draft, status: "completed", updatedAt: now, result: { programId: exists || p.mode === "create" || p.mode === "import" ? id : null, sessionId: session?.id || null } };
-  return { draft: done, state: next, prefs: { massUnit: preferences.units }, session, already: false };
+  return { draft: done, state: next, prefs: { massUnit: preferences.units, theme: preferences.theme || "auto" }, session, already: false };
+}
+
+/** Su un'installazione nuova il programma vuoto di partenza non va tra i programmi salvati: completare il primo avvio
+ *  non lascia un "Il mio programma" vuoto accanto a quello creato o importato. */
+function withoutEmptyStart(before, after) {
+  const empty = Object.values(before.routines || {}).every((l) => !l.length) && !before.programFile;
+  if (!empty) return after;
+  const startId = after.programs.at(-1)?.id;
+  return { ...after, programs: after.programs.filter((x) => !(x.id === startId && Object.values(x.routines || {}).every((l) => !l.length))) };
 }
 
 /** Bozza letta dal telefono: della versione attuale, aggiornata da una precedente, oppure non più proseguibile in

@@ -15,7 +15,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | F5 | Allenamento potenziato | ✅ incrementi 1–10 (1.26.3–1.26.13): duplicare un programma, storico in CSV, allenamento libero, passo del peso per esercizio, confronto tra periodi, istruzioni del programma per esercizio, precedente del movimento o della stessa giornata, obiettivo della serie spiegato e disattivabile, allenamento libero salvato come giornata, superserie, vibrazione e schermo acceso come preferenze, calendario delle sedute (1.27.2); poi kg di un manubrio e ripetizioni per lato (1.27.11), regola dell'obiettivo per esercizio (1.27.13), kg/lb (1.27.14): tutti i punti del piano §7 (prova sul telefono: no) |
 | F6 | Server facoltativo e sincronizzazione | ⬜ |
 | F7 | Preparazione alla distribuzione | 🔄 incrementi 1–2 (1.27.0–1.27.1): installazione generica, privacy, recupero dei dati, diagnostica da copiare, primi passi, informazioni e licenze nell'app |
-| F8 | Progetto e implementazione grafica | ⬜ |
+| F8 | Progetto e implementazione grafica | 🔄 incarico 02, incremento 1 (1.31.0): Adnixus, tre destinazioni, seduta a sé, primo avvio (D-108); in prova dall'autore |
 
 ### Incrementi
 
@@ -103,6 +103,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-10 | Incarico 01, tappa 7 (1.30.1): unione con un server che ha già dati (seduta diversa in due versioni, programmi del telefono tra i salvati, nulla eliminato) e sedute aperte su più dispositivi (`other_open`, voce `owner`, "Continua qui", "Apri questa", "Concludila"; D-106) | implementato, verificato automaticamente; non rilasciato, non provato sul telefono | pytest 233; JS 261; e2e `devices` 6, `merge` 5, `pairing` 14, `logger` 10, `workout` 45, `wear` 12, `localfirst` 16, `program` 63, `reliability` 28, `standalone` 18, `nosrv` 9, `live` 5, `screens` 5 |
 | 2026-12-10 | Incarico 01, tappa 8 (1.30.2): ripristino sul telefono con validazione completa, copia recuperabile, verifica e ritorno; migrazioni 17–18 provate sulle 260 sedute scritte con lo schema 16; `docs/COMPATIBILITY.md`; APK di prova con `TEST_APP_ID` (D-107) | implementato, verificato automaticamente; non rilasciato, non provato sul telefono | pytest 235; JS 265; e2e `nosrv` 10, `ux` 39, `reliability` 28, `pairing` 14 |
 | 2026-12-10 | Incarico 01, chiusura: `docs/UI_HANDOFF.md` (fissato al commit applicativo `46d7835`), `docs/EVOLUTION_STATUS.md` alla 1.30.2, APK di prova `app.fitweek.test` compilato fuori da `mobile/dist` | implementato; **provato sul telefono** con l'APK di prova | S25 Ultra: 11/11 (senza server, arresto forzato, collegamento, accesso scaduto, server ripristinato, scollegamento); APK di prova disinstallato, server di prova tolto; `mobile/dist` invariato |
+| 2026-12-11 | Incarico 02, incremento 1 (1.31.0): token grafite e lime, nome e segno Adnixus, Allenamento/Progressi/Programma, seduta `#log` con pannello degli esercizi e "Fallo dopo", primo avvio in quattro passi (D-108) | implementato, verificato automaticamente in parte; e2e da aggiornare; non rilasciato | pytest 235; JS 267; percorsi in Chromium 390/1280 px scuro e chiaro |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

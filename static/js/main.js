@@ -15,12 +15,16 @@ import { openReminder, openWeighIn, startReminders } from "./reminders.js";
 import { initNative } from "./native.js";
 import { $, $$, fmtDate, normalizeTime } from "./util.js";
 import { tracks } from "./constants.js";
-import { icon } from "./icons.js";
+import { brandMark, icon } from "./icons.js";
 import { enter, transition } from "./motion.js";
 import * as dashboard from "./views/dashboard.js";
 import * as progress from "./views/progress.js";
 import * as settings from "./views/settings.js";
 import * as training from "./views/training.js";
+import * as logger from "./views/logger.js";
+import * as program from "./views/program.js";
+import { initSetup, needsSetup, openSetupAt, setupBack, showSetup } from "./views/setup.js";
+import { sessionLabel } from "./constants.js";
 import { flush, holdReplication, pendingCount, replicationHold, resumeReplication, startQueue } from "./workout/queue.js";
 import { linkStatus, savedLink } from "./pairing.js";
 import { signOut } from "./logout.js";
@@ -31,19 +35,29 @@ initAppLog({ platform: standalone ? "app" : globalThis.Capacitor?.isNativePlatfo
 (globalThis.Capacitor?.Plugins?.App?.getInfo?.() ?? serverHealth()).then((i) => setLogVersion(i.version), () => setLogVersion("?"));
 settings.applyTheme();
 
+// Tre destinazioni (Allenamento, Progressi, Programma) più Impostazioni dalla testata; la seduta (#log) è una vista
+// a sé, senza navigazione globale. "Giornata" (#dashboard) resta raggiungibile finché le sue parti non hanno un posto
+// in Progressi e Impostazioni (FITWEEK_02 §4, incremento 3).
 const VIEWS = {
-  dashboard: { title: "Oggi", mod: dashboard, eyebrow: () => fmtDate(app.today?.date || "") },
-  training: { title: "Palestra", mod: training, eyebrow: () => `Settimana ${app.today?.program_week ?? ""} di ${app.today?.program_weeks ?? ""}${app.today?.paused ? " · in pausa" : ""}` },
+  training: { title: "Allenamento", mod: training, eyebrow: () => fmtDate(app.today?.date || "") },
+  log: { title: "Seduta", mod: logger, immersive: true },
   progress: { title: "Progressi", mod: progress },
+  program: { title: "Programma", mod: program },
   settings: { title: "Impostazioni", mod: settings },
+  dashboard: { title: "Giornata", mod: dashboard, eyebrow: () => fmtDate(app.today?.date || "") },
 };
 const current = () => VIEWS[app.view].mod;
 
 function render() {
   if (!app.state) return;
   const y = window.scrollY;
+  document.body.classList.toggle("in-logger", Boolean(VIEWS[app.view].immersive));
+  sessionBar();
   $("#content").innerHTML = current().render();
+  const dock = $("#content [data-dock]");
+  $("#dock-slot").replaceChildren(...(dock ? [dock] : []));
   hydrateIcons($("#content"));
+  hydrateIcons($("#dock-slot"));
   applyDynamicStyles($("#content"));
   fitTabStrips($("#content"));
   keepAwake(Boolean(app.today?.active_session) && prefs().awake); // in palestra lo schermo resta acceso, se l'utente lo vuole
@@ -54,11 +68,21 @@ function render() {
   refocusTab();
 }
 
-/** Sostituisce i segnaposto [data-icon] con le icone SVG (HTML statico e viste). */
+/** Sostituisce i segnaposto [data-icon] con le icone SVG e [data-brand] con il segno del prodotto. */
 function hydrateIcons(root = document) {
   root.querySelectorAll("[data-icon]").forEach((el) => {
     el.outerHTML = icon(el.dataset.icon, el.dataset.iconClass || "");
   });
+  root.querySelectorAll("[data-brand]:empty").forEach((el) => (el.innerHTML = brandMark()));
+}
+
+/** "Seduta in corso · Riprendi" nelle altre aree: una riga sola sopra la navigazione, nessun secondo timer grande. */
+function sessionBar() {
+  const s = app.today?.active_session;
+  const show = Boolean(s) && !["log", "training"].includes(app.view);
+  $("#session-bar").classList.toggle("hidden", !show);
+  document.body.classList.toggle("has-session", show);
+  if (show) $("#session-bar-name").textContent = sessionLabel(app.state, s);
 }
 hydrateIcons();
 app.render = render;
@@ -68,13 +92,16 @@ function updateHttpWarning() {
   $("#http-warning")?.classList.toggle("hidden", !isHttpUrl(url));
 }
 
-function showLogin(message = "") {
+function showLogin(message = "", { fromWelcome = false } = {}) {
   stopLive();
   $("#boot")?.classList.add("hidden");
+  $("#setup").classList.add("hidden");
   $("#login").classList.remove("hidden");
   $("#shell").classList.add("hidden");
+  $("#login-back").classList.toggle("hidden", !fromWelcome);
   if (standalone) {
-    $("#local-only-offer").classList.remove("hidden");
+    if (fromWelcome) setLocalOnly(false); // dal benvenuto: i dati sono sul server
+    $("#local-only-offer").classList.toggle("hidden", fromWelcome);
     $("#server-field").classList.remove("hidden");
     if (!$("#srv").value) $("#srv").value = serverUrl();
   }
@@ -109,36 +136,57 @@ async function checkLink() {
 }
 
 function route() {
-  const name = location.hash.replace("#", "") || "dashboard";
-  const next = VIEWS[name] ? name : "dashboard";
+  const name = location.hash.replace("#", "") || "training";
+  const next = VIEWS[name] ? name : "training";
   const changed = next !== app.view || !$("#content").innerHTML;
   const apply = () => {
     app.view = next;
     $("#page-title").textContent = VIEWS[next].title;
     $("#page-eyebrow").textContent = VIEWS[next].eyebrow?.() || "";
-    document.title = `${VIEWS[next].title} · FitWeek`;
+    document.title = `${VIEWS[next].title} · Adnixus`;
     $$("[data-view]").forEach((n) => {
       const on = n.dataset.view === next;
       n.classList.toggle("active", on);
       if (on) n.setAttribute("aria-current", "page");
       else n.removeAttribute("aria-current");
     });
-    if (changed) training.resetUi();
-    render();
     if (changed) {
-      window.scrollTo({ top: 0, behavior: "instant" });
-      enter($("#content"));
+      Object.values(VIEWS).forEach((v) => v.mod.resetUi?.());
+      window.scrollTo({ top: 0, behavior: "instant" }); // prima di render(): afterRender può scorrere a ciò che serve
     }
+    render();
+    if (changed) enter($("#content"));
   };
   if (changed && app.state) transition(apply);
   else apply();
 }
 
+/** Telefono senza server collegato e senza dati: il benvenuto viene prima di tutto. */
+function showWelcome() {
+  stopLive();
+  $("#boot")?.classList.add("hidden");
+  $("#login").classList.add("hidden");
+  $("#shell").classList.add("hidden");
+  showSetup({ welcome: true, onServer: () => showLogin("", { fromWelcome: true }) });
+}
+
+/** Fine del primo avvio (o del ripristino iniziale): si entra nell'app. */
+function leaveSetup(hash) {
+  $("#shell").classList.remove("hidden");
+  if (location.hash === hash) route();
+  else location.hash = hash;
+}
+
 const OFFLINE_OFFER_MS = 2500;
 let started = false;
-async function boot() {
+let setupReady = false;
+async function boot({ fromWelcome = null } = {}) {
+  if (!setupReady) { // il benvenuto può comparire prima dei dati: i suoi pulsanti servono subito
+    setupReady = true;
+    initSetup({ boot });
+  }
   await initToken();
-  if (standalone && !token() && !localOnly()) return showLogin();
+  if (standalone && !token() && !localOnly()) return showWelcome();
   // App autonoma con una copia locale: se il server tarda, si propone di lavorare offline invece di aspettare.
   const offer = standalone && cache.get("/api/state")
     ? setTimeout(() => $("#boot-offline")?.classList.remove("hidden"), OFFLINE_OFFER_MS)
@@ -158,16 +206,18 @@ async function boot() {
   $("#boot-offline")?.classList.add("hidden");
   $("#login").classList.add("hidden");
   $("#boot")?.classList.add("hidden");
-  $("#shell").classList.remove("hidden");
+  // Primo avvio solo su un archivio letto e davvero nuovo; mai dopo un aggiornamento con dati (FITWEEK_02 §5).
+  const setup = fromWelcome === "restore" || (await needsSetup());
+  if (!setup) $("#shell").classList.remove("hidden");
   if (!started) {
     started = true;
     startQueue();
     initRestTimer();
     initWatch({
       sessionId: () => app.today?.active_session?.id || null,
-      state: training.watchState,
+      state: logger.watchState,
       onStart: () => training.startFromWatch() && render(),
-      onSet: (set) => training.setFromWatch(set) && render(),
+      onSet: (set) => logger.setFromWatch(set) && render(),
       onHeart: () => pollLiveHeart(),
     });
     window.addEventListener("fitweek:rest", () => sendState());
@@ -181,9 +231,15 @@ async function boot() {
         else openReminder(item);
       },
       openShortcut,
+      back: androidBack,
     });
   } else {
     flush();
+  }
+  if (setup) {
+    if (fromWelcome) openSetupAt(fromWelcome, leaveSetup);
+    else showSetup({ onDone: leaveSetup });
+    return;
   }
   route();
   if (!localOnly()) startLive(applyRemote); // senza server non c'è nessuno da ascoltare
@@ -231,6 +287,18 @@ function renderWhenIdle() {
   render();
 }
 
+/** Indietro di Android: prima il primo avvio, poi le finestre (native.js), poi la seduta torna ad Allenamento senza
+ *  chiuderla, le altre aree tornano ad Allenamento. @returns true se gestito */
+function androidBack() {
+  if (setupBack()) return true;
+  if (!app.state || modalOpen()) return false;
+  if (app.view !== "training") {
+    location.hash = "#training";
+    return true;
+  }
+  return false;
+}
+
 // ---- scorciatoie: icona dell'app su Android (native.js) e tastiera sul computer --------------------
 /** Azioni rapide comuni: aprire la palestra, registrare il peso. Una scorciatoia sconosciuta (anche "meal" delle
  *  app compilate prima della 1.23, D-049) apre Oggi invece di registrare qualcos'altro. */
@@ -238,10 +306,10 @@ function openShortcut(action) {
   if (!app.state) return;
   if (action === "training") location.hash = "#training";
   else if (action === "weight" && tracks(app.state.features, "weight")) openWeighIn();
-  else location.hash = "#dashboard";
+  else location.hash = "#training";
 }
 
-const VIEW_KEYS = { 1: "dashboard", 2: "training", 3: "progress", 4: "settings" };
+const VIEW_KEYS = { 1: "training", 2: "progress", 3: "program", 4: "settings" };
 function openKeys() {
   const line = (k, text) => `<div class="summary-row"><i><kbd>${k}</kbd></i><div><strong>${text}</strong></div></div>`;
   openModal(
@@ -279,8 +347,9 @@ document.addEventListener("click", async (e) => {
     location.hash = nav.dataset.view;
     return;
   }
-  if (e.target.closest("#rest-plus")) return addRest(15);
-  if (e.target.closest("#rest-stop")) return stopRest();
+  if (e.target.closest("[data-rest-plus]")) return addRest(15);
+  if (e.target.closest("[data-rest-stop]")) return stopRest();
+  if (e.target.closest("#login-back")) return showWelcome();
   if (e.target.closest("#logout")) return signOut();
   if (e.target.closest("#sync")) return openStatus(signInAgain);
   const target = e.target.closest("button, [data-action], [role=button]");
