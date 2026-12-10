@@ -2,7 +2,7 @@
 import { request } from "../api.js";
 import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "../store.js";
 import { lineChart } from "../chart.js";
-import { heartChart, sessionPeaks } from "../workout/heart.js";
+import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
 import { consistency, exerciseHistory, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
@@ -310,7 +310,7 @@ function historyPanel() {
           .map((s) => {
             const done = s.sets.filter((x) => x.completed);
             const peaks = sessionPeaks(s);
-            return `<div class="entry"><div><div class="entry-title">${esc(fmtDate(s.date))} · ${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</div><div class="entry-sub">${done.length} serie${s.duration_min ? ` · ${esc(Math.round(s.duration_min))} min` : ""}${s.cardio_min ? " · cardio fatto" : ""}${s.heart ? ` · battito medio ${esc(s.heart.avg_bpm)}, max ${esc(s.heart.max_bpm)} bpm` : ""}${s.notes ? " · " + esc(s.notes) : ""}</div><details><summary>Dettaglio</summary><div class="subtle">${done.map((x) => `${esc(nameOf(x.exercise_id) || x.exercise_id)} #${x.set_index}: ${x.kg == null ? "—" : esc(fmtNum(x.kg))} kg × ${esc(x.reps)}${x.rir == null ? "" : ` · RIR ${x.rir === 4 ? "4+" : esc(x.rir)}`}${peaks.has(`${x.exercise_id}:${x.set_index}`) ? ` · picco ${esc(peaks.get(`${x.exercise_id}:${x.set_index}`))} bpm` : ""}`).join("<br>")}</div>${heartChart(s, nameOf)}</details></div><div class="row-actions"><button type="button" class="icon-btn" data-edit-session="${esc(s.id)}" aria-label="Modifica seduta">${icon("pencil", "sm")}</button><button type="button" class="icon-btn" data-del-session="${esc(s.id)}" aria-label="Elimina seduta">${icon("trash-2", "sm")}</button></div></div>`;
+            return `<div class="entry"><div><div class="entry-title">${esc(fmtDate(s.date))} · ${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</div><div class="entry-sub">${done.length} serie${s.duration_min ? ` · ${esc(Math.round(s.duration_min))} min` : ""}${s.cardio_min ? " · cardio fatto" : ""}${s.heart ? ` · battito medio ${esc(s.heart.avg_bpm)}, max ${esc(s.heart.max_bpm)} bpm` : ""}${s.notes ? " · " + esc(s.notes) : ""}</div><details><summary>Dettaglio</summary><div class="subtle">${done.map((x) => `${esc(nameOf(x.exercise_id) || x.exercise_id)} #${x.set_index}: ${x.kg == null ? "—" : `${esc(fmtW(x.kg))} ${massUnit()}`} × ${esc(x.reps)}${x.rir == null ? "" : ` · RIR ${x.rir === 4 ? "4+" : esc(x.rir)}`}${peaks.has(`${x.exercise_id}:${x.set_index}`) ? ` · picco ${esc(peaks.get(`${x.exercise_id}:${x.set_index}`))} bpm` : ""}`).join("<br>")}</div>${heartChart(s, nameOf)}${setHeartList(s, nameOf)}</details></div><div class="row-actions"><button type="button" class="icon-btn" data-edit-session="${esc(s.id)}" aria-label="Modifica seduta">${icon("pencil", "sm")}</button><button type="button" class="icon-btn" data-del-session="${esc(s.id)}" aria-label="Elimina seduta">${icon("trash-2", "sm")}</button></div></div>`;
           })
           .join("")
       : empty("Nessun allenamento registrato", "Inizia dalla schermata Palestra."),

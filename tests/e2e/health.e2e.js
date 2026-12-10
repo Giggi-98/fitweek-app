@@ -164,7 +164,7 @@ const FAKE_NATIVE = () => {
   await page.screenshot({ path: `${SHOTS}/v114-sleep-390.png`, fullPage: true });
   await page.click('[data-tab=training]');
   check('Storico: battito medio e massimo della seduta', /battito medio \d+, max 150 bpm/.test(await page.textContent('#content')));
-  await page.locator('#content details', { hasText: 'Dettaglio' }).first().locator('summary').click();
+  await page.locator('#content details', { hasText: 'Dettaglio' }).first().locator('summary').first().click(); // dentro c'è anche "Battito di ogni serie"
   const detail = await page.locator('#content details[open]').first().textContent();
   check('Storico: picco del battito per serie', /#1: 40 kg × 10.*picco 125 bpm/.test(detail), detail.replace(/\s+/g, ' ').slice(0, 200));
   check('Storico: curva della seduta con le serie segnate', (await page.locator('#content details[open] svg .line').count()) === 1 && (await page.locator('#content details[open] svg .mark').count()) === 1);
@@ -229,10 +229,19 @@ const FAKE_NATIVE = () => {
   await page.locator('#wk-heart', { hasText: '133 bpm' }).waitFor({ timeout: 8000 });
   check('seduta in corso: ultimo battito, media e massimo', /133 bpm.*media 104.*max 133/.test(await page.textContent('#wk-heart')), await page.textContent('#wk-heart'));
   await page.screenshot({ path: `${SHOTS}/v115-live-heart-390.png` });
-  page.once('dialog', (d) => d.accept()); // "Nessuna serie segnata. Terminare comunque?"
+  // D-098: una serie segnata dopo i campioni prende il picco dal suo tratto della curva
+  await server(`/api/v1/workout-sessions/e2e-live/sets/b1/1`, 'PUT', { kg: 40, reps: 10, rir: null, completed: true, kind: 'normal' });
+  await page.reload();
+  await page.waitForSelector('#shell:not(.hidden)');
+  await page.click('.bottom-nav [data-view=training]');
+  await page.locator('#wk-heart', { hasText: 'picco ultima serie 133' }).waitFor({ timeout: 8000 });
+  page.once('dialog', (d) => d.accept()); // "Terminare la seduta?" o serie mancanti
   await page.click('[data-finish]');
   await page.locator('.finish', { hasText: 'Battito: media 104' }).waitFor({ timeout: 10000 });
   check('riepilogo di fine seduta: battito arrivato dall\'orologio', true);
+  await page.click('.finish .set-heart summary');
+  const perSet = await page.textContent('.finish .set-heart');
+  check('battito di ogni serie (D-098): la serie segnata con il suo picco', /#1.*40.*× 10.*picco 133/s.test(perSet), perSet.slice(0, 200));
   await page.screenshot({ path: `${SHOTS}/v117-summary-390.png`, fullPage: true });
 
   // 6. Nel browser (webapp) il pannello non c'è; i dati invece si vedono in Progressi

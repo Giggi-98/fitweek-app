@@ -2,7 +2,7 @@ process.env.TZ = "Europe/Rome"; // giorni e orari locali come sul telefono dell'
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeDb } from "../../static/js/local.js";
-import { averageByDay, healthDayWrites, healthDays, heartChanged, heartCurve, heartSummary, setPeaks, heartWindows, importStart, liveHeart, MIN_HEART_SAMPLES, nightsFromSessions, restingByDay, sleepWrites, stepsByDay, weightWrites } from "../../static/js/health.js";
+import { averageByDay, exerciseHeart, sameLoadHeart, healthDayWrites, healthDays, heartChanged, heartCurve, heartSummary, setHeart, setPeaks, heartWindows, importStart, liveHeart, MIN_HEART_SAMPLES, nightsFromSessions, restingByDay, sleepWrites, stepsByDay, weightWrites } from "../../static/js/health.js";
 
 const stage = (start, end, s) => ({ start, end, stage: s });
 
@@ -111,4 +111,41 @@ test("picco di ogni serie: dalla serie prima (al più 3 minuti) a 30 s dopo aver
   ];
   assert.deepEqual([...setPeaks(curve, start, sets)], [["a1:1", 150], ["a1:2", 161]]);
   assert.equal(setPeaks(null, start, sets).size, 0, "senza curva nessun picco");
+});
+
+test("battito della serie (D-098): partenza prima del picco, picco, recupero dopo un minuto se la serie dopo non è cominciata", () => {
+  const start = "2026-11-09T18:30:00Z";
+  const at = (sec) => new Date(Date.parse(start) + sec * 1000).toISOString();
+  const curve = [[0, 90, 95], [60, 120, 150], [120, 110, 118], [240, 100, 104], [300, 130, 161], [600, 140, 175]];
+  const sets = [
+    { exercise_id: "a1", set_index: 1, completed: true, logged_at: at(100) },
+    { exercise_id: "a1", set_index: 2, completed: true, logged_at: at(320) },
+  ];
+  assert.deepEqual(Object.fromEntries(setHeart(curve, start, sets)), {
+    "a1:1": { peak: 150, from: 90, drop: 40 }, // a 120 s la media è 110
+    "a1:2": { peak: 161, from: 100, drop: null }, // nessun punto tra 360 s e 480 s
+  });
+  const tight = [sets[0], { ...sets[1], logged_at: at(170) }]; // la serie dopo comincia prima del minuto di recupero
+  assert.equal(setHeart(curve, start, tight).get("a1:1").drop, null);
+});
+
+test("battito di un esercizio seduta per seduta: medie dei picchi e dei recuperi, solo sedute con la curva", () => {
+  const mk = (id, date, curve) => ({ id, date, status: "done", started_at: `${date}T18:00:00Z`, heart: curve && { curve },
+    sets: [{ exercise_id: "a1", set_index: 1, completed: true, logged_at: `${date}T18:01:40Z` }, { exercise_id: "a1", set_index: 2, completed: true, logged_at: `${date}T18:05:20Z` }] });
+  const curve = [[0, 90, 95], [60, 120, 150], [120, 110, 118], [240, 100, 104], [300, 130, 161]];
+  const rows = exerciseHeart([mk("b", "2026-11-11", curve), mk("a", "2026-11-09", curve), mk("c", "2026-11-13", null)], (s) => s.sets);
+  assert.deepEqual(rows.map((r) => [r.date, r.peak, r.drop, r.n]), [["2026-11-09", 156, 40, 2], ["2026-11-11", 156, 40, 2]]);
+});
+
+test("stesso carico con il battito: il più alto ripetuto in due sedute con la curva, prima e ultima", () => {
+  const hist = [
+    { id: "a", date: "2026-11-02", top: { kg: 60, reps: 8 } },
+    { id: "b", date: "2026-11-09", top: { kg: 60, reps: 10 } },
+    { id: "c", date: "2026-11-16", top: { kg: 62.5, reps: 8 } },
+    { id: "d", date: "2026-11-23", top: { kg: 60, reps: 10 } },
+  ];
+  const hearts = [{ id: "a", date: "2026-11-02", peak: 150, drop: 20 }, { id: "c", date: "2026-11-16", peak: 155, drop: 22 }, { id: "d", date: "2026-11-23", peak: 141, drop: 30 }];
+  const r = sameLoadHeart(hist, hearts);
+  assert.deepEqual([r.kg, r.first.date, r.first.peak, r.last.date, r.last.peak, r.last.reps], [60, "2026-11-02", 150, "2026-11-23", 141, 10]);
+  assert.equal(sameLoadHeart(hist, hearts.slice(1)), null, "62,5 e 60 una volta sola ciascuno");
 });

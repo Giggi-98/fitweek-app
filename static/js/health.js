@@ -11,6 +11,7 @@ const MAX_SESSION_HOURS = 6;
 const CURVE_STEP_S = 30;
 const SET_WINDOW_S = 180; // una serie non dura più di così: prima il battito è del recupero
 const AFTER_SET_S = 30;
+const RECOVERY_S = 60; // recupero misurato un minuto dopo il picco
 const HEART_REFRESH_HOURS = 24; // una seduta finita da meno di così si rilegge: i campioni possono arrivare tardi // una seduta "aperta" per ore è stata chiusa tardi: il battito non sarebbe suo
 const STAGE_KEYS = { deep: "deep_min", light: "light_min", rem: "rem_min", awake: "awake_min" };
 const DAY_MS = 86_400_000;
@@ -180,19 +181,63 @@ export function heartSummary(samples, { start, end }) {
 }
 
 /**
- * Picco del battito di ogni serie completata: il massimo della curva tra la fine della serie precedente (al più
- * 3 minuti prima) e 30 s dopo che la serie è stata segnata (il battito sale ancora un poco dopo lo sforzo).
- * @param sets serie della seduta con `logged_at` @returns Map "esercizio:indice" → bpm (solo se ci sono punti)
+ * Battito di ogni serie completata, dall'orario in cui è stata segnata (D-098). La serie occupa il tratto tra la fine
+ * della serie precedente (al più 3 minuti prima) e 30 s dopo averla segnata (il battito sale ancora un poco dopo
+ * lo sforzo). Nel tratto: `peak` = il massimo; `from` = la media più bassa prima del picco (da dove è partita);
+ * `drop` = picco meno la media del primo punto ad almeno 60 s dal picco, purché prima che cominci la serie dopo
+ * (si considera cominciata 60 s prima di essere segnata): il recupero in un minuto, null se non misurabile.
+ * Solo numeri letti dalla curva: nessuna soglia né zona (regola 4).
+ * @param sets serie della seduta con `logged_at` @returns Map "esercizio:indice" → {peak, from, drop}
  */
-export function setPeaks(curve, start, sets) {
+export function setHeart(curve, start, sets) {
   const t0 = new Date(start).getTime();
   const done = sets.filter((x) => x.completed && x.logged_at).map((x) => ({ key: `${x.exercise_id}:${x.set_index}`, at: (new Date(x.logged_at).getTime() - t0) / 1000 }))
     .sort((a, b) => a.at - b.at);
   const out = new Map();
   done.forEach((x, i) => {
     const from = Math.max(i ? done[i - 1].at : 0, x.at - SET_WINDOW_S);
-    const peaks = (curve || []).filter(([sec]) => sec + CURVE_STEP_S > from && sec <= x.at + AFTER_SET_S).map(([, , max]) => max);
-    if (peaks.length) out.set(x.key, Math.max(...peaks));
+    const points = (curve || []).filter(([sec]) => sec + CURVE_STEP_S > from && sec <= x.at + AFTER_SET_S);
+    if (!points.length) return;
+    const top = points.reduce((a, b) => (b[2] > a[2] ? b : a));
+    const before = points.filter(([sec]) => sec < top[0]).map(([, avg]) => avg);
+    const until = done[i + 1] ? done[i + 1].at - RECOVERY_S : top[0] + 3 * RECOVERY_S;
+    const after = (curve || []).find(([sec]) => sec >= top[0] + RECOVERY_S && sec <= until);
+    out.set(x.key, { peak: top[2], from: before.length ? Math.min(...before) : null, drop: after ? top[2] - after[1] : null });
   });
   return out;
+}
+
+/** Solo il picco di ogni serie (Map "esercizio:indice" → bpm). */
+export const setPeaks = (curve, start, sets) => new Map([...setHeart(curve, start, sets)].map(([k, v]) => [k, v.peak]));
+
+/**
+ * Battito di un esercizio seduta per seduta, per vederlo accanto al carico: media dei picchi e dei recuperi delle
+ * sue serie di lavoro. Solo le sedute concluse con la curva. @param sets(s) le serie di lavoro dell'esercizio nella seduta
+ * @returns [{id, date, peak, drop, n}] dalla più vecchia
+ */
+export function exerciseHeart(sessions, setsOf) {
+  const avg = (xs) => (xs.length ? Math.round(mean(xs)) : null);
+  return sessions
+    .filter((s) => s.status === "done" && s.heart?.curve?.length && s.started_at)
+    .map((s) => {
+      const all = setHeart(s.heart.curve, s.started_at, s.sets || []);
+      const mine = setsOf(s).map((x) => all.get(`${x.exercise_id}:${x.set_index}`)).filter(Boolean);
+      return { id: s.id, date: s.date, peak: avg(mine.map((h) => h.peak)), drop: avg(mine.map((h) => h.drop).filter((d) => d != null)), n: mine.length };
+    })
+    .filter((h) => h.n)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Lo stesso carico in sedute diverse, con il battito: il carico di lavoro più alto ripetuto in almeno due sedute
+ *  con la curva, con la prima e l'ultima di quelle sedute. Per leggere il battito a parità di sforzo.
+ *  @param hist righe di `exerciseSessions` (top = serie più pesante) @param hearts righe di `exerciseHeart`
+ *  @returns {kg, first, last} con first/last = {date, peak, drop, reps}, o null */
+export function sameLoadHeart(hist, hearts) {
+  const byId = new Map(hearts.map((h) => [h.id, h]));
+  const groups = new Map();
+  for (const h of hist) if (byId.has(h.id)) groups.set(h.top.kg, [...(groups.get(h.top.kg) || []), { ...byId.get(h.id), reps: h.top.reps }]);
+  const kg = [...groups.keys()].filter((k) => groups.get(k).length > 1).sort((a, b) => b - a)[0];
+  if (kg == null) return null;
+  const rows = groups.get(kg).sort((a, b) => a.date.localeCompare(b.date));
+  return { kg, first: rows[0], last: rows.at(-1) };
 }

@@ -8,7 +8,8 @@ import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
 import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, storage, uid } from "../util.js";
-import { exerciseSessions } from "./calc.js";
+import { exerciseSessions, workSets } from "./calc.js";
+import { exerciseHeart, sameLoadHeart } from "../health.js";
 import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
 import { fmtW, massUnit, toUnit } from "../units.js";
@@ -41,6 +42,7 @@ async function commit(state, message) {
 }
 
 // ---- scheda dell'esercizio -------------------------------------------------------------------
+const HEART_METRIC = { label: "Battito" };
 const METRICS = {
   kg: { label: "Carico", value: (h) => h.top.kg, tip: (h) => `× ${h.top.reps} rip.` },
   e1rm: { label: "Massimale", value: (h) => h.e1rm, tip: (h) => `stimato da ${fmtSet(h.top)}` },
@@ -53,12 +55,20 @@ export function openExercisePage(id, routine = null) {
   const paint = () => {
     const ex = findExercise(app.state, id);
     if (!ex) return;
-    const hist = exerciseSessions(linkedSessions(app.state, app.sessions), id);
+    const sessions = linkedSessions(app.state, app.sessions);
+    const hist = exerciseSessions(sessions, id);
+    const hearts = exerciseHeart(sessions, (s) => workSets(s, id)); // D-098: battito delle sue serie, seduta per seduta
+    const metrics = hearts.length ? { ...METRICS, heart: HEART_METRIC } : METRICS;
+    if (!metrics[metric]) metric = "kg";
     const linked = linkedTo(app.state, id);
     const best = (pick) => hist.reduce((m, h) => Math.max(m, pick(h) ?? 0), 0);
     const days = routinesOf(id);
-    const m = METRICS[metric];
-    const points = hist.filter((h) => m.value(h) != null).map((h) => ({ date: h.date, value: toUnit(m.value(h)), tip: `${m.tip(h)} · W${h.week}` }));
+    const m = metrics[metric];
+    const unit = metric === "heart" ? "bpm" : massUnit();
+    const points = metric === "heart"
+      ? hearts.map((h) => ({ date: h.date, value: h.peak, tip: h.drop != null ? `recupero −${h.drop} in 1′` : `${h.n} serie` }))
+      : hist.filter((h) => m.value(h) != null).map((h) => ({ date: h.date, value: toUnit(m.value(h)), tip: `${m.tip(h)} · W${h.week}` }));
+    const same = metric === "heart" && sameLoadHeart(hist, hearts);
     const note = app.exNotes[id];
     const video = safeUrl(ex.video);
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
@@ -71,10 +81,11 @@ export function openExercisePage(id, routine = null) {
             ${tile("Massimale", best((h) => h.e1rm) ? `~${fmtW(best((h) => h.e1rm))}<small> ${massUnit()}</small>` : "—", "su una ripetizione", ' <span class="badge-calc">stima</span>')}
             ${tile("Miglior volume", `${fmtW(best((h) => h.volume), 0)}<small> ${massUnit()}</small>`, "in una seduta", ' <span class="badge-calc">calc.</span>')}
           </div>
-          ${choices(Object.entries(METRICS).map(([k, v]) => [k, v.label]), metric, "Grafico", "metric")}
+          ${choices(Object.entries(metrics).map(([k, v]) => [k, v.label]), metric, "Grafico", "metric")}
           ${points.length > 1
-            ? lineChart({ points, unit: massUnit(), label: `${ex.name}, ${m.label.toLowerCase()} per seduta: da ${fmtNum(points[0].value)} a ${fmtNum(points[points.length - 1].value)} ${massUnit()} in ${points.length} sedute.` })
+            ? lineChart({ points, unit, label: `${ex.name}, ${m.label.toLowerCase()} per seduta: da ${fmtNum(points[0].value)} a ${fmtNum(points[points.length - 1].value)} ${unit} in ${points.length} sedute.` })
             : '<p class="subtle">Il grafico compare dalla seconda seduta.</p>'}
+          ${metric === "heart" ? `<p class="subtle">Picco medio del battito nelle serie di lavoro, dall'orologio. ${same ? `Con ${esc(fmtW(same.kg))} ${esc(massUnit())} come serie più pesante: picco ${esc(same.first.peak)} bpm il ${esc(fmtDate(same.first.date))} (${esc(same.first.reps)} rip.), ${esc(same.last.peak)} bpm il ${esc(fmtDate(same.last.date))} (${esc(same.last.reps)} rip.).` : "Il confronto a parità di carico compare quando lo stesso carico torna in due sedute con il battito."}</p>` : ""}
           <ul class="ex-history">${[...hist].reverse().slice(0, 5).map((h) => `<li><span>${esc(fmtDate(h.date))}<small>W${esc(h.week)}</small></span><strong>${esc(h.sets.map(fmtSet).join(" · "))}</strong></li>`).join("")}</ul>
           <p class="subtle">Serie di lavoro (senza riscaldamento)${unitsOf(ex).note ? `, registrate come ${unitsOf(ex).note}: i numeri sono quelli scritti, mai raddoppiati` : ""}. Il massimale è stimato con la formula di Epley fino a 12 ripetizioni: serve a confrontare serie diverse, non è una prova.</p>`
         : '<p class="subtle">Ancora nessuna serie registrata: storia, record e grafico compaiono dopo la prima seduta conclusa.</p>'}

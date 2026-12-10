@@ -12,8 +12,8 @@ import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, isWork, previousFor, repRange, setRecords } from "../workout/calc.js";
 import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
-import { setPeaks } from "../health.js";
-import { heartChart, sessionPeaks } from "../workout/heart.js";
+import { setHeart } from "../health.js";
+import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { missedDays } from "../stats.js";
 import { defaultStep, fmtW, fromUnit, inputW, massUnit, stepOfUnit, toUnit, typedKg } from "../units.js";
 import { programWeek } from "../sync.js";
@@ -177,8 +177,9 @@ function liveHeartChip(session) {
   if (!v) return `<span id="wk-heart" class="subtle">${icon("heart-pulse")}in attesa dell'orologio</span>`;
   const ago = Math.max(0, Math.round((Date.now() - new Date(v.at)) / 60000));
   const last = [...session.sets].filter((x) => x.completed && x.logged_at).sort((a, b) => a.logged_at.localeCompare(b.logged_at)).pop();
-  const peak = last && setPeaks(v.curve, session.started_at, session.sets).get(`${last.exercise_id}:${last.set_index}`);
-  return `<span id="wk-heart" title="Media ${esc(v.avg)}, massimo ${esc(v.max)} bpm su ${esc(v.samples)} misure">${icon("heart-pulse")}${esc(v.bpm)} bpm<small>${ago ? ` · ${ago}′ fa` : ""}${peak ? ` · picco ultima serie ${esc(peak)}` : ""} · media ${esc(v.avg)} · max ${esc(v.max)}</small></span>`;
+  const peak = last && setHeart(v.curve, session.started_at, session.sets).get(`${last.exercise_id}:${last.set_index}`)?.peak;
+  const down = peak && peak - v.bpm > 0 ? peak - v.bpm : 0; // recupero in corso dopo l'ultima serie
+  return `<span id="wk-heart" title="Media ${esc(v.avg)}, massimo ${esc(v.max)} bpm su ${esc(v.samples)} misure">${icon("heart-pulse")}${esc(v.bpm)} bpm<small>${ago ? ` · ${ago}′ fa` : ""}${peak ? ` · picco ultima serie ${esc(peak)}${down ? `, sceso di ${esc(down)}` : ""}` : ""} · media ${esc(v.avg)} · max ${esc(v.max)}</small></span>`;
 }
 // Il battito della seduta appena chiusa arriva dall'importazione partita a fine seduta: il riepilogo si aggiorna.
 globalThis.addEventListener?.("fitweek:health-status", () => {
@@ -404,6 +405,7 @@ function heartSummaryBlock(s) {
   return `<div class="heart-sum">
     <div class="metric-label">${icon("heart-pulse", "sm")}Battito: media ${esc(s.heart.avg_bpm)}, massimo ${esc(s.heart.max_bpm)} bpm${top ? ` · picco più alto: ${esc(top)}` : ""}</div>
     ${heartChart(s, nameOf)}
+    ${setHeartList(s, nameOf)}
   </div>`;
 }
 
