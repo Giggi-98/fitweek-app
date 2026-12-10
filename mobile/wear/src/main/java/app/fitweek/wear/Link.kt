@@ -6,9 +6,9 @@ import com.google.android.gms.wearable.Wearable
 /**
  * Messaggi tra orologio e telefono (Data Layer). Stessi percorsi in static/js/wear.js e nel plugin WatchLink.
  *  /fitweek/hello  orologio → telefono: "mandami lo stato"
- *  /fitweek/state  telefono → orologio: JSON {active, routine, exercise, exId, idx, planned, kg, reps, restEnd}
+ *  /fitweek/state  telefono → orologio: JSON {active, sid, routine, exercise, exId, idx, planned, kg, reps, restEnd}
  *  /fitweek/start  orologio → telefono: avvia la seduta di oggi
- *  /fitweek/set    orologio → telefono: JSON {exId, idx, kg, reps} serie fatta
+ *  /fitweek/set    orologio → telefono: JSON {sid, exId, idx, kg, reps} serie fatta (sid dalla 1.29.1)
  *  /fitweek/hr     orologio → telefono: "bpm,epochMs" (più campioni separati da ";")
  */
 object Link {

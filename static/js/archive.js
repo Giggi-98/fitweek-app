@@ -17,6 +17,8 @@ const MIGRATIONS = [
   // 2: i dati dell'uso senza server (D-100), separati dalla copia dello storico del server qui sopra
   `CREATE TABLE IF NOT EXISTS local_doc (key TEXT PRIMARY KEY, json TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS local_session (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);`,
+  // 3: le scritture in attesa (D-103): una per chiave, con l'orario della modifica; sopravvivono all'arresto del processo
+  `CREATE TABLE IF NOT EXISTS outbox (key TEXT PRIMARY KEY, at TEXT NOT NULL, json TEXT NOT NULL);`,
 ];
 
 // ---- regole pure --------------------------------------------------------------------------------
@@ -197,3 +199,24 @@ export function saveLocal(local, saved) {
     }
   }));
 }
+
+// ---- scritture in attesa (D-103) ------------------------------------------------------------------
+// La coda (workout/queue.js) le tiene anche in localStorage, che la WebView scrive su disco in ritardo: qui ogni
+// operazione è confermata da un commit SQLite prima di dirla salvata. Senza il plugin (browser) non c'è nulla da
+// fare: `hasDurableOutbox()` è falso e vale solo localStorage.
+export const hasDurableOutbox = () => Boolean(sql());
+
+/** Operazioni salvate, dalla più vecchia. */
+export const outboxLoad = () =>
+  queued("Lettura delle modifiche in attesa", sql(), async (db) => (await query(db, "SELECT json FROM outbox ORDER BY rowid")).map((r) => JSON.parse(r.json)));
+
+/** Salva (o sostituisce, stessa chiave) un'operazione; si risolve solo a commit avvenuto. */
+export const outboxPut = (op) =>
+  queued("Salvataggio di una modifica", sql(), (db) => tx(db, () => run(db, "INSERT OR REPLACE INTO outbox (key, at, json) VALUES (?, ?, ?)", [op.key, op.at, JSON.stringify(op)])));
+
+/** Toglie l'operazione arrivata a destinazione, solo se è ancora quella (stessa chiave e stesso orario): una
+ *  modifica più recente con la stessa chiave resta. */
+export const outboxDrop = (op) =>
+  queued("Pulizia di una modifica inviata", sql(), (db) => run(db, "DELETE FROM outbox WHERE key = ? AND at = ?", [op.key, op.at]));
+
+export const outboxClear = () => queued("Pulizia delle modifiche in attesa", sql(), (db) => run(db, "DELETE FROM outbox", []));

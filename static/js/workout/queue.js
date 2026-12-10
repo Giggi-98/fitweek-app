@@ -3,7 +3,11 @@
 // telefono e viene inviata appena possibile: in palestra non si perde nessuna serie.
 // Nessuna operazione viene mai buttata: gli errori passeggeri (rete, 5xx, 429) si ritentano senza limite;
 // i rifiuti definitivi (4xx) finiscono in un elenco visibile in Impostazioni, da riprovare o scartare.
+// D-103: azione → validazione (validate.js, le regole del server) → salvataggio sul telefono (localStorage e, nell'app
+// Android, commit SQLite in archive.js) → invio. `enqueue` dice quando l'operazione è davvero salvata.
 import { request } from "../api.js";
+import { hasDurableOutbox, outboxClear, outboxDrop, outboxLoad, outboxPut } from "../archive.js";
+import { invalidWrite } from "../validate.js";
 import { log } from "../applog.js";
 import { keep, mirrorSettled, mirrorWrite, refreshDaily, setPending, setSync, watchQueue, app } from "../store.js";
 import { toast } from "../ui.js";
@@ -15,13 +19,48 @@ let ops = storage.get(KEY, []);
 watchQueue(() => ops);
 
 let retrying = false; // c'è un errore mostrato che un invio riuscito deve cancellare
+let persisting = 0; // operazioni in corso di salvataggio su SQLite
+let storageError = null; // ultimo salvataggio sul telefono non riuscito (non è "rete assente")
+let lastPersistedAt = null; // orario dell'ultimo salvataggio sul telefono confermato
 const REJECTED_KEY = "fitweek.rejected.v1";
 const MAX_REJECTED = 50;
 
 const save = () => {
   setPending(ops.length);
-  keep(KEY, ops);
+  return keep(KEY, ops);
 };
+
+const noted = (what) => (e) => log("error", "queue", what, e?.message || String(e));
+
+/** Salva l'operazione sul telefono. @returns true a salvataggio confermato (commit SQLite, o localStorage nel
+ *  browser), false se il telefono non l'ha salvata: resta in memoria e in coda, e l'indicatore lo dice. */
+async function persist(op, inStorage) {
+  if (!hasDurableOutbox()) {
+    if (inStorage) lastPersistedAt = Date.now();
+    return inStorage;
+  }
+  persisting++;
+  try {
+    await outboxPut(op);
+    lastPersistedAt = Date.now();
+    if (storageError) {
+      storageError = null;
+      setSync("ok");
+    }
+    return true;
+  } catch (e) {
+    storageError = e?.message || String(e);
+    setSync("local");
+    return false;
+  } finally {
+    persisting--;
+  }
+}
+
+/** Stato delle scritture per l'interfaccia (contratto in docs/UI_HANDOFF.md): nulla qui è stimato. */
+export const writeState = () => ({
+  pending: ops.length, persisting, storageError, lastPersistedAt, rejected: rejected().length, durable: hasDurableOutbox(),
+}); // per tipo: pendingSummary(pendingPaths()) in status.js
 
 /** Operazioni rifiutate dal server, dalla più vecchia: [{at, message, method, path, body, key}]. */
 export const rejected = () => storage.get(REJECTED_KEY, []);
@@ -42,15 +81,24 @@ export function retryRejected(index) {
 
 /** Accoda. `key` deduplica: una nuova operazione con la stessa chiave sostituisce quella vecchia
  *  (es. modifiche ripetute alla stessa serie), mantenendo l'ordine della prima. Se quella vecchia è in volo
- *  in questo momento, la nuova resta in coda e parte subito dopo (vedi `settled`). */
+ *  in questo momento, la nuova resta in coda e parte subito dopo (vedi `settled`).
+ *  @returns Promise<{ok: true, key, at, persisted}> (persisted = salvata sul telefono) o
+ *           {ok: false, error: "invalid", detail} per un dato che il server rifiuterebbe: non viene accodato. */
 export function enqueue(method, path, body, key = `${method} ${path}`) {
+  const invalid = invalidWrite(method, path, body);
+  if (invalid) {
+    log("warn", "queue", `Modifica non valida, non salvata: ${method} ${path.split("?")[0]}`, invalid);
+    toast(`Dato non valido, non salvato (${invalid}).`, { timeout: 6000 });
+    return Promise.resolve({ ok: false, error: "invalid", detail: invalid });
+  }
   const i = ops.findIndex((o) => o.key === key);
   const op = { method, path, body, key, at: new Date().toISOString() };
   if (i >= 0) ops[i] = op;
   else ops.push(op);
   mirrorWrite(op);
-  save();
+  const done = persist(op, save()).then((persisted) => ({ ok: true, key, at: op.at, persisted }));
   flush();
+  return done;
 }
 
 export const pendingCount = () => ops.length;
@@ -63,6 +111,7 @@ export function clearQueue() {
   ops = [];
   storage.remove(KEY);
   storage.remove(REJECTED_KEY);
+  if (hasDurableOutbox()) return outboxClear().catch(noted("Pulizia delle modifiche in attesa non riuscita"));
 }
 
 /** Toglie dalla coda l'operazione di cui è arrivata la risposta, e solo quella. Se nel frattempo è stata
@@ -73,6 +122,7 @@ function settled(op) {
   if (i < 0) return false;
   ops.splice(i, 1);
   save();
+  if (hasDurableOutbox()) outboxDrop(op).catch(noted("Pulizia di una modifica inviata non riuscita")); // al riavvio, riinviarla è innocuo
   return true;
 }
 
@@ -94,6 +144,12 @@ async function drain() {
       if (!ops.includes(op)) continue; // superata mentre era in volo: l'esito di questa non conta più
       if (e.status === 401) {
         app.onUnauthorized();
+        break;
+      }
+      // Senza server: è il telefono che non ha salvato (D-103), non la rete che manca. Resta in coda.
+      if (e.local) {
+        storageError = e.message;
+        setSync("local");
         break;
       }
       // Rete assente o errore passeggero del server (riavvio, DB occupato): resta in coda, si ritenta più tardi.
@@ -139,8 +195,25 @@ export async function commit() {
   app.render();
 }
 
+/** Riavvio dell'app Android: le operazioni salvate in SQLite e quelle in localStorage (anche di un'app più vecchia,
+ *  che usava solo localStorage) diventano una coda sola; per ogni chiave vale la modifica più recente. */
+export async function restoreQueue() {
+  if (!hasDurableOutbox()) return;
+  const durable = await outboxLoad();
+  for (const op of durable) {
+    const i = ops.findIndex((o) => o.key === op.key);
+    if (i < 0) ops.push(op);
+    else if (op.at > ops[i].at) ops[i] = op;
+  }
+  save();
+  const missing = ops.filter((o) => !durable.some((d) => d.key === o.key && d.at === o.at));
+  for (const op of missing) await persist(op, true);
+  if (durable.length || missing.length) log("info", "queue", `Modifiche in attesa sul telefono: ${ops.length}`, missing.length ? `${missing.length} salvate ora in SQLite` : "");
+}
+
 export function startQueue() {
   setPending(ops.length);
+  restoreQueue().catch(noted("Lettura delle modifiche in attesa non riuscita")).then(flush);
   window.addEventListener("online", flush);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && flush());
   setInterval(flush, 15000);

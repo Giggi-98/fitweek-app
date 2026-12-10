@@ -8,8 +8,9 @@ import { app, loadAll, persistState, refreshWorkouts } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
 import { nextSet as savedSet, putBody } from "../workout/setrecord.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
-import { enqueue, flush, pendingCount } from "../workout/queue.js";
-import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
+import { commit, enqueue, flush, pendingCount } from "../workout/queue.js";
+import { addToday as addTodayChange, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
+import { prefs, restEnd, startRest, stopRest, stopRestFrom } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, isWork, previousFor, repRange, setRecords } from "../workout/calc.js";
 import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
@@ -39,8 +40,14 @@ const routineExercises = (r) => app.state.routines[r] || [];
 const lastDone = (routine, exceptId) =>
   app.sessions.find((s) => s.routine === routine && s.status === "done" && s.id !== exceptId) || null;
 /** Esercizi della seduta: la giornata della scheda con le scelte fatte solo per oggi (salta, sostituisci, aggiungi). */
-const exercisesOf = (session, ed = edits(session.id)) =>
-  sessionExercises(app.state, session.routine, session.week, ed.plan, [...new Set(session.sets.map((x) => x.exercise_id))]);
+/** Le scelte della seduta (D-102): salvate nella seduta, non sul telefono. */
+const choicesFor = (session) => choicesOf(session.layout);
+/** Esercizi della seduta: la giornata della scheda con le scelte fatte solo per oggi (salta, sostituisci, aggiungi),
+ *  con le serie previste oggi (`today`) e lo stato di ognuno (`status`, session.js). */
+function exercisesOf(session, c = choicesFor(session)) {
+  const exs = sessionExercises(app.state, session.routine, session.week, c, [...new Set(session.sets.map((x) => x.exercise_id))]);
+  return exs.map((ex) => ({ ...ex, today: plannedToday(ex, c, session.sets, exs), status: exerciseStatus(c, session.sets, ex.id) }));
+}
 /** Le serie di lavoro del precedente da mostrare: ultima volta del movimento o della stessa giornata, come scelto
  *  nelle preferenze (§7.3); l'allenamento libero non ha giornata e confronta sempre con il movimento. */
 const lastTime = (session, exId) =>
@@ -56,9 +63,11 @@ const kgStepOf = (exId) => stepOfUnit(findExercise(app.state, exId)?.step) || st
 const parseNum = (v) => (String(v ?? "").trim() === "" ? null : num(String(v).replace(",", "."), null));
 const fmtSet = (s) => `${s.kg == null ? "—" : fmtW(s.kg)}×${s.reps ?? "—"}`;
 
+/** Bozza della seduta sul telefono: valori scritti e tipo di serie non ancora confermati (D-102: le scelte della
+ *  seduta stanno nella seduta; `plan`, `closed` ed `extra` qui sono di un'app fino alla 1.29.0, vedi adoptDeviceEdits). */
 function edits(sessionId) {
   const e = storage.get(EDITS_KEY, null);
-  return e && e.sessionId === sessionId ? { closed: {}, plan: {}, kinds: {}, ...e } : { sessionId, values: {}, extra: {}, closed: {}, plan: {}, kinds: {} };
+  return e && e.sessionId === sessionId ? { values: {}, kinds: {}, ...e } : { sessionId, values: {}, kinds: {} };
 }
 const saveEdits = (e) => storage.set(EDITS_KEY, e);
 
@@ -77,9 +86,8 @@ function suggestion(session, ex, idx, prev, ed) {
 }
 
 function progressOf(session) {
-  const planned = exercisesOf(session).reduce((n, ex) => n + ex.planned, 0);
-  const done = session.sets.filter((s) => s.completed).length;
-  return { planned, done };
+  const c = choicesFor(session);
+  return sessionProgress(sessionExercises(app.state, session.routine, session.week, c, [...new Set(session.sets.map((x) => x.exercise_id))]), c, session.sets);
 }
 const volume = (session) => session.sets.filter(isWork).reduce((v, s) => v + s.kg * s.reps, 0);
 
@@ -328,12 +336,14 @@ const cardioCard = (session, info) => `
   </section>`;
 
 function renderActive(session) {
+  adoptDeviceEdits(session);
   const ed = edits(session.id);
-  const exs = exercisesOf(session, ed);
+  const c = choicesFor(session);
+  const exs = exercisesOf(session, c);
   const { planned, done } = progressOf(session);
   const info = routineInfo(app.state, session.routine);
-  const nextEx = exs.find((ex) => !ed.closed[ex.id]);
-  const skipped = (app.state.routines[session.routine] || []).filter((e) => ed.plan.skipped?.[e.id] && !exs.some((x) => x.id === e.id));
+  const nextEx = nextExercise(exs, c, session.sets);
+  const skipped = (app.state.routines[session.routine] || []).filter((e) => c.skipped[e.id] && !exs.some((x) => x.id === e.id));
   const html = `
   <section class="wk-header">
     ${ring(planned ? done / planned : 0, { size: 62, stroke: 7, label: String(done), sub: `/${planned}` })}
@@ -345,15 +355,15 @@ function renderActive(session) {
   <div class="ex-grid">
   ${exs
     .map((ex, i) => {
-      const p = ex.planned;
+      const p = ex.today;
       const last = lastTime(session, ex.id);
       const prev = last?.sets || [];
       const bests = exerciseBests(history(), ex.id, session.id);
       const loggedIdx = setsOf(session, ex.id).map((s) => s.set_index);
-      const count = Math.max(1, p + num(ed.extra[ex.id]), ...loggedIdx);
+      const count = Math.max(1, p, ...loggedIdx);
       const canDrop = count > 1 && count > Math.max(0, ...loggedIdx); // si toglie solo una serie non registrata
       const completed = setsOf(session, ex.id).filter((s) => s.completed).length;
-      const isDone = Boolean(ed.closed[ex.id]);
+      const isDone = !["not_started", "partial", "later"].includes(ex.status); // confermato, saltato o sostituito
       const open = !isDone || ui.open.has(ex.id);
       const video = safeUrl(ex.video);
       const dots = Array.from({ length: Math.max(p, completed) }, (_, k) => `<i class="${k < completed ? "on" : ""}"></i>`).join("");
@@ -363,7 +373,7 @@ function renderActive(session) {
           <button type="button" class="ex-toggle" ${isDone ? `data-toggle-ex="${esc(ex.id)}" aria-expanded="${open}"` : 'tabindex="-1"'}>
             <span class="ex-num">${isDone ? icon("check", "sm") : i + 1}</span>
             <span class="ex-main"><span class="ex-name">${esc(ex.name)}${supersetMark(exs, i)}</span>
-            <span class="ex-meta">${p} × ${esc(ex.reps)} ${unitsOf(ex).reps}${ex.load === "perDumbbell" ? ` · ${massUnit()} di un manubrio` : ""} · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
+            <span class="ex-meta">${STATUS_NOTE[ex.status] ? `${esc(statusNote(ex, c))} · ` : ""}${p} × ${esc(ex.reps)} ${unitsOf(ex).reps}${ex.load === "perDumbbell" ? ` · ${massUnit()} di un manubrio` : ""} · ${esc(restLabel(ex))}${ex.swappedFor ? ` · al posto di ${esc(findExercise(app.state, ex.swappedFor)?.name || "")}, solo oggi` : ex.added ? " · aggiunto oggi" : ""}${isDone && !open ? ` · ${esc(setsOf(session, ex.id).filter((x) => x.completed).map(fmtSet).join(" · "))}` : ""}</span>
             <span class="ex-dots" aria-label="${completed} serie su ${p}">${dots}</span></span>
           </button>
           ${video ? `<a href="${esc(video)}" target="_blank" rel="noopener noreferrer" class="icon-link" aria-label="Video esecuzione">${icon("circle-play")}</a>` : ""}
@@ -378,7 +388,9 @@ function renderActive(session) {
         <div class="ex-foot">
           <button type="button" class="link-btn" data-add-set="${esc(ex.id)}">${icon("plus", "sm")}Serie extra</button>
           ${canDrop ? `<button type="button" class="link-btn" data-drop-set="${esc(ex.id)}">${icon("minus", "sm")}Togli serie</button>` : ""}
-          ${isDone ? `<button type="button" class="link-btn" data-reopen-ex="${esc(ex.id)}">Riapri esercizio</button>` : ""}
+          ${ex.status === "done" ? `<button type="button" class="link-btn" data-reopen-ex="${esc(ex.id)}">Riapri esercizio</button>` : ""}
+          ${ex.status === "skipped" ? `<button type="button" class="link-btn" data-unskip="${esc(ex.id)}">Riprendi esercizio</button>` : ""}
+          ${ex.status === "later" ? `<button type="button" class="link-btn" data-later-off="${esc(ex.id)}">Riprendi adesso</button>` : ""}
         </div>
         ${isDone ? "" : `<button type="button" class="btn full" data-close-ex="${esc(ex.id)}">${icon("check")}Esercizio completato${completed ? ` · ${completed} serie` : ""}</button>`}` : ""}
         ${rirStrip(session, ex)}
@@ -467,9 +479,10 @@ function renderSummary(summary) {
 /** Prossima serie da fare: primo esercizio non confermato, prima serie non segnata, con carico e ripetizioni proposti. */
 function nextSet(s) {
   const ed = edits(s.id);
-  for (const ex of exercisesOf(s, ed)) {
-    if (ed.closed[ex.id]) continue;
-    const count = Math.max(1, ex.planned + num(ed.extra[ex.id]), ...setsOf(s, ex.id).map((x) => x.set_index));
+  const exs = exercisesOf(s);
+  const first = nextExercise(exs, choicesFor(s), s.sets);
+  for (const ex of first ? [first, ...exs.filter((e) => e !== first && e.status === "partial")] : []) {
+    const count = Math.max(1, ex.today, ...setsOf(s, ex.id).map((x) => x.set_index));
     for (let idx = 1; idx <= count; idx++) {
       if (logged(s, ex.id, idx)?.completed) continue;
       const v = suggestion(s, ex, idx, lastTime(s, ex.id)?.sets || [], ed);
@@ -484,7 +497,7 @@ export function watchState() {
   const s = active();
   if (!s) return { active: false, routine: startRoutine() };
   const n = nextSet(s);
-  return { active: true, routine: s.routine, exercise: n?.ex.name || "", exId: n?.ex.id || "", idx: n?.idx || 0, planned: n?.planned || 0, kg: n?.kg ?? null, reps: n?.reps ?? 0, restEnd: restEnd() };
+  return { active: true, sid: s.id, routine: s.routine, exercise: n?.ex.name || "", exId: n?.ex.id || "", idx: n?.idx || 0, planned: n?.planned || 0, kg: n?.kg ?? null, reps: n?.reps ?? 0, restEnd: restEnd() };
 }
 
 /** Giornata e settimana che la schermata di avvio propone (scelta dell'utente, poi oggi, poi A). */
@@ -498,10 +511,12 @@ export function startFromWatch() {
   return true;
 }
 
-/** "Serie fatta" dall'orologio. Vale solo per una serie di un esercizio della seduta aperta, non già segnata. */
-export function setFromWatch({ exId, idx, kg, reps }) {
+/** "Serie fatta" dall'orologio. Vale solo per una serie di un esercizio della seduta aperta, non già segnata: un
+ *  messaggio ripetuto, o arrivato dopo che il telefono ha cambiato seduta (`sid`, dalla 1.29.1), non registra nulla.
+ *  Il focus sul telefono non conta: la serie è quella indicata dal messaggio. */
+export function setFromWatch({ sid, exId, idx, kg, reps }) {
   const s = active();
-  if (!s || !exercisesOf(s).some((ex) => ex.id === exId) || !(idx >= 1) || logged(s, exId, idx)?.completed) return false;
+  if (!s || (sid && sid !== s.id) || !exercisesOf(s).some((ex) => ex.id === exId) || !(idx >= 1) || logged(s, exId, idx)?.completed) return false;
   if (!(reps >= 0 && reps <= 500) || (kg != null && !(kg >= 0 && kg <= 1000))) return false;
   writeSet(s, exId, idx, { kg: kg ?? null, reps }, true);
   restOrNext(s, exId, idx);
@@ -536,6 +551,7 @@ function startSession(routine, week, date = isoDate()) {
   const s = {
     id: uid(), routine, week, date, status: "in_progress", started_at: new Date().toISOString(),
     ended_at: null, duration_min: null, cardio_min: null, notes: "", sets: [], plan: sessionPlan(app.state, routine, week),
+    layout: { v: {}, at: {} }, rev: 1,
   };
   enqueue("POST", "/api/v1/workout-sessions", { id: s.id, routine, week, date, plan: s.plan }, `create:${s.id}`);
   app.today.active_session = s;
@@ -554,10 +570,10 @@ function rowValues(row) {
 
 /** Registra o aggiorna una serie. RIR, tipo, id e tempi vanno rimandati a ogni modifica, altrimenti il server li
  *  azzera; il momento in cui è stata segnata non cambia con una correzione (D-101). */
-function writeSet(session, exId, idx, values, completed, { rir = logged(session, exId, idx)?.rir ?? null, kind = kindOf(session, edits(session.id), exId, idx) } = {}) {
+function writeSet(session, exId, idx, values, completed, { rir = logged(session, exId, idx)?.rir ?? null, kind = kindOf(session, edits(session.id), exId, idx), performed_at = logged(session, exId, idx)?.performed_at, time_basis = logged(session, exId, idx)?.time_basis } = {}) {
   const saved = logged(session, exId, idx);
   const at = new Date().toISOString();
-  const item = savedSet(saved, { kg: values.kg, reps: values.reps, rir, completed, kind, set_id: saved?.set_id || `s-${uid().slice(0, 12)}`, performed_at: saved?.performed_at, time_basis: saved?.time_basis }, at, { exercise_id: exId, set_index: idx });
+  const item = savedSet(saved, { kg: values.kg, reps: values.reps, rir, completed, kind, set_id: saved?.set_id || `s-${uid().slice(0, 12)}`, performed_at, time_basis }, at, { exercise_id: exId, set_index: idx });
   session.sets = [...session.sets.filter((x) => x !== saved), item];
   enqueue("PUT", setPath(session, exId, idx), putBody(item), `set:${exId}:${idx}:${session.id}`);
 }
@@ -570,7 +586,7 @@ function toggleSet(row) {
   if (own?.completed) {
     s.sets = s.sets.filter((x) => !(x.exercise_id === exId && x.set_index === idx));
     enqueue("DELETE", setPath(s, exId, idx), undefined, `set:${exId}:${idx}:${s.id}`);
-    stopRest();
+    stopRestFrom(own.set_id);
     if (ui.rirFor?.ex === exId && ui.rirFor.idx === idx) ui.rirFor = null;
     return true;
   }
@@ -599,7 +615,7 @@ function toggleSet(row) {
  *  recupero dell'esercizio, se ne ha uno suo, o quello predefinito. */
 function restOrNext(session, exId, idx) {
   const next = supersetNext(exercisesOf(session), session.sets, exId, idx);
-  if (!next) return startRest(findExercise(app.state, exId)?.rest || undefined);
+  if (!next) return startRest(findExercise(app.state, exId)?.rest || undefined, logged(session, exId, idx)?.set_id);
   stopRest();
   toast(`Superserie: ora ${next.name}, serie ${idx}`);
   requestAnimationFrame(() => document.getElementById(`ex-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -607,9 +623,7 @@ function restOrNext(session, exId, idx) {
 
 /** Conferma manuale: l'esercizio si chiude e si passa al successivo. `closed: false` lo riapre. */
 function setExerciseClosed(exId, closed) {
-  const ed = edits(active().id);
-  ed.closed = { ...ed.closed, [exId]: closed };
-  saveEdits(ed);
+  changeLayout(close(exId, closed));
   if (!closed) return ui.open.add(exId);
   ui.open.delete(exId);
   ui.justComplete = exId;
@@ -739,22 +753,37 @@ function cycleKind(row) {
   saveEdits(ed);
 }
 
-/** Cambia il piano della seduta (salta, sostituisci, aggiungi, ordine). Resta sul dispositivo, come le serie
- *  extra: la scheda non viene toccata. */
-function changePlan(change) {
-  const ed = edits(active().id);
-  ed.plan = { skipped: {}, swapped: {}, added: [], order: [], ...ed.plan };
-  change(ed.plan);
-  saveEdits(ed);
+/** Cambia le scelte della seduta (D-102): subito nella seduta aperta, poi alla coda, una voce per chiave. La scheda
+ *  non viene toccata. */
+function changeLayout(changes, s = active()) {
+  if (!changes) return;
+  s.layout = mergeLayout(s.layout, changes, new Date().toISOString()).layout;
+  for (const [entry, value] of Object.entries(changes)) {
+    enqueue("PUT", `${sessionPath(s)}/layout`, { changes: { [entry]: value } }, `layout:${entry}:${s.id}`);
+  }
+}
+
+/** Una volta per seduta: le scelte fatte con un'app fino alla 1.29.0 erano solo sul telefono; vanno nella seduta. */
+const adopted = new Set();
+function adoptDeviceEdits(session) {
+  if (adopted.has(session.id)) return;
+  adopted.add(session.id);
+  const ed = edits(session.id);
+  const changes = fromDeviceEdits(ed);
+  if (!Object.keys(changes).length) return;
+  changeLayout(changes, session);
+  const { plan, closed, extra, ...rest } = ed;
+  saveEdits(rest);
 }
 
 /** Un esercizio scelto per oggi: se è nuovo entra tra "i tuoi esercizi", così lo storico avrà il suo nome. */
-function useToday(picked, isNew, change) {
+function useToday(picked, isNew, changes) {
+  if (!changes) return toast(`${picked.name} è già in questa seduta`), false;
   if (isNew) {
     app.state = archiveExercise(app.state, picked);
     persistState();
   }
-  changePlan(change);
+  changeLayout(changes);
   app.render();
   return false;
 }
@@ -763,9 +792,44 @@ function addToday() {
   const s = active();
   openPicker({
     title: "Aggiungi a questa seduta", hint: s.routine === FREE_ROUTINE ? "Allenamento libero: il programma non cambia." : "Solo per oggi: la scheda non cambia.", exclude: exercisesOf(s).map((e) => e.id),
-    onPick: (picked, isNew) => useToday(picked, isNew, (plan) => plan.added.push(picked.id)),
+    onPick: (picked, isNew) => useToday(picked, isNew, addTodayChange(exercisesOf(s), picked.id)),
   });
 }
+
+const STATUS_NOTE = { later: "Da riprendere", skipped: "Saltato oggi", replaced: "Sostituito" };
+const statusNote = (ex, c) => (ex.status === "replaced" ? `Sostituito da ${findExercise(app.state, c.replaced[ex.id])?.name || "un altro esercizio"}` : STATUS_NOTE[ex.status]);
+
+/** "Aggiungi una serie già fatta" (D-102): l'orario si scrive se lo si ricorda, altrimenti resta sconosciuto. Non fa
+ *  partire il recupero e non prende il battito di adesso. */
+function openLateSet(ex) {
+  const s = active();
+  const save = () => {
+    const reps = parseNum($("#late-reps").value);
+    const kg = typedKg(parseNum($("#late-kg").value), null);
+    const typed = $("#late-time").value.trim();
+    const time = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(typed);
+    if (reps == null || reps < 0 || reps > 500 || (kg != null && (kg < 0 || kg > 1000))) return toast("Controlla carico e ripetizioni"), false;
+    if (typed && !time) return toast("Ora non valida: scrivila come 18:40"), false;
+    const idx = Math.max(0, ...setsOf(s, ex.id).map((x) => x.set_index)) + 1;
+    const when = time ? localMoment(s.date, Number(time[1]), Number(time[2])) : null;
+    writeSet(s, ex.id, idx, { kg, reps }, true, { performed_at: when, time_basis: when ? "declared" : "unknown" });
+    commit();
+    return true;
+  };
+  openModal(
+    `<h2 id="modal-title">Serie già fatta · ${esc(ex.name)}</h2>
+    <div class="grid-2"><div class="field"><label for="late-kg">${esc(massUnit())}</label><input id="late-kg" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="late-reps">Ripetizioni</label><input id="late-reps" inputmode="numeric" autocomplete="off"></div></div>
+    <div class="field"><label for="late-time">Ora (hh:mm), se la ricordi</label><input id="late-time" inputmode="numeric" placeholder="es. 18:40" autocomplete="off"></div>
+    <button type="button" class="btn primary full" data-m="save">Aggiungi la serie</button>
+    <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
+    (t) => t.dataset.m === "close" || (t.dataset.m === "save" && save()),
+  );
+}
+const localMoment = (date, h, m) => {
+  const [y, mo, d] = date.split("-").map(Number);
+  return new Date(y, mo - 1, d, h, m).toISOString();
+};
 
 const REST_QUICK = [60, 90, 120, 180];
 const QUICK_STEPS = { kg: [1, 2, 2.5, 5], lb: [1, 2.5, 5, 10] }; // manubri, dischi piccoli, bilanciere, pacco pesi
@@ -774,15 +838,18 @@ function openExerciseMenu(exId) {
   const list = exercisesOf(s);
   const ex = list.find((e) => e.id === exId);
   const at = list.indexOf(ex);
-  const base = ex.swappedFor || ex.id; // l'esercizio della scheda a cui si riferisce la scelta di oggi
-  const started = setsOf(s, ex.id).length > 0;
+  const started = setsOf(s, ex.id).some((x) => x.completed);
+  const open = ["not_started", "partial", "later"].includes(ex.status);
   const item = (m, ic, label, sub = "") => `<button type="button" class="pick" data-m="${m}"><span>${icon(ic, "sm")} ${label}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
   openModal(
     `<h2 id="modal-title">${esc(ex.name)}</h2>
     <div class="pick-list">
       ${item("page", "chart-line", "Storia e record")}
       ${ex.load === "perDumbbell" || massUnit() === "lb" ? "" : item("plates", "dumbbell", "Dischi da caricare", nextKg(ex.id) ? `${fmtNum(nextKg(ex.id))} kg` : "")}
-      ${started ? "" : ex.added ? item("skip", "x", "Togli da questa seduta") : `${item("swap", "refresh-cw", "Sostituisci solo oggi", "macchina occupata")}${item("skip", "skip-forward", "Salta oggi")}`}
+      ${open && ex.status !== "later" ? item("later", "clock", "Dopo", "lo riprendi più tardi, le serie restano") : ""}
+      ${open ? item("swap", "refresh-cw", "Sostituisci solo oggi", started ? "le serie fatte restano a questo esercizio" : "macchina occupata") : ""}
+      ${open ? (ex.added && !started ? item("skip", "x", "Togli da questa seduta") : item("skip", "skip-forward", "Salta oggi", started ? "chiude le serie rimaste, quelle fatte restano" : "")) : ""}
+      ${item("late", "history", "Aggiungi una serie già fatta", "con l'orario, se lo ricordi")}
       ${at > 0 ? item("up", "arrow-up", "Sposta prima") : ""}${at < list.length - 1 ? item("down", "arrow-down", "Sposta dopo") : ""}
     </div>
     <div class="pick-group"><span class="eyebrow">Recupero di questo esercizio</span>
@@ -794,7 +861,6 @@ function openExerciseMenu(exId) {
     <div class="pick-group"><span class="eyebrow">Come registri le serie</span>
       <div class="chips" role="group" aria-label="Come registri le serie"><button type="button" class="chip ${ex.load === "perDumbbell" ? "active" : ""}" aria-pressed="${ex.load === "perDumbbell"}" data-unit="load">Kg di un manubrio</button><button type="button" class="chip ${ex.perSide ? "active" : ""}" aria-pressed="${Boolean(ex.perSide)}" data-unit="side">Ripetizioni per lato</button></div>
       <p class="subtle">Cambia solo come si leggono i numeri: volume e record non vengono raddoppiati.</p></div>
-    ${started ? '<p class="subtle">Ha già serie segnate: per saltarlo o sostituirlo togli prima le serie.</p>' : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => {
       const m = t.dataset.m;
@@ -808,22 +874,19 @@ function openExerciseMenu(exId) {
           : t.dataset.rest !== undefined ? { rest: num(t.dataset.rest) || null } : { step: num(t.dataset.kgstep) || null };
         app.state = patchExercise(app.state, ex.id, fields);
         persistState();
-      } else if (m === "skip") {
-        changePlan((plan) => {
-          if (ex.added) plan.added = plan.added.filter((id) => id !== ex.id);
-          else [plan.skipped[base], plan.swapped[base]] = [true, undefined];
-        });
-      } else if (m === "up" || m === "down") {
-        const ids = list.map((e) => e.id), to = at + (m === "up" ? -1 : 1);
-        [ids[at], ids[to]] = [ids[to], ids[at]];
-        changePlan((plan) => (plan.order = ids));
-      } else if (m === "swap") {
+      } else if (m === "skip") changeLayout(skipToday(ex, s.sets));
+      else if (m === "later") {
+        changeLayout(later(ex.id));
+        ui.open.delete(ex.id);
+      } else if (m === "up" || m === "down") changeLayout(move(list, ex.id, m === "up" ? -1 : 1));
+      else if (m === "swap") {
         openPicker({
-          title: `Sostituisci ${ex.name}`, hint: "Solo per oggi: la scheda non cambia.", exclude: list.map((e) => e.id),
-          onPick: (picked, isNew) => useToday(picked, isNew, (plan) => (plan.swapped[base] = picked.id)),
+          title: `Sostituisci ${ex.name}`, hint: started ? "Solo per oggi: le serie già fatte restano a questo esercizio, le prossime vanno al nuovo." : "Solo per oggi: la scheda non cambia.", exclude: list.map((e) => e.id),
+          onPick: (picked, isNew) => useToday(picked, isNew, swap(list, s.sets, ex, picked.id)),
         });
         return false;
-      } else return false;
+      } else if (m === "late") return openLateSet(ex), false;
+      else return false;
       app.render();
       return true;
     },
@@ -1072,7 +1135,8 @@ export async function onClick(t) {
   if (t.matches("[data-kind]")) return cycleKind(t.closest(".set-row")), true;
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
   if (t.matches("[data-add-today]")) return addToday(), false;
-  if (t.dataset.unskip) return changePlan((plan) => delete plan.skipped[t.dataset.unskip]), true;
+  if (t.dataset.unskip) return changeLayout(unskip(t.dataset.unskip)), true;
+  if (t.dataset.laterOff) return changeLayout(later(t.dataset.laterOff, false)), ui.open.add(t.dataset.laterOff), true;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
   if (t.matches("[data-first-import]")) return openImport(), false;
@@ -1085,9 +1149,7 @@ export async function onClick(t) {
   }
   if (t.dataset.addSet || t.dataset.dropSet) {
     const id = t.dataset.addSet || t.dataset.dropSet;
-    const ed = edits(active().id);
-    ed.extra[id] = num(ed.extra[id]) + (t.dataset.addSet ? 1 : -1);
-    saveEdits(ed);
+    changeLayout(extraSets(choicesFor(active()), id, t.dataset.addSet ? 1 : -1));
     return true;
   }
   if (t.matches("[data-cardio]")) {

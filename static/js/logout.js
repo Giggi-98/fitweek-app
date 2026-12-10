@@ -62,7 +62,7 @@ export async function signOut({ all = false } = {}) {
     alert(SIGN_OUT_INCOMPLETE);
     return false;
   }
-  clearQueue();
+  await clearQueue();
   clearLocalState();
   await clearArchive();
   if (outcome === "marked") alert(TOKEN_NOT_WIPED + (revoked ? "" : TOKEN_STILL_VALID));

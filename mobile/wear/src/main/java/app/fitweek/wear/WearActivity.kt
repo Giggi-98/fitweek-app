@@ -104,7 +104,7 @@ class WearActivity : Activity(), MessageClient.OnMessageReceivedListener {
             return
         }
         if (state.optString("exId").isEmpty()) return
-        val set = JSONObject().put("exId", state.optString("exId")).put("idx", state.optInt("idx"))
+        val set = JSONObject().put("sid", state.optString("sid")).put("exId", state.optString("exId")).put("idx", state.optInt("idx"))
             .put("kg", if (state.isNull("kg")) JSONObject.NULL else state.optDouble("kg")).put("reps", reps)
         Link.send(this, Link.SET, set.toString())
         action.text = "Inviata"

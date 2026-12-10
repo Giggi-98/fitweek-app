@@ -10,15 +10,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from . import domain
 from .config import Settings
 from .db import connect, transaction
-from .schemas import ProgramWeekPut, SessionCreate, SessionPatch, SetLogPut, WorkoutHeartPut
+from .schemas import ProgramWeekPut, SessionCreate, SessionLayoutPut, SessionPatch, SetLogPut, WorkoutHeartPut
 from .security import check_origin
 from .seed import ROUTINES
 
 TZ = ZoneInfo("Europe/Rome")
 SESSION_COLS = (
     "id, routine, week, date, status, started_at, ended_at, duration_min, cardio_min, notes, source,"
-    " created_at, updated_at, plan"
+    " created_at, updated_at, plan, layout, rev"
 )
+EMPTY_LAYOUT = {"v": {}, "at": {}}
 
 SET_COLS = "exercise_id, set_index, kg, reps, rir, completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev"
 
@@ -61,6 +62,24 @@ def heart_curve_json(curve: list[list[int]] | None) -> str | None:
     return json.dumps(curve, separators=(",", ":")) if curve else None
 
 
+def merge_layout(layout: dict, changes: dict, edited: str) -> tuple[dict, list[str]]:
+    """Applica le voci cambiate alla seduta: ogni voce vince se la modifica è la più recente per QUELLA voce
+    (D-102). None toglie la voce ma ne ricorda l'orario, così un valore più vecchio non torna.
+    Stessa regola in static/js/workout/session.js (`mergeLayout`). @returns (nuovo layout, voci scartate)"""
+    values, times = dict(layout["v"]), dict(layout["at"])
+    stale = []
+    for entry, value in changes.items():
+        if is_stale(times.get(entry), edited):
+            stale.append(entry)
+            continue
+        times[entry] = edited
+        if value is None:
+            values.pop(entry, None)
+        else:
+            values[entry] = value
+    return {"v": values, "at": times}, stale
+
+
 def today() -> date:
     return datetime.now(TZ).date()
 
@@ -68,6 +87,7 @@ def today() -> date:
 def _session_dict(row: sqlite3.Row, sets: list[dict], heart: dict | None) -> dict[str, Any]:
     d = dict(row)
     d["plan"] = json.loads(d["plan"]) if d["plan"] else None
+    d["layout"] = json.loads(d["layout"]) if d["layout"] else dict(EMPTY_LAYOUT)
     d["sets"] = sets
     d["heart"] = heart
     return d
@@ -217,7 +237,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             if changes:
                 changes["updated_at"] = now_iso()
                 cols = ", ".join(f"{k}=?" for k in changes)
-                c.execute(f"UPDATE workout_sessions SET {cols} WHERE id=?", (*changes.values(), sid))
+                c.execute(f"UPDATE workout_sessions SET {cols}, rev=rev+1 WHERE id=?", (*changes.values(), sid))
             return get_one(c, sid)
 
     @r.put("/workout-heart/{sid}", dependencies=writes)
@@ -240,6 +260,18 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                 (sid, body.avg_bpm, body.max_bpm, body.samples, heart_curve_json(body.curve), edited),
             )
         return {"ok": True}
+
+    @r.put("/workout-sessions/{sid}/layout", dependencies=writes)
+    def put_layout(sid: str, body: SessionLayoutPut, edited: str = Depends(edit_time)):
+        with connect(settings.db_path) as c, transaction(c):
+            current = get_one(c, sid)
+            layout, stale = merge_layout(current["layout"], body.changes, edited)
+            rev = current["rev"]
+            if layout != current["layout"]:
+                rev += 1
+                c.execute("UPDATE workout_sessions SET layout=?, rev=?, updated_at=? WHERE id=?",
+                          (json.dumps(layout, ensure_ascii=False), rev, now_iso(), sid))
+        return {"ok": True, "rev": rev, "stale": stale}
 
     @r.delete("/workout-sessions/{sid}", dependencies=writes)
     def delete_session(sid: str):
@@ -310,7 +342,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                 (sid, exercise_id, set_index, body.kg, body.reps, body.rir, int(body.completed), body.kind, logged,
                  set_id, body.performed_at, body.time_basis, edited, rev),
             )
-            c.execute("UPDATE workout_sessions SET updated_at=? WHERE id=?", (now_iso(), sid))
+            c.execute("UPDATE workout_sessions SET updated_at=?, rev=rev+1 WHERE id=?", (now_iso(), sid))
         return {"ok": True, "set_id": set_id, "rev": rev}
 
     @r.delete("/workout-sessions/{sid}/sets/{exercise_id}/{set_index}", dependencies=writes)
@@ -322,6 +354,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             _mark_deleted(c, sid, exercise_id, set_index, edited)
             c.execute("DELETE FROM set_logs WHERE session_id=? AND exercise_id=? AND set_index=?",
                       (sid, exercise_id, set_index))
+            c.execute("UPDATE workout_sessions SET rev=rev+1 WHERE id=?", (sid,))
         return {"ok": True}
 
     return r

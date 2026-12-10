@@ -10,7 +10,7 @@ import { openModal } from "./ui.js";
 import { esc } from "./util.js";
 import { healthStatus } from "./watch.js";
 import { canUseWatch, wearLink } from "./wear.js";
-import { flush, pendingPaths, rejected } from "./workout/queue.js";
+import { flush, pendingPaths, rejected, writeState } from "./workout/queue.js";
 
 const DOMAIN = {
   "workout-sessions": "allenamento", "workout-heart": "battito delle sedute", "meal-logs": "pasti", "meal-templates": "pasti abituali",
@@ -38,7 +38,9 @@ function body() {
   const refused = rejected().length;
   const offline = net.offlineSince != null;
   const noNetwork = !offline && navigator.onLine === false; // webapp: il dispositivo sa di non avere rete
+  const writes = writeState();
   const rows = [
+    writes.storageError ? row("triangle-alert", "Il telefono non ha salvato una modifica", `${writes.storageError}. Resta in memoria finché l'app è aperta: riprovo da solo.`) : "",
     localOnly() ? row("smartphone", "Senza server", "I dati sono solo su questo telefono: esporta un backup da Impostazioni → Dati e accesso.")
       : offline ? row("wifi-off", "Server non raggiungibile", `Lavori sui dati delle ${clock(net.offlineSince)}: tutto quello che registri resta sul dispositivo e parte da solo.`)
       : noNetwork ? row("wifi-off", "Senza rete", "Quello che registri resta sul dispositivo e parte appena torna la rete.")
@@ -46,6 +48,7 @@ function body() {
       : row("info", "Collegamento in tempo reale non attivo", "Le modifiche fatte qui partono appena il server risponde; quelle fatte altrove arrivano quando torni sull'app."),
     waiting ? row("hourglass", `${waiting} ${waiting === 1 ? "modifica" : "modifiche"} ancora sul dispositivo`, [pendingSummary(paths), unsentStateCount() ? "profilo, spesa o pesate" : ""].filter(Boolean).join(" · "))
       : row("check", localOnly() ? "Tutto salvato sul telefono" : "Tutto salvato sul server", ""),
+    writes.durable && writes.lastPersistedAt ? row("smartphone", "Ultima modifica salvata sul telefono", clock(writes.lastPersistedAt)) : "",
     refused ? row("triangle-alert", `${refused} ${refused === 1 ? "modifica rifiutata" : "modifiche rifiutate"}`, "Il server non le ha accettate: le trovi in Impostazioni → Dati e accesso, dove puoi riprovarle o scartarle.") : "",
     standalone && healthStatus.last ? row("watch", "Health Connect", `Ultima lettura: ${clock(healthStatus.last)}`) : "",
     canUseWatch() ? row("activity", "App sull'orologio", wearLink.lastAt ? `Ultimo messaggio: ${clock(wearLink.lastAt)}` : "Nessun messaggio da quando l'app è aperta") : "",

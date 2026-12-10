@@ -168,6 +168,12 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.29.1 (2026-12-10) — scelte della seduta nella seduta (D-102)
+
+- Le sedute hanno `layout` (`{v, at}`: valori e orario di ogni voce) e `rev` (sale a ogni modifica della seduta, delle sue serie o delle scelte).
+- `PUT /api/v1/workout-sessions/{id}/layout` `{changes: {voce: valore|null}}` (1–100 voci; `X-Edited-At` come le altre scritture della coda). Voci: `order` (lista di id, ≤ 80), `closed.<id>`/`later.<id>`/`skipped.<id>`/`added.<id>` (`true`), `swapped.<id>`/`replaced.<id>` (id), `extra.<id>` (intero −20…20); `null` toglie la voce. Ogni voce si applica solo se la modifica è più recente dell'ultima per quella voce. Risposta `{ok, rev, stale: [voci non applicate]}`; 404 seduta inesistente; 422 voce non valida.
+- Backup: `workout_sessions[].layout` e `rev` (facoltativi in lettura).
+
 ## API 1.29.0 (2026-12-10) — tempi e identità delle serie (D-101)
 
 - `PUT /api/v1/workout-sessions/{id}/sets/{esercizio}/{n}`: campi facoltativi `set_id` (id stabile, `[A-Za-z0-9_.-]{1,80}`; usato solo alla creazione, poi resta), `logged_at` (quando la serie è stata segnata; la coda lo manda sempre perché tiene solo l'ultima modifica), `performed_at` + `time_basis` (`logged` predefinito, `declared`, `estimated`, `unknown`). Risposta `{ok: true, set_id, rev}` (oppure `{ok: true, stale: true}` come prima). `logged_at` non cambia con una correzione: senza il campo resta quello salvato; cambia solo per una serie tolta dalle completate e segnata di nuovo.

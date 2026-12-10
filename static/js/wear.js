@@ -78,7 +78,7 @@ export function sendState(force = false) {
 
 /**
  * Da chiamare una volta all'avvio dell'app Android.
- * @param h { sessionId(): id della seduta aperta o null, state(): stato per l'orologio, onStart(), onSet({exId, idx, kg, reps}), onHeart() }
+ * @param h { sessionId(): id della seduta aperta o null, state(): stato per l'orologio, onStart(), onSet({sid, exId, idx, kg, reps}), onHeart() }
  */
 export function initWatch(h) {
   if (!canUseWatch()) return;

@@ -122,3 +122,16 @@ test("dati senza server su SQLite: si salvano per parti, si rileggono uguali, e 
   assert.deepEqual([after.version, after.sessions[0].sets.length], [back.version, 0], "né lo stato né la serie: tutto annullato");
   globalThis.Capacitor = undefined;
 });
+
+test("senza server: le scelte della seduta si salvano per voce, con revisione e scarto delle più vecchie (D-102)", () => {
+  const db = withProgram();
+  const s = ok(call(db, "POST", "/api/v1/workout-sessions", { id: "s1", routine: "A", week: 1, date: "2026-12-10" }));
+  assert.deepEqual([s.layout, s.rev], [{ v: {}, at: {} }, 1]);
+  const r = call(db, "PUT", "/api/v1/workout-sessions/s1/layout", { changes: { "closed.a1": true, "later.a2": true } }, at(5));
+  assert.deepEqual([r.data, r.saved], [{ ok: true, rev: 2, stale: [] }, { sessions: ["s1"] }]);
+  assert.deepEqual(ok(call(db, "PUT", "/api/v1/workout-sessions/s1/layout", { changes: { "closed.a1": null } }, at(1))).stale, ["closed.a1"]);
+  assert.equal(call(db, "PUT", "/api/v1/workout-sessions/s1/layout", { changes: { "closed.a1": "sì" } }, at(6)).status, 422);
+  ok(call(db, "PUT", "/api/v1/workout-sessions/s1/sets/a1/1", { kg: 60, reps: 10 }, at(7)));
+  const after = ok(call(db, "GET", "/api/v1/workout-sessions/s1"));
+  assert.deepEqual([after.layout.v, after.rev], [{ "closed.a1": true, "later.a2": true }, 3]);
+});

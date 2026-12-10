@@ -30,7 +30,7 @@ test("FW-REV-001: una modifica fatta mentre la precedente è in volo viene invia
 
 test("FW-REV-001: se A viene rifiutata dopo essere stata sostituita, B parte e A non finisce tra gli scarti", async () => {
   const from = net.calls.length;
-  enqueue("PUT", SET, { kg: 9999, reps: 8 }, KEY);
+  enqueue("PUT", SET, { kg: 999, reps: 8 }, KEY); // valida sul telefono, rifiutata dal server
   await settle();
   enqueue("PUT", SET, { kg: 45, reps: 8 }, KEY);
   net.reply(from, 422, { detail: "Serie non valida" });

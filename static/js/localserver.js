@@ -7,6 +7,8 @@ import { nextInRotation, scheduleOf, weeksOf } from "./constants.js";
 import { applyWrite, normalizeDb, readLocal } from "./local.js";
 import { programClock, programWeek } from "./sync.js";
 import { nextSet } from "./workout/setrecord.js";
+import { EMPTY_LAYOUT, mergeLayout } from "./workout/session.js";
+import { invalidWrite } from "./validate.js";
 
 const DAY_MS = 86_400_000;
 const dayNumber = (iso) => Math.round(Date.parse(`${iso}T12:00:00Z`) / DAY_MS);
@@ -42,7 +44,8 @@ class LocalError extends Error {
 // Ordine del server: data, poi creazione, dalla più recente.
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || String(b.created_at).localeCompare(String(a.created_at)) || a.id.localeCompare(b.id);
 const live = (db) => db.sessions.filter((s) => !s.deleted_at).sort(newestFirst);
-const outward = ({ deleted_at, ...s }) => copy(s); // deleted_at non esce dal server
+// deleted_at non esce dal server; le sedute salvate prima della 1.29.1 non hanno layout e rev
+const outward = ({ deleted_at, ...s }) => copy({ layout: EMPTY_LAYOUT, rev: 1, ...s });
 
 function findSession(db, id) {
   const s = db.sessions.find((x) => x.id === id && !x.deleted_at);
@@ -90,7 +93,7 @@ function createSession(db, body, at) {
     db.sessions.push({
       id: body.id, routine: body.routine, week: body.week, date: body.date, status,
       started_at: status === "in_progress" ? at : null, ended_at: null, duration_min: null, cardio_min: null,
-      notes: null, source: null, created_at: at, updated_at: at, plan: body.plan || null, sets: [], heart: null, deleted_at: null,
+      notes: null, source: null, created_at: at, updated_at: at, plan: body.plan || null, layout: copy(EMPTY_LAYOUT), rev: 1, sets: [], heart: null, deleted_at: null,
     });
   }
   return findSession(db, body.id); // come INSERT OR IGNORE: una seduta già eliminata dà 404
@@ -103,8 +106,18 @@ function patchSession(db, id, body, at) {
   if (changes.status === "done" && !("duration_min" in changes) && s.duration_min == null && s.started_at) {
     changes.duration_min = Math.max(0, Math.round((Date.parse(changes.ended_at || s.ended_at) - Date.parse(s.started_at)) / 60_000));
   }
-  if (Object.keys(changes).length) Object.assign(s, changes, { updated_at: at });
+  if (Object.keys(changes).length) Object.assign(s, changes, { updated_at: at, rev: revOf(s) + 1 });
   return s;
+}
+
+const revOf = (s) => s.rev || 1; // sedute salvate sul telefono prima della 1.29.1
+
+/** PUT /workout-sessions/{id}/layout, come put_layout in app/workouts.py. */
+function putLayout(db, id, body, at) {
+  const s = findSession(db, id);
+  const { layout, stale } = mergeLayout(s.layout || EMPTY_LAYOUT, body.changes, at);
+  if (JSON.stringify(layout) !== JSON.stringify(s.layout || EMPTY_LAYOUT)) Object.assign(s, { layout, rev: revOf(s) + 1, updated_at: at });
+  return { ok: true, rev: revOf(s), stale };
 }
 
 function putSet(db, id, exercise_id, set_index, body, at) {
@@ -113,7 +126,7 @@ function putSet(db, id, exercise_id, set_index, body, at) {
   const row = nextSet(saved, body, at, { exercise_id, set_index });
   s.sets = [...s.sets.filter((x) => x !== saved), row]
     .sort((a, b) => a.exercise_id.localeCompare(b.exercise_id) || a.set_index - b.set_index);
-  s.updated_at = at;
+  Object.assign(s, { updated_at: at, rev: revOf(s) + 1 });
   return { ok: true, set_id: row.set_id, rev: row.rev };
 }
 
@@ -158,6 +171,8 @@ export function handle(db, { method = "GET", path, body, at, now = new Date() })
   const when = at || now.toISOString();
   const ok = (data, saved = {}) => ({ status: 200, data: copy(data), saved });
   try {
+    const invalid = method === "GET" ? null : invalidWrite(method, path, body); // come i modelli del server (D-103)
+    if (invalid) throw new LocalError(422, invalid);
     if (p === "/api/state") {
       if (method === "GET") return ok({ version: db.version, data: db.state });
       if (body.version !== db.version) throw new LocalError(409, "Dati modificati da un altro dispositivo.");
@@ -195,10 +210,12 @@ export function handle(db, { method = "GET", path, body, at, now = new Date() })
       if (method === "PUT") return ok(putSet(db, id, ex, idx, body, when), { sessions: [id] });
       if (method === "DELETE") {
         const s = db.sessions.find((x) => x.id === id);
-        if (s) s.sets = s.sets.filter((x) => !(x.exercise_id === ex && x.set_index === idx));
+        if (s) Object.assign(s, { sets: s.sets.filter((x) => !(x.exercise_id === ex && x.set_index === idx)), rev: revOf(s) + 1 });
       }
       return ok({ ok: true }, { sessions: [id] });
     }
+    const layout = /^\/api\/v1\/workout-sessions\/([^/]+)\/layout$/.exec(p);
+    if (layout && method === "PUT") return ok(putLayout(db, decodeURIComponent(layout[1]), body, when), { sessions: [decodeURIComponent(layout[1])] });
     const one = /^\/api\/v1\/workout-sessions\/([^/]+)$/.exec(p);
     if (one) {
       const id = decodeURIComponent(one[1]);

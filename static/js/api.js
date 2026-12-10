@@ -77,7 +77,9 @@ async function answeredLocally(path, method, body, editedAt) {
   const res = await localRequest(path, { method, body, editedAt });
   if (res.status === 200) return res.data;
   net.onFail(method, path, res.status, res.data.detail);
-  throw new ApiError(res.data.detail, res.status);
+  const error = new ApiError(res.data.detail, res.status);
+  error.local = Boolean(res.local); // il telefono non ha salvato (D-103)
+  throw error;
 }
 
 /** @param fresh true = mai dalla copia locale (serve il dato vero del server, es. prima di una fusione)

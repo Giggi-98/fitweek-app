@@ -4,6 +4,7 @@ I modelli rifiutano campi sconosciuti: se il frontend aggiunge un campo, va aggi
 (e in docs/DATA_MODEL.md). I limiti sono larghi per non rifiutare dati legittimi, ma
 impediscono tipi errati (es. HTML al posto di un numero) e payload anomali.
 """
+import re
 from datetime import date as _date
 from typing import Annotated, Any, Literal, Optional
 
@@ -287,6 +288,51 @@ class SessionPlan(Strict):
     exercises: list[PlanExercise] = Field(max_length=60)
 
 
+# Scelte della seduta (D-102): voci "tipo.esercizio" (o "order"), ognuna con il suo orario, così due dispositivi
+# che cambiano voci diverse non si sovrascrivono. Stesse regole in static/js/workout/session.js (`validChange`).
+LAYOUT_ENTRY = re.compile(r"^(order|(closed|later|skipped|added|swapped|replaced|extra)\.[A-Za-z0-9_-]{1,64})$")
+LAYOUT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+MAX_LAYOUT_ENTRIES = 400
+
+
+def valid_layout_value(entry: str, value: Any) -> bool:
+    """Vero se `value` va bene per la voce (None = togli la voce)."""
+    if value is None:
+        return entry != "order"
+    kind = entry.split(".")[0]
+    if kind == "order":
+        return isinstance(value, list) and len(value) <= 80 and all(isinstance(x, str) and LAYOUT_ID.match(x) for x in value)
+    if kind in ("swapped", "replaced"):
+        return isinstance(value, str) and bool(LAYOUT_ID.match(value))
+    if kind == "extra":
+        return isinstance(value, int) and not isinstance(value, bool) and -20 <= value <= 20
+    return value is True
+
+
+class SessionLayoutPut(Strict):
+    changes: dict[str, Any] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _entries(self):
+        for entry, value in self.changes.items():
+            if not LAYOUT_ENTRY.match(entry) or not valid_layout_value(entry, value):
+                raise ValueError(f"Voce della seduta non valida: {entry}")
+        return self
+
+
+class SessionLayout(Strict):
+    """Come è salvata: valori e orario di ogni voce."""
+    v: dict[str, Any] = Field(default_factory=dict, max_length=MAX_LAYOUT_ENTRIES)
+    at: dict[str, Text(40)] = Field(default_factory=dict, max_length=MAX_LAYOUT_ENTRIES)
+
+    @model_validator(mode="after")
+    def _entries(self):
+        for entry, value in self.v.items():
+            if not LAYOUT_ENTRY.match(entry) or value is None or not valid_layout_value(entry, value):
+                raise ValueError(f"Voce della seduta non valida: {entry}")
+        return self
+
+
 class SessionCreate(Strict):
     id: Id
     routine: Key
@@ -431,6 +477,8 @@ class BackupSession(Strict):
     sets: list[BackupSet] = Field(default_factory=list, max_length=500)
     heart: Optional[WorkoutHeartPut] = None  # v5
     plan: Optional[SessionPlan] = None  # dalla 1.25.3 (D-061)
+    layout: Optional[SessionLayout] = None  # dalla 1.29.1 (D-102)
+    rev: int = Field(default=1, ge=1)
 
 
 

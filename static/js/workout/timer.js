@@ -53,8 +53,9 @@ function paint() {
 export const restEnd = () => storage.get(KEY)?.end || 0;
 const announce = () => globalThis.dispatchEvent?.(new Event("fitweek:rest"));
 
-export function startRest(seconds = prefs().restSeconds) {
-  storage.set(KEY, { end: Date.now() + seconds * 1000, total: seconds, alerted: false });
+/** @param origin id della serie che ha fatto partire il recupero (D-102): toglierne un'altra non lo ferma */
+export function startRest(seconds = prefs().restSeconds, origin = null) {
+  storage.set(KEY, { end: Date.now() + seconds * 1000, total: seconds, alerted: false, origin });
   // Sblocca l'audio su iOS: deve nascere da un gesto dell'utente.
   if (prefs().sound) {
     try {
@@ -74,6 +75,12 @@ export function addRest(seconds) {
   storage.set(KEY, { end, total: Math.max(t.total, (end - Date.now()) / 1000), alerted: false });
   run();
   announce();
+}
+/** Il recupero in corso: {end, total, origin} o null. */
+export const restInfo = () => storage.get(KEY) || null;
+/** Ferma il recupero solo se è partito da questa serie. */
+export function stopRestFrom(origin) {
+  if (origin && restInfo()?.origin === origin) stopRest();
 }
 export function stopRest() {
   storage.remove(KEY);

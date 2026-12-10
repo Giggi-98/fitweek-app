@@ -52,15 +52,19 @@ export function keep(key, value) {
 }
 const clockOf = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 
+let localError = false; // il telefono non ha salvato una modifica (D-103): non è "offline" né un rifiuto del server
 export function setSync(kind) {
   if (kind === "error") lastError = true;
-  if (kind === "ok") lastError = false;
+  if (kind === "local") localError = true;
+  if (kind === "ok") lastError = localError = false;
   const el = $("#sync");
   if (!el) return;
   const waiting = pendingOps + (statePending() ? 1 : 0);
   const offline = net.offlineSince != null;
-  el.dataset.state = lastError ? "error" : offline ? "offline" : waiting ? "saving" : "ok";
-  const text = lastError
+  el.dataset.state = lastError || localError ? "error" : offline ? "offline" : waiting ? "saving" : "ok";
+  const text = localError
+    ? "Non salvato sul telefono"
+    : lastError
     ? "Non salvato"
     : offline
       ? `Offline · dati delle ${clockOf(net.offlineSince)}${waiting ? ` · ${waiting} da inviare` : ""}`
@@ -71,7 +75,7 @@ export function setSync(kind) {
 export function setPending(n) {
   pendingOps = n;
   snapshot();
-  setSync(n ? "saving" : lastError ? "error" : "ok");
+  setSync(n ? "saving" : lastError ? "error" : localError ? "local" : "ok");
 }
 net.onChange = () => setSync();
 

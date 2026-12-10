@@ -18,7 +18,8 @@ async function opened() {
   return (db = fresh);
 }
 
-/** @returns {{status, data}}; un salvataggio fallito vale come rete assente (status 0): la coda ritenta. */
+/** @returns {{status, data, local?}}; un salvataggio fallito è un errore del telefono (507, `local`), non rete
+ *  assente: la coda tiene l'operazione e lo dice (D-103). */
 export function localRequest(path, { method = "GET", body, editedAt } = {}) {
   const job = chain.then(async () => {
     const local = await opened();
@@ -28,7 +29,7 @@ export function localRequest(path, { method = "GET", body, editedAt } = {}) {
         await saveLocal(local, res.saved);
       } catch (e) {
         db = null; // la memoria ha la modifica, il telefono no: alla prossima richiesta si riparte da ciò che è salvato
-        return { status: 0, data: { detail: `Salvataggio sul telefono non riuscito (${e.message || e})` } };
+        return { status: 507, local: true, data: { detail: `Salvataggio sul telefono non riuscito (${e.message || e})` } };
       }
     }
     return res;
