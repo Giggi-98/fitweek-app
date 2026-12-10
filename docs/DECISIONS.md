@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-096 — Storage locale: `@capacitor-community/sqlite`; F0 chiusa · Decisione (2026-12-10, F0)
+
+**Contesto**: piano §4.3 e `docs/F0_CONTEXT.md` §6: la scelta dello storage del telefono attendeva la prova su un dispositivo vero. Il 2026-12-10 i 7 passi della prova sono passati su Samsung SM-S938B con Android 17, compresa la chiusura forzata con rilettura (QA-02) e 50 000 serie scritte in 2,1 s con lettura per seduta in 33 ms.
+**Decisione**: F2 usa `@capacitor-community/sqlite` 6.0.2 (Capacitor 6.2.3), con transazioni esplicite per ogni scrittura composta e migrazioni versionate in una tabella `schema_version`, come nella prova. Il peso in più (~14,6 MB, quasi tutto SQLCipher per 4 ABI) si riduce con `abiFilters` nella build di F2; quali ABI tenere e il peso finale si misurano allora.
+**Alternative scartate**: plugin proprio su `android.database.sqlite` (meno peso, ma API, transazioni e migrazioni da scrivere e mantenere senza una prova equivalente); IndexedDB nella WebView (storage della pagina, non raggiungibile dal codice nativo di Health Connect e dell'orologio).
+**Limiti**: provato su un solo telefono; `executeSet` con più righe scrive i valori nel testo SQL (con escape), quindi F2 usa `run` con parametri per i dati dell'utente; `abiFilters` non ancora provato.
+
 ## D-095 — La correzione prima di salvare si fa sul testo; F4 chiusa · Implementata (1.27.15, 2026-12-10, F4)
 
 **Contesto**: piano §6.6 ("anteprima e correzione"). Dopo un file rifiutato la finestra si riapriva con il campo vuoto: la risposta della chat andava incollata di nuovo, e dall'anteprima non c'era modo di correggere un numero prima di salvare.

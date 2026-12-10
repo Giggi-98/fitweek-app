@@ -72,7 +72,7 @@ quelli sotto restano rischi da riverificare quando il lavoro tocca quell'area, c
 
 ## 6. Prova di storage (piano §4.3)
 
-**Stato: build verificata automaticamente; prova sul dispositivo da fare.** Sorgenti in
+**Stato: provata sul dispositivo il 2026-12-10, tutti i passi PASS; scelta in D-096.** Sorgenti in
 `experiments/storage-probe/` (APK isolato, id `app.fitweek.storageprobe`, firma debug, mai in `mobile/dist`).
 
 Misurato (build del 2026-12-07 con l'immagine `fitweek-android-builder:1`):
@@ -99,8 +99,22 @@ Alternative valutate, senza preferenza prima della prova sul telefono:
 3. **IndexedDB nella WebView**: zero dipendenze, ma storage della pagina (limiti, possibile eliminazione, nessuna
    transazione multi-store controllata dal nativo) e niente accesso dal codice nativo di Health Connect/Wear.
 
-Criterio di uscita di F0 ancora aperto su questo punto: la scelta si fissa dopo i passi 1–7 del README della prova
-eseguiti su un telefono (in particolare chiusura forzata + "Leggi" = QA-02), con tempi del passo 7.
+### Risultati sul telefono (2026-12-10)
+
+Samsung SM-S938B, Android 17 (SDK 37), WebView Chrome 158. APK della prova installato con `adb` via debug wireless;
+pulsanti premuti dal server con il protocollo DevTools della WebView (build debug), registro letto dalla pagina.
+
+| Passo | Esito |
+|---|---|
+| 1. Scrivi | seduta + 5 serie in una transazione → PASS |
+| 2. Transazione fallita | begin/commit: prima 5, dopo 5 (`UNIQUE constraint failed`) → PASS; `executeSet(transaction: true)`: dopo 5, nessuna transazione rimasta aperta → PASS |
+| 3. Arresto forzato (`am force-stop`, processo verificato chiuso) + riapertura + Leggi | 1 seduta e 5 serie, valori identici (QA-02) |
+| 4. Migra a v2 due volte | prima applicata, seconda nessun cambio → PASS |
+| 5. Esporta | JSON della pagina 1374 byte in 16 ms; `exportToJson` 1199 byte in 8 ms |
+| 6. Ripristina | 46 ms, tutte le righe uguali → PASS |
+| 7. Bulk | 50 000 serie a blocchi da 1000 in 2100 ms; `SELECT` per seduta 1000 righe in 33 ms, con l'indice (`SEARCH … USING INDEX idx_set_entry_session`) → PASS |
+
+Criterio di uscita di F0 su questo punto soddisfatto: scelta in `docs/DECISIONS.md` D-096.
 
 ## 7. Verifiche eseguite in F0
 
