@@ -78,3 +78,20 @@ test("le scelte rimaste sul telefono da un'app vecchia diventano voci della sedu
   const changes = fromDeviceEdits({ plan: { skipped: { a3: true }, swapped: { a2: "x9", a1: undefined }, added: ["x7"], order: ["a2", "a1"] }, closed: { a1: true, a2: false }, extra: { a1: 2 }, values: { "a1:1": {} } });
   assert.deepEqual(changes, { "skipped.a3": true, "swapped.a2": "x9", "added.x7": true, order: ["a2", "a1"], "closed.a1": true, "extra.a1": 2 });
 });
+
+test("più sedute aperte: ogni dispositivo lavora su quella che conduce, le altre restano visibili (D-106)", async () => {
+  const { ownSession } = await import("../../static/js/workout/session.js");
+  const a = { id: "a", layout: { v: { owner: "pc" }, at: {} } };
+  const b = { id: "b", layout: { v: { owner: "tel" }, at: {} } };
+  const today = { date: "2026-12-10", active_session: a, other_open: [b] };
+  assert.deepEqual([ownSession(today, "tel").active_session.id, ownSession(today, "tel").other_open.map((s) => s.id)], ["b", ["a"]]);
+  assert.equal(ownSession(today, "pc").active_session.id, "a");
+  assert.equal(ownSession(today, "nuovo").active_session.id, "a", "nessuna sua: quella più recente");
+  assert.deepEqual(ownSession({ active_session: null }, "tel"), { active_session: null, other_open: [] });
+});
+
+test("la voce owner non è una scelta su un esercizio: choicesOf la ignora", async () => {
+  const { choicesOf } = await import("../../static/js/workout/session.js");
+  const c = choicesOf({ v: { owner: "d-1", "closed.a1": true }, at: {} });
+  assert.deepEqual(c.closed, { a1: true });
+});

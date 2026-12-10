@@ -71,3 +71,21 @@ def test_set_writes_bump_the_session_revision(auth_client):
     auth_client.put(f"/api/v1/workout-sessions/{SID}/sets/a1/1", json={"kg": 40, "reps": 10})
     auth_client.patch(f"/api/v1/workout-sessions/{SID}", json={"notes": "ok"})
     assert session(auth_client)["rev"] == 3
+
+
+def test_two_open_sessions_are_both_kept_and_today_names_the_other(auth_client):
+    """Due dispositivi senza rete hanno avviato una seduta ciascuno (D-106): nessuna si perde."""
+    new_session(auth_client, "s-phone", d="2026-12-09")
+    new_session(auth_client, "s-pc", d="2026-12-10")
+    today = auth_client.get("/api/v1/today").json()
+    assert today["active_session"]["id"] == "s-pc"
+    assert [(x["id"], x["sets"], x["status"]) for x in today["other_open"]] == [("s-phone", [], "in_progress")]
+
+
+def test_handing_over_a_session_is_a_layout_entry_with_its_time(auth_client):
+    new_session(auth_client)
+    put = lambda dev, at: auth_client.put(f"/api/v1/workout-sessions/{SID}/layout", json={"changes": {"owner": dev}}, headers={"X-Edited-At": at})
+    put("tel-1", "2026-12-10T18:00:00.000Z")
+    put("pc-1", "2026-12-10T18:05:00.000Z")
+    assert put("tel-1", "2026-12-10T18:01:00.000Z").json()["stale"] == ["owner"], "un passaggio più vecchio non riprende la seduta"
+    assert auth_client.get(f"/api/v1/workout-sessions/{SID}").json()["layout"]["v"]["owner"] == "pc-1"

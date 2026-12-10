@@ -34,6 +34,9 @@
     {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"closed.a1": 1}}, "ok": false},
     {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"order": null}}, "ok": false},
     {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"extra.a1": 21}}, "ok": false},
-    {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"closed.a1": true}, "altro": 1}, "ok": false}
+    {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"closed.a1": true}, "altro": 1}, "ok": false},
+    {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"owner": "dev-abc123"}}, "ok": true},
+    {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"owner": "con spazi"}}, "ok": false},
+    {"method": "PUT", "path": "/api/v1/workout-sessions/fx-1/layout", "body": {"changes": {"owner": true}}, "ok": false}
   ]
 }

@@ -116,6 +116,8 @@ def test_a_session_changed_on_the_server_after_the_import_is_a_conflict_not_an_o
         "state": phone_backup()["data"], "state_base": done["version"]}).json()
     assert r["conflicts"] == ["ph-1"] and r["applied"] == [] and r["state"] == "conflict"
     assert auth_client.get("/api/v1/workout-sessions/ph-1").json()["notes"] == "dal PC"
+    copies = [x for x in auth_client.get("/api/v1/workout-sessions").json()["items"] if x["source"] == "conflict"]
+    assert [x["notes"] for x in copies] == ["dal telefono, dopo"], "la versione del telefono resta accanto"
     assert auth_client.get("/api/state").json()["data"]["rotation"] is False
 
 
@@ -128,3 +130,61 @@ def test_a_session_deleted_on_the_phone_during_the_transfer_is_deleted_on_the_se
     r = auth_client.post("/api/v1/sync/import/imp-1/catch-up", json={"deleted": ["ph-1"], "base_revs": {"ph-1": 9}}).json()
     assert r["applied"] == ["ph-1"]
     assert auth_client.get("/api/v1/workout-sessions").json()["items"] == []
+
+
+# ---- unione con un server che ha già dati (D-106) ----------------------------------------------------------
+
+def _server_with_data(auth_client):
+    new_session(auth_client)  # la seduta SID del server
+    state = auth_client.get("/api/state").json()
+    data = {**state["data"], "weights": [{"id": "w-srv", "date": "2026-11-30", "weight": 80, "waist": None, "note": ""}]}
+    auth_client.put("/api/state", json={"version": state["version"], "data": data})
+    return auth_client.get("/api/state").json()["data"]
+
+
+PHONE_PROGRAM = {"id": "p-phone", "name": "Dal telefono", "routines": {"A": [{"id": "a1", "name": "Panca", "reps": "8", "sets": [3], "video": ""}]}}
+
+
+def test_merge_adds_what_the_server_lacks_and_keeps_the_server_state(auth_client):
+    before = _server_with_data(auth_client)
+    backup = phone_backup()
+    backup["data"]["weights"] = [{"id": "w-ph", "date": "2026-12-01", "weight": 79, "waist": None, "note": ""},
+                                 {"id": "w-srv", "date": "2026-11-30", "weight": 99, "waist": None, "note": ""}]
+    r = auth_client.post("/api/v1/sync/import", json={"import_id": "m-1", "merge": True, "backup": backup, "extra_programs": [PHONE_PROGRAM]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["merged"] is True and body["conflicts"] == []
+    ids = {s["id"] for s in auth_client.get("/api/v1/workout-sessions").json()["items"]}
+    assert ids == {SID, "ph-1"}
+    after = auth_client.get("/api/state").json()["data"]
+    assert after["routines"] == before["routines"], "il programma in uso sul server resta"
+    assert [p["id"] for p in after["programs"]] == ["p-phone"], "quello del telefono si aggiunge tra i salvati"
+    assert {(w["id"], w["weight"]) for w in after["weights"]} == {("w-srv", 80), ("w-ph", 79)}, "stessa pesata: vale quella del server"
+    assert auth_client.get("/api/v1/exercise-notes").json()["items"][0]["note"] == "sedile 4"
+
+
+def test_merge_keeps_both_versions_of_a_session_changed_on_both_sides(auth_client):
+    auth_client.post("/api/v1/sync/import", json={"import_id": "imp-1", "backup": phone_backup()})
+    auth_client.patch("/api/v1/workout-sessions/ph-1", json={"notes": "dal PC"})
+    same_again = {**PHONE_SESSION}
+    changed = {**PHONE_SESSION, "rev": 12, "notes": "dal telefono", "updated_at": "2026-12-02T10:00:00.000Z"}
+    r = auth_client.post("/api/v1/sync/import", json={"import_id": "m-2", "merge": True, "backup": phone_backup(workout_sessions=[changed])}).json()
+    assert len(r["conflicts"]) == 1 and r["conflicts"][0]["id"] == "ph-1"
+    copy_id = r["conflicts"][0]["copy"]
+    items = {s["id"]: s for s in auth_client.get("/api/v1/workout-sessions").json()["items"]}
+    assert items["ph-1"]["notes"] == "dal PC" and items[copy_id]["notes"] == "dal telefono" and items[copy_id]["source"] == "conflict"
+    assert len(items[copy_id]["sets"]) == 1
+    again = auth_client.post("/api/v1/sync/import", json={"import_id": "m-3", "merge": True, "backup": phone_backup(workout_sessions=[same_again])}).json()
+    assert again["conflicts"][0]["id"] == "ph-1", "la copia del telefono più vecchia di quella del server è ancora un conflitto"
+
+
+def test_an_identical_session_is_not_copied(auth_client):
+    auth_client.post("/api/v1/sync/import", json={"import_id": "imp-1", "backup": phone_backup()})
+    r = auth_client.post("/api/v1/sync/import", json={"import_id": "m-4", "merge": True, "backup": phone_backup()}).json()
+    assert r["conflicts"] == [] and r["sessions"] == 0
+    assert len(auth_client.get("/api/v1/workout-sessions").json()["items"]) == 1
+
+
+def test_without_merge_a_server_with_data_still_refuses(auth_client):
+    _server_with_data(auth_client)
+    assert auth_client.post("/api/v1/sync/import", json={"import_id": "m-5", "backup": phone_backup()}).status_code == 409

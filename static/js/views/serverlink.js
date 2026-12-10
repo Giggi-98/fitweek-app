@@ -5,7 +5,7 @@ import { log } from "../applog.js";
 import { categoriesOf, forgetLink, pair, refusalOf } from "../pairing.js";
 import { setLocalOnly, setServerUrl, setToken, validServerUrl } from "../platform.js";
 import { closeModal, openModal, toast } from "../ui.js";
-import { esc, uid } from "../util.js";
+import { esc, isoDate, uid } from "../util.js";
 import { flush, pendingCount } from "../workout/queue.js";
 
 const STEP_TEXT = { info: "Controllo del server…", send: "Invio dei dati…", "catch-up": "Invio delle modifiche fatte nel frattempo…", done: "Fatto" };
@@ -16,7 +16,7 @@ export function openPairing() {
   const form = (message = "") =>
     openModal(
       `<h2 id="modal-title">Collega a un server</h2>
-      <p class="subtle">I dati di questo telefono vanno nel tuo server, che deve essere vuoto. Sul telefono non si cancella nulla.</p>
+      <p class="subtle">I dati di questo telefono vanno nel tuo server. Sul telefono non si cancella nulla.</p>
       <div class="field"><label for="pair-url">Indirizzo del server</label><input id="pair-url" inputmode="url" autocomplete="off" placeholder="http://192.168.1.10:8088" value="${esc(url)}"></div>
       <div class="field"><label for="pair-pw">Password</label><input id="pair-pw" type="password" autocomplete="current-password"></div>
       <p class="subtle" role="alert">${esc(message)}</p>
@@ -31,30 +31,31 @@ export function openPairing() {
     try {
       token = (await remoteClient(url)("/api/login", { method: "POST", body: { password: document.querySelector("#pair-pw").value, client: "app" } })).token;
       const info = await remoteClient(url, token)("/api/v1/sync/info");
-      const refusal = refusalOf(info);
+      const refusal = refusalOf(info, true); // con dati sul server si unisce, e l'anteprima lo dice
       if (refusal) return form(refusal), false;
-      preview(categoriesOf(await request("/api/backup")));
+      preview(categoriesOf(await request("/api/backup")), info);
     } catch (e) {
       form(e.message);
     }
     return false;
   }
 
-  const preview = (cats) =>
+  const preview = (cats, info) =>
     openModal(
-      `<h2 id="modal-title">Trasferire i dati?</h2>
-      <p class="subtle">Destinazione: <strong>${esc(url)}</strong> (vuoto). Si trasferiscono:</p>${rows(cats)}
+      `<h2 id="modal-title">${info.empty ? "Trasferire i dati?" : "Unire i dati?"}</h2>
+      <p class="subtle">Destinazione: <strong>${esc(url)}</strong> (${info.empty ? "vuoto" : `contiene già ${esc(info.contains.join(", "))}`}). Da questo telefono:</p>${rows(cats)}
+      ${info.empty ? "" : `<p class="subtle">Sul server restano programma in uso, profilo e scelte; i tuoi programmi si aggiungono tra quelli salvati. Le sedute che il server non ha entrano; una seduta cambiata da entrambe le parti resta in due versioni, segnate come conflitto. Nulla viene eliminato.</p>`}
       <p class="subtle">Puoi continuare ad allenarti: ciò che cambi nel frattempo viene mandato alla fine. Se la connessione cade, riprova: nulla viene inviato due volte.</p>
-      <button type="button" class="btn primary full" data-m="go">Trasferisci</button>
+      <button type="button" class="btn primary full" data-m="go">${info.empty ? "Trasferisci" : "Unisci"}</button>
       <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
-      (t) => t.dataset.m === "close" || (t.dataset.m === "go" && transfer()),
+      (t) => t.dataset.m === "close" || (t.dataset.m === "go" && transfer(!info.empty)),
     );
 
-  async function transfer() {
+  async function transfer(merge) {
     const step = (name) => openModal(`<h2 id="modal-title">Collegamento</h2><p class="subtle" role="status">${esc(STEP_TEXT[name])}</p>`, () => false);
     try {
       if (pendingCount()) await flush(); // ciò che è in coda entra prima nella copia del telefono
-      const r = await pair({ remote: remoteClient(url, token), localBackup: () => request("/api/backup"), newId: () => `imp-${uid()}`, url, onStep: step });
+      const r = await pair({ remote: remoteClient(url, token), localBackup: () => request("/api/backup"), newId: () => `imp-${uid()}`, url, merge, today: isoDate(), onStep: step });
       if (!r.ok) return form(r.error), false;
       log("info", "app", `Telefono collegato al server (${r.conflicts.length} conflitti)`);
       setServerUrl(url);
@@ -62,7 +63,7 @@ export function openPairing() {
       setLocalOnly(false);
       openModal(
         `<h2 id="modal-title">Collegato</h2>${rows(r.categories || [])}
-        ${r.conflicts.length ? `<p class="subtle">${esc(r.conflicts.length)} elementi sono stati cambiati sia qui sia sul server durante il trasferimento: sul server resta la sua versione, sul telefono la tua copia senza server.</p>` : ""}
+        ${r.conflicts.length ? `<p class="subtle">${esc(r.conflicts.length)} elementi erano cambiati sia qui sia sul server: sul server restano le due versioni (la tua segnata come conflitto, nello storico), e il telefono tiene la sua copia senza server.</p>` : ""}
         <button type="button" class="btn primary full" data-m="reload">Continua</button>`,
         (t) => t.dataset.m === "reload" && (location.reload(), true),
       );

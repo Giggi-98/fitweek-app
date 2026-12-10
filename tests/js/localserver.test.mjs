@@ -143,3 +143,12 @@ test("senza server: il backup ha note e origine come il server, anche per sedute
   const out = ok(call(db, "GET", "/api/backup")).workout_sessions;
   assert.deepEqual(out.map((s) => [s.id, s.notes, s.source]).sort(), [["old", "", "app"], ["s1", "", "app"]]);
 });
+
+test("senza server: due sedute aperte restano tutte e due, come in /today del server", () => {
+  const db = withProgram();
+  ok(call(db, "POST", "/api/v1/workout-sessions", { id: "s-phone", routine: "A", week: 1, date: "2026-12-09" }));
+  ok(call(db, "POST", "/api/v1/workout-sessions", { id: "s-pc", routine: "A", week: 1, date: "2026-12-10" }, at(1)));
+  const today = ok(call(db, "GET", "/api/v1/today"));
+  assert.equal(today.active_session.id, "s-pc");
+  assert.deepEqual(today.other_open.map((x) => [x.id, x.sets, x.status, x.layout]), [["s-phone", [], "in_progress", { v: {}, at: {} }]]);
+});

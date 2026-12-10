@@ -168,6 +168,12 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.30.1 (2026-12-10) — unione e sedute aperte (D-106)
+- `POST /api/v1/sync/import`: `merge: true` (server con dati) ed `extra_programs` (programmi salvati da aggiungere). Risposta in più: `merged`, `conflicts: [{id, copy}]`, `programs_not_added`. Senza `merge` un server con dati risponde ancora 409.
+- `POST /api/v1/sync/import/{id}/catch-up`: per una seduta in conflitto la versione del telefono resta come copia (`source = "conflict"`).
+- `GET /api/v1/today`: `other_open` = le altre sedute aperte (complete, fino a 5).
+- `PUT /api/v1/workout-sessions/{id}/layout`: voce `owner` (id del dispositivo, `^[A-Za-z0-9_-]{1,64}$`).
+
 ## API 1.30.0 (2026-12-10) — server facoltativo (D-105)
 Migrazione 18: `server_meta` (`server_id`, `generation`), `sync_imports` (`import_id`, `finished_at`, `sessions`, `state_version`).
 - `GET /api/v1/sync/info` → `{server_id, generation, protocol, schema, app_version, empty, contains: [...]}`.

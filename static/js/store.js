@@ -4,7 +4,8 @@ import { clearAppLog, log } from "./applog.js";
 import { refreshArchive, saveWindow, SESSIONS_LIMIT, withArchive } from "./archive.js";
 import * as cache from "./cache.js";
 import { activeReminder, dayPlan } from "./constants.js";
-import { localOnly, standalone } from "./platform.js";
+import { deviceId, localOnly, standalone } from "./platform.js";
+import { ownSession } from "./workout/session.js";
 import { mondayOf } from "./stats.js";
 import { applyWrite, normalizeDb, readLocal, withPending } from "./local.js";
 import { localAgenda, localToday, mergeState } from "./sync.js";
@@ -151,7 +152,7 @@ if (standalone) {
 export async function loadAll() {
   const [s, today, sessions] = await Promise.all([request("/api/state"), request("/api/v1/today"), request(SESSIONS_PATH), refreshExtras()]);
   adoptState(s);
-  app.today = today;
+  app.today = ownSession(today, deviceId());
   app.sessions = await history(sessions.items);
   await refreshDaily();
   if (statePending()) syncState();
@@ -190,7 +191,7 @@ function adoptOfflineDay(agenda, reminders) {
 
 export async function refreshWorkouts() {
   const [today, sessions] = await Promise.all([request("/api/v1/today"), request(SESSIONS_PATH)]);
-  app.today = net.offlineSince == null ? today : localToday(today, app.state.profile, isoDate(), dayPlan(app.state, sessions.items));
+  app.today = ownSession(net.offlineSince == null ? today : localToday(today, app.state.profile, isoDate(), dayPlan(app.state, sessions.items)), deviceId());
   app.sessions = await history(sessions.items);
 }
 
@@ -362,9 +363,10 @@ export function clearLocalState() {
   storage.remove(STATE_REJECTED);
   // Tutto ciò che viene dai dati dell'account (docs/PRIVACY.md): scelte "solo per oggi" e seduta in corso
   // (training.js), bozza dell'editor (exercise.js), recupero (timer.js), battito dall'orologio (wear.js),
-  // importazione da Health Connect (watch.js), diario non ancora inviato (applog.js). Restano solo preferenze,
-  // tema, indirizzo del server e il marcatore di uscita (platform.js), che non sono dati dell'account.
-  for (const k of ["workoutEdits", "workoutDrafts", "exerciseDraft", "restTimer", "watchHeart", "healthImport", "setupDraft"]) storage.remove(`fitweek.${k}.v1`);
+  // importazione da Health Connect (watch.js), diario non ancora inviato (applog.js), collegamento al server e invio
+  // sospeso (pairing.js, queue.js). Restano solo preferenze, tema, indirizzo del server, id del dispositivo e il
+  // marcatore di uscita (platform.js), che non sono dati dell'account.
+  for (const k of ["workoutEdits", "workoutDrafts", "exerciseDraft", "restTimer", "watchHeart", "healthImport", "setupDraft", "replicationHold", "serverLink", "pairing"]) storage.remove(`fitweek.${k}.v1`);
   clearAppLog();
 }
 

@@ -7,8 +7,10 @@
   di nuovo: un nuovo tentativo dopo una risposta persa non duplica e non annulla le modifiche fatte dopo.
 - `POST /api/v1/sync/import/{id}/catch-up`: ciò che il telefono ha cambiato mentre il trasferimento era in corso.
   Una seduta (o lo stato) entra solo se il server non l'ha cambiata dopo l'importazione: la revisione sul server
-  è ancora quella che il telefono aveva mandato. Altrimenti è un conflitto, restituito e mai risolto in silenzio.
+  è ancora quella che il telefono aveva mandato. Altrimenti è un conflitto, restituito: per una seduta la versione
+  del telefono resta accanto come copia (`source = "conflict"`), per lo stato vale quello del server.
 """
+import hashlib
 import json
 import sqlite3
 from typing import Callable, Optional
@@ -20,7 +22,7 @@ from . import APP_VERSION
 from .config import Settings
 from .db import connect, transaction
 from .migrations import MIGRATIONS
-from .schemas import AppState, BackupRestore, BackupSession, Id
+from .schemas import AppState, BackupRestore, BackupSession, Id, SavedProgram
 from .security import check_origin
 from .workouts import now_iso
 
@@ -37,6 +39,8 @@ class ImportBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     import_id: Id
     backup: BackupRestore
+    merge: bool = False  # server con dati: si uniscono (D-106)
+    extra_programs: list[SavedProgram] = Field(default_factory=list, max_length=21)  # programmi del telefono
 
 
 class CatchUpBody(BaseModel):
@@ -75,6 +79,63 @@ def user_data(c: sqlite3.Connection) -> list[str]:
     return found
 
 
+MAX_PROGRAMS = 20  # come SavedProgram in AppState.programs
+
+
+def conflict_copy_id(s: BackupSession) -> str:
+    """Id della copia del telefono di una seduta in conflitto: sempre lo stesso per la stessa versione, così
+    un'unione ripetuta non la duplica."""
+    tag = hashlib.sha1(f"{s.rev}|{s.updated_at}".encode()).hexdigest()[:8]
+    return f"{s.id[:52]}-c{tag}"
+
+
+def merge_phone(c: sqlite3.Connection, body: ImportBody, write_backup: Callable, insert_session: Callable) -> dict:
+    """Unione con un server che ha già dati (D-106). Senza una revisione comune non si sa chi ha cambiato cosa:
+    - seduta assente → entra; uguale (stessa revisione e orario) → nulla; diversa → restano tutte e due, quella del
+      telefono come copia con `source = "conflict"`, e il conflitto torna nella risposta;
+    - stato del server: resta com'è (programma in uso, profilo, scelte); i programmi del telefono si aggiungono tra i
+      salvati se non ci sono già; le pesate con id nuovo si aggiungono;
+    - note, notti, dati dell'orologio, promemoria: entrano solo quelli che il server non ha.
+    I dati alimentari legacy del server non si toccano e quelli del telefono non entrano (D-049)."""
+    b = body.backup
+    added, conflicts = 0, []
+    for s in b.workout_sessions:
+        row = c.execute("SELECT rev, updated_at FROM workout_sessions WHERE id=?", (s.id,)).fetchone()
+        if row and (row[0], row[1]) == (s.rev, s.updated_at):
+            continue
+        if not row:
+            insert_session(c, s.model_dump())
+            added += 1
+            continue
+        copy = conflict_copy_id(s)
+        if not c.execute("SELECT 1 FROM workout_sessions WHERE id=?", (copy,)).fetchone():
+            insert_session(c, {**s.model_dump(), "id": copy, "source": "conflict"})
+        conflicts.append({"id": s.id, "copy": copy})
+    version, raw = c.execute("SELECT version, json FROM app_state WHERE id=1").fetchone()
+    state = json.loads(raw)
+    known = {p["id"] for p in state.get("programs", [])} | {state.get("programId")}
+    programs = [p.model_dump(mode="json", exclude_none=True) for p in body.extra_programs if p.id not in known]
+    room = MAX_PROGRAMS - len(state.get("programs", []))
+    state["programs"] = [*state.get("programs", []), *programs[:room]]
+    weights = {w["id"] for w in state.get("weights", [])}
+    state["weights"] = [*state.get("weights", []), *[w.model_dump(mode="json") for w in b.data.weights if w.id not in weights]]
+    c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (version + 1, json.dumps(state, ensure_ascii=False)))
+
+    def absent(rows, table, key, attr):
+        have = {r[0] for r in c.execute(f"SELECT {key} FROM {table}")}
+        return None if rows is None else [r for r in rows if getattr(r, attr) not in have]
+    rest = b.model_copy(update={
+        "workout_sessions": [], "meal_templates": None, "meal_logs": None, "foods": None, "grocery_spend": None,
+        "sleep_logs": absent(b.sleep_logs, "sleep_logs", "date", "date"),
+        "exercise_notes": absent(b.exercise_notes, "exercise_notes", "exercise_id", "exercise_id"),
+        "health_days": absent(b.health_days, "health_days", "date", "date"),
+        "reminders": absent(b.reminders, "reminders", "id", "id"),
+    })
+    write_backup(c, rest, replace=False)
+    return {"sessions": added, "version": version + 1, "conflicts": conflicts,
+            "programs_not_added": [p["name"] for p in programs[room:]]}
+
+
 def build_router(settings: Settings, require_session: Callable, write_backup: Callable, insert_session: Callable) -> APIRouter:
     r = APIRouter(prefix="/api/v1/sync", dependencies=[Depends(require_session)])
 
@@ -96,11 +157,15 @@ def build_router(settings: Settings, require_session: Callable, write_backup: Ca
                         return {"ok": True, "already": True, "sessions": done[0], "version": done[1],
                                 "server_id": meta(c, "server_id"), "generation": int(meta(c, "generation"))}
                     found = user_data(c)
-                    if found:
+                    if found and not body.merge:
                         raise HTTPException(409, f"Il server non è vuoto: contiene {', '.join(found)}")
-                    version, _, count = write_backup(c, body.backup)
-                    c.execute("INSERT INTO sync_imports VALUES (?, ?, ?, ?)", (body.import_id, now_iso(), count, version))
-                    return {"ok": True, "already": False, "sessions": count, "version": version,
+                    if found:
+                        out = {**merge_phone(c, body, write_backup, insert_session), "merged": True}
+                    else:
+                        version, _, count = write_backup(c, body.backup)
+                        out = {"sessions": count, "version": version, "conflicts": [], "merged": False}
+                    c.execute("INSERT INTO sync_imports VALUES (?, ?, ?, ?)", (body.import_id, now_iso(), out["sessions"], out["version"]))
+                    return {"ok": True, "already": False, **out,
                             "server_id": meta(c, "server_id"), "generation": int(meta(c, "generation"))}
             except sqlite3.IntegrityError as e:
                 raise HTTPException(422, f"dati non validi: {e}") from e
@@ -113,7 +178,10 @@ def build_router(settings: Settings, require_session: Callable, write_backup: Ca
             applied, conflicts = [], []
             for s in body.sessions:
                 row = c.execute("SELECT rev FROM workout_sessions WHERE id=?", (s.id,)).fetchone()
-                if row and row[0] != body.base_revs.get(s.id):
+                if row and row[0] != body.base_revs.get(s.id):  # cambiata anche sul server: restano tutte e due
+                    copy = conflict_copy_id(s)
+                    if not c.execute("SELECT 1 FROM workout_sessions WHERE id=?", (copy,)).fetchone():
+                        insert_session(c, {**s.model_dump(), "id": copy, "source": "conflict"})
                     conflicts.append(s.id)
                     continue
                 c.execute("DELETE FROM set_logs WHERE session_id=?", (s.id,))

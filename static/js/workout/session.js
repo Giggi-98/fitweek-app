@@ -15,14 +15,23 @@
 // Ogni voce vince se la sua modifica è la più recente: due dispositivi che cambiano voci diverse non si
 // sovrascrivono, e la coda può ripetere una scrittura senza effetti.
 export const EMPTY_LAYOUT = Object.freeze({ v: {}, at: {} });
-const ENTRY = /^(order|(closed|later|skipped|added|swapped|replaced|extra)\.[A-Za-z0-9_-]{1,64})$/;
+const ENTRY = /^(order|owner|(closed|later|skipped|added|swapped|replaced|extra)\.[A-Za-z0-9_-]{1,64})$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Come `valid_layout_value` in app/schemas.py. */
+/** La seduta su cui lavora questo dispositivo (D-106): tra quelle aperte, quella che conduce (voce `owner`), se no
+ *  quella che /today indica come attiva; le altre restano in `other_open`. */
+export function ownSession(today, device) {
+  const open = [today.active_session, ...(today.other_open || [])].filter(Boolean);
+  const mine = open.find((s) => s.layout?.v?.owner === device) || today.active_session || null;
+  return { ...today, active_session: mine, other_open: open.filter((s) => s !== mine) };
+}
+
 export function validChange(entry, value) {
   if (!ENTRY.test(entry)) return false;
   if (value === null) return entry !== "order";
   const kind = entry.split(".")[0];
+  if (kind === "owner") return typeof value === "string" && ID.test(value); // dispositivo che conduce (D-106)
   if (kind === "order") return Array.isArray(value) && value.length <= 80 && value.every((x) => typeof x === "string" && ID.test(x));
   if (kind === "swapped" || kind === "replaced") return typeof value === "string" && ID.test(value);
   if (kind === "extra") return Number.isInteger(value) && value >= -20 && value <= 20;
@@ -53,7 +62,7 @@ export function choicesOf(layout = EMPTY_LAYOUT) {
   for (const [entry, value] of Object.entries(layout.v)) {
     const [kind, id] = entry.split(".");
     if (kind === "added") c.added.push(id);
-    else if (kind !== "order") c[kind][id] = value;
+    else if (kind !== "order" && kind !== "owner") c[kind][id] = value; // owner: chi conduce, non un esercizio
   }
   return c;
 }

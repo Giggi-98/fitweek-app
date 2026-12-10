@@ -49,6 +49,8 @@ const live = (db) => db.sessions.filter((s) => !s.deleted_at).sort(newestFirst);
 // backup del telefono deve entrare nel server così com'è)
 const outward = ({ deleted_at, ...s }) => copy({ layout: EMPTY_LAYOUT, rev: 1, ...s, notes: s.notes ?? "", source: s.source ?? "app" });
 
+const MAX_OPEN = 5; // sedute aperte in /today, come in app/workouts.py (D-106)
+
 function findSession(db, id) {
   const s = db.sessions.find((x) => x.id === id && !x.deleted_at);
   if (!s) throw new LocalError(404, "Seduta non trovata");
@@ -62,7 +64,7 @@ function today(db, d) {
   const clock = programClock(state.profile, d);
   const paused = Boolean(state.profile.pausedSince);
   const sessions = live(db);
-  const active = sessions.find((s) => s.status === "in_progress");
+  const [active, ...others] = sessions.filter((s) => s.status === "in_progress").slice(0, MAX_OPEN);
   const doneToday = sessions.filter((s) => s.date === d && s.status === "done").slice(0, 5);
   let routine = null;
   if (paused) routine = null;
@@ -75,7 +77,7 @@ function today(db, d) {
     date: d, weekday: weekdayOf(d), routine,
     program_week: programWeek(state.profile.startDate, clock, weeks), program_weeks: weeks,
     program_over: dayNumber(clock) - dayNumber(state.profile.startDate) >= weeks * 7,
-    paused, active_session: active ? outward(active) : null, done_today: doneToday.map(outward),
+    paused, active_session: active ? outward(active) : null, other_open: others.map(outward), done_today: doneToday.map(outward),
   };
 }
 

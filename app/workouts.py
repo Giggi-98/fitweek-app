@@ -120,6 +120,12 @@ def load_sessions(c: sqlite3.Connection, where: str = "", params: tuple = (), li
     return [_session_dict(r, sets[r["id"]], heart.get(r["id"])) for r in rows]
 
 
+# Sedute aperte insieme (D-106): due dispositivi senza rete possono averne avviata una ciascuno. Si tengono tutte;
+# /today indica come attiva la più recente e mette le altre in `other_open` (come localserver.js); ogni dispositivo
+# lavora su quella che conduce (voce `owner` del layout, `ownSession` in static/js/workout/session.js).
+MAX_OPEN = 5
+
+
 def build_router(settings: Settings, require_session: Callable) -> APIRouter:
     r = APIRouter(prefix="/api/v1", dependencies=[Depends(require_session)])
     writes = [Depends(check_origin)]
@@ -141,7 +147,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             start, weeks = date.fromisoformat(state["profile"]["startDate"]), domain.weeks_of(state)
             clock, paused = domain.program_clock(state, d), bool(state["profile"].get("pausedSince"))
             week = domain.program_week(start, clock, weeks)
-            active = load_sessions(c, "AND status='in_progress'", (), 1)
+            active = load_sessions(c, "AND status='in_progress'", (), MAX_OPEN)
             done_today = load_sessions(c, "AND date=? AND status='done'", (d.isoformat(),), 5)
             if paused:  # D-056: in pausa non si propone nessuna giornata
                 routine = None
@@ -164,6 +170,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             "program_over": domain.program_over(start, clock, weeks),
             "paused": paused,
             "active_session": active[0] if active else None,
+            "other_open": active[1:],
             "done_today": done_today,
         }
 

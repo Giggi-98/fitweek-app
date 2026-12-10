@@ -3,13 +3,13 @@ import { CARDIO_MIN, FREE_ROUTINE, cardioBpm, dayLabel, firstRoutine, sessionLab
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { bump, confetti, haptic, pop, ring } from "../motion.js";
-import { standalone } from "../platform.js";
+import { deviceId, standalone } from "../platform.js";
 import { app, loadAll, persistState, refreshWorkouts } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
 import { nextSet as savedSet, putBody } from "../workout/setrecord.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
 import { commit, enqueue, flush, pendingCount } from "../workout/queue.js";
-import { addToday as addTodayChange, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
+import { addToday as addTodayChange, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, ownSession, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
 import { prefs, restEnd, startRest, stopRest, stopRestFrom } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, isWork, previousFor, repRange, setRecords } from "../workout/calc.js";
 import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram, restLabel } from "../workout/exercise.js";
@@ -335,6 +335,27 @@ const cardioCard = (session, info) => `
     <button type="button" class="set-check" data-cardio aria-pressed="${session.cardio_min ? "true" : "false"}" aria-label="Cardio fatto">${icon("check")}</button></div>
   </section>`;
 
+/** Sedute su più dispositivi (D-106): chi conduce questa e quali altre sono aperte. Le serie segnate da più
+ *  dispositivi si uniscono comunque; qui si sceglie solo su quale seduta lavora questo. */
+function devicesNote(session) {
+  const owner = session.layout?.v?.owner;
+  const elsewhere = owner && owner !== deviceId()
+    ? `<div class="inline-note">${icon("smartphone")}<div><strong>Seduta in corso su un altro dispositivo</strong>Le serie segnate qui e là si uniscono. Per proseguire da qui:<div class="button-row"><button type="button" class="btn small primary" data-take-over>Continua qui</button></div></div></div>`
+    : "";
+  const others = (app.today.other_open || []).map((o) =>
+    `<div class="inline-note">${icon("triangle-alert")}<div><strong>Un'altra seduta è aperta</strong>${esc(sessionLabel(app.state, o))} del ${esc(fmtDate(o.date))}, ${esc(o.sets.length)} serie: nata forse su un altro dispositivo senza rete. Si tengono tutte e due.<div class="button-row"><button type="button" class="btn small" data-open-other="${esc(o.id)}">Apri questa</button><button type="button" class="btn small" data-finish-other="${esc(o.id)}">Concludila</button></div></div></div>`).join("");
+  return elsewhere + others;
+}
+
+/** Questo dispositivo passa a condurre `s` (e lascia quella che conduceva). */
+function lead(s) {
+  const mine = active();
+  if (mine && mine !== s && mine.layout?.v?.owner === deviceId()) changeLayout({ owner: null }, mine);
+  changeLayout({ owner: deviceId() }, s);
+  app.today = ownSession(app.today, deviceId());
+  commit();
+}
+
 function renderActive(session) {
   adoptDeviceEdits(session);
   const ed = edits(session.id);
@@ -344,7 +365,7 @@ function renderActive(session) {
   const info = routineInfo(app.state, session.routine);
   const nextEx = nextExercise(exs, c, session.sets);
   const skipped = (app.state.routines[session.routine] || []).filter((e) => c.skipped[e.id] && !exs.some((x) => x.id === e.id));
-  const html = `
+  const html = `${devicesNote(session)}
   <section class="wk-header">
     ${ring(planned ? done / planned : 0, { size: 62, stroke: 7, label: String(done), sub: `/${planned}` })}
     <div class="ex-main">
@@ -554,6 +575,7 @@ function startSession(routine, week, date = isoDate()) {
     layout: { v: {}, at: {} }, rev: 1,
   };
   enqueue("POST", "/api/v1/workout-sessions", { id: s.id, routine, week, date, plan: s.plan }, `create:${s.id}`);
+  changeLayout({ owner: deviceId() }, s); // la conduce questo dispositivo (D-106)
   app.today.active_session = s;
   ui.routine = ui.week = null;
   stopRest();
@@ -1136,6 +1158,19 @@ export async function onClick(t) {
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
   if (t.matches("[data-add-today]")) return addToday(), false;
   if (t.dataset.unskip) return changeLayout(unskip(t.dataset.unskip)), true;
+  if (t.matches("[data-take-over]")) return lead(active()), true;
+  if (t.dataset.openOther) return lead(app.today.other_open.find((o) => o.id === t.dataset.openOther)), true;
+  if (t.dataset.finishOther) {
+    const o = app.today.other_open.find((x) => x.id === t.dataset.finishOther);
+    if (!confirm(`Concludere ${sessionLabel(app.state, o)} del ${fmtDate(o.date)}? Le sue ${o.sets.length} serie restano nello storico.`)) return false;
+    const ended = new Date().toISOString();
+    enqueue("PATCH", sessionPath(o), { status: "done", ended_at: ended }, `finish:${o.id}`);
+    Object.assign(o, { status: "done", ended_at: ended });
+    app.today.other_open = app.today.other_open.filter((x) => x !== o);
+    app.sessions = [o, ...app.sessions.filter((x) => x.id !== o.id)];
+    commit();
+    return true;
+  }
   if (t.dataset.laterOff) return changeLayout(later(t.dataset.laterOff, false)), ui.open.add(t.dataset.laterOff), true;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;

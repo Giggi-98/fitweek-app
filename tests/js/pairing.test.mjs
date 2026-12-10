@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { fakeBrowser } from "./helpers.mjs";
 
 const store = fakeBrowser();
-const { categoriesOf, changesSince, linkStatus, pair, refusalOf, savedLink, sentOf } = await import("../../static/js/pairing.js");
+const { categoriesOf, changesSince, linkStatus, pair, programsOf, refusalOf, savedLink, sentOf } = await import("../../static/js/pairing.js");
 
 const session = (id, rev = 1, at = "2026-12-01T19:00:00.000Z") => ({ id, rev, updated_at: at, sets: [{ set_id: `${id}-1` }] });
 const backupOf = (sessions, state = { routines: { A: [{ id: "a1" }] }, weights: [] }) => ({ format: "fitweek-backup-v5", data: state, workout_sessions: sessions, sleep_logs: [] });
@@ -18,7 +18,8 @@ function fakeServer({ loseFirstImportReply = false } = {}) {
     if (path === "/api/v1/sync/info") return { server_id: srv.id, generation: srv.generation, protocol: 1, empty: !srv.sessions.size && !srv.imports.size, contains: srv.sessions.size ? ["sedute"] : [] };
     if (path === "/api/v1/sync/import") {
       if (srv.imports.has(body.import_id)) return { ok: true, already: true, version: srv.imports.get(body.import_id) };
-      if (srv.sessions.size) throw Object.assign(new Error("non vuoto"), { status: 409 });
+      if (srv.sessions.size && !body.merge) throw Object.assign(new Error("non vuoto"), { status: 409 });
+      srv.lastImport = body;
       for (const s of body.backup.workout_sessions) srv.sessions.set(s.id, structuredClone(s));
       srv.version += 1;
       srv.imports.set(body.import_id, srv.version);
@@ -112,4 +113,19 @@ test("identità e generazione: stesso archivio, altro archivio allo stesso indir
   assert.equal(linkStatus(link, { server_id: "s2", generation: 2 }), "other-server");
   assert.equal(linkStatus(link, { server_id: "s1", generation: 3 }), "restored");
   assert.equal(linkStatus(null, { server_id: "s1", generation: 1 }), "unlinked");
+});
+
+test("server con dati: si collega solo scegliendo di unire, con i programmi del telefono tra i salvati", async () => {
+  assert.equal(refusalOf({ protocol: 1, empty: false, contains: ["sedute"] }, true), null);
+  const srv = fakeServer();
+  srv.sessions.set("x", session("x"));
+  const state = { routines: { A: [{ id: "a1" }] }, programs: [{ id: "old", name: "Vecchio", routines: { A: [] } }], programName: "Mio", weights: [] };
+  const r = await pair({ remote: srv.remote, localBackup: async () => backupOf([session("a")], state), newId, url: "u", merge: true, today: "2026-12-10" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(srv.lastImport.extra_programs.map((p) => [p.id, p.name]), [["p-20261210", "Mio"], ["old", "Vecchio"]]);
+  assert.deepEqual([...srv.sessions.keys()].sort(), ["a", "x"]);
+});
+
+test("programmi del telefono: quello in uso solo se ha esercizi", () => {
+  assert.deepEqual(programsOf({ routines: { A: [] }, programs: [] }, "2026-12-10"), []);
 });

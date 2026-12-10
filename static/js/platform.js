@@ -9,7 +9,7 @@
 // non si può verificare lo stato di uscita, e il token rimasto viene eliminato senza essere usato (fail-closed).
 // Se all'uscita non riesce nulla (né revoca sul server, né eliminazione, né marcatore) l'uscita non si
 // conclude: `logout.js` rimette in uso il token con `keepToken()` e l'utente resta collegato, sapendolo.
-import { storage } from "./util.js";
+import { storage, uid } from "./util.js";
 
 const config = globalThis.FITWEEK_APP || null;
 const SERVER_KEY = "fitweek.server.v1";
@@ -21,6 +21,17 @@ const PROBE_KEY = "fitweek.probe.v1";
 export const standalone = Boolean(config);
 // Uso senza server (D-100): scelto all'accesso, i dati restano solo sul telefono.
 const LOCAL_ONLY_KEY = "fitweek.localOnly.v1";
+// Questo dispositivo, per sapere quale seduta aperta conduce (D-106). Non è un dato dell'account: resta anche
+// dopo l'uscita, come tema e preferenze.
+const DEVICE_KEY = "fitweek.deviceId.v1";
+export function deviceId() {
+  const saved = storage.get(DEVICE_KEY);
+  if (saved) return saved;
+  const id = `d-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 16)}`;
+  storage.set(DEVICE_KEY, id);
+  return id;
+}
+
 export const localOnly = () => standalone && storage.get(LOCAL_ONLY_KEY) === "1";
 export const setLocalOnly = (on) => (on ? storage.set(LOCAL_ONLY_KEY, "1") : storage.remove(LOCAL_ONLY_KEY));
 const clean = (url) => String(url || "").trim().replace(/\/+$/, "");

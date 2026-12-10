@@ -3,6 +3,7 @@
 // (`.../catch-up`). Ogni passo si può ripetere: l'importazione ha un id salvato sul telefono prima dell'invio, e i
 // dati del telefono non vengono mai cancellati, nemmeno a trasferimento riuscito.
 import { storage } from "./util.js";
+import { currentProgram } from "./workout/program.js";
 
 export const PROTOCOL = 1; // come PROTOCOL in app/sync.py
 const PROGRESS_KEY = "fitweek.pairing.v1";
@@ -24,11 +25,19 @@ export function categoriesOf(backup) {
   return rows.filter(([, n]) => n > 0).map(([what, count]) => ({ what, count }));
 }
 
-/** Si può importare in questo server? @returns null se sì, altrimenti il motivo da mostrare */
-export function refusalOf(info) {
+/** Si può collegare questo server? @returns null se sì, altrimenti il motivo da mostrare. Un server con dati si
+ *  collega solo unendo (D-106): `merge` = l'utente l'ha scelto dopo averlo letto nell'anteprima. */
+export function refusalOf(info, merge = false) {
   if (info.protocol !== PROTOCOL) return "Il server ha una versione diversa dell'app: aggiorna il server o l'app prima di collegarli.";
-  if (!info.empty) return `Il server contiene già dei dati (${info.contains.join(", ")}): per ora si collega solo un server vuoto.`;
+  if (!info.empty && !merge) return `Il server contiene già dei dati (${info.contains.join(", ")}).`;
   return null;
+}
+
+/** Programmi del telefono da aggiungere tra i salvati del server quando si unisce: quello in uso (se ha esercizi)
+ *  e quelli salvati. */
+export function programsOf(state, today) {
+  const active = Object.values(state.routines || {}).some((l) => l.length) ? [currentProgram(state, () => `p-${today.replaceAll("-", "")}`, today)] : [];
+  return [...active, ...(state.programs || [])];
 }
 
 /** Fotografia di ciò che è stato mandato: id → {rev, updated_at} e lo stato come testo. */
@@ -69,16 +78,16 @@ export const acceptServer = (info) => storage.set(LINK_KEY, { ...savedLink(), se
 /**
  * Trasferisce i dati del telefono nel server vuoto.
  * @param deps { remote(path, {method, body}) → Promise<json> (lancia con .status), localBackup() → Promise<backup>,
- *               newId(), url, onStep?(nome) }
+ *               newId(), url, merge? (server con dati, D-106), today (giorno ISO), onStep?(nome) }
  * @returns { ok, sessions?, categories?, conflicts?, error? }
  */
-export async function pair({ remote, localBackup, newId, url, onStep = () => {} }) {
+export async function pair({ remote, localBackup, newId, url, merge = false, today, onStep = () => {} }) {
   onStep("info");
   const info = await remote("/api/v1/sync/info");
   let progress = storage.get(PROGRESS_KEY, null);
   if (progress && progress.serverId !== info.server_id) progress = null; // un altro server: si ricomincia
   if (!progress) {
-    const refusal = refusalOf(info);
+    const refusal = refusalOf(info, merge);
     if (refusal) return { ok: false, error: refusal };
   }
   if (!progress?.version) { // da fare, o mandata senza risposta: lo stesso import_id non scrive due volte
@@ -86,12 +95,13 @@ export async function pair({ remote, localBackup, newId, url, onStep = () => {} 
     const backup = await localBackup();
     progress = { importId: progress?.importId || newId(), serverId: info.server_id, sent: sentOf(backup) };
     if (!storage.set(PROGRESS_KEY, progress)) return { ok: false, error: "Il telefono non riesce a salvare l'avanzamento: libera spazio e riprova." };
-    const res = await remote("/api/v1/sync/import", { method: "POST", body: { import_id: progress.importId, backup } });
-    progress = { ...progress, version: res.version, categories: categoriesOf(backup) };
+    const body = { import_id: progress.importId, backup, ...(merge ? { merge: true, extra_programs: programsOf(backup.data, today) } : {}) };
+    const res = await remote("/api/v1/sync/import", { method: "POST", body });
+    progress = { ...progress, version: res.version, categories: categoriesOf(backup), conflicts: (res.conflicts || []).map((x) => x.id) };
     storage.set(PROGRESS_KEY, progress);
   }
   onStep("catch-up");
-  const conflicts = [];
+  const conflicts = [...(progress.conflicts || [])];
   for (let i = 0; i < MAX_CATCH_UP; i++) {
     const backup = await localBackup();
     const changes = changesSince(progress.sent, backup, progress.version);
