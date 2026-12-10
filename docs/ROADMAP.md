@@ -83,6 +83,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-10 | Rilascio 1.27.13: deploy dell'utente, nessuna migrazione, APK `next` 1.27.13 pubblicato | rilasciato | `scripts/deploy.sh`: pytest 164, container `healthy`, `/api/health` 1.27.13 schema 16; backup prima/dopo: tabelle, stato, serie e sedute identici |
 | 2026-12-10 | F5.14 (1.27.14): kg o lb solo per mostrare e scrivere, dati sempre in kg, nessuna riscrittura dei valori confermati (D-094). F5 chiusa | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 164, JS 198); giro completo `scripts/e2e.sh`: 13 file, 315 PASS, nessun FAIL; Impostazioni a 390 px guardata |
 | 2026-12-10 | F4.5 (1.27.15): il testo del programma resta nel campo dopo un rifiuto; "Correggi il testo" dall'anteprima (D-095). F4 chiusa | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 164, JS 198); e2e `program` 63 PASS |
+| 2026-12-10 | Rilascio 1.27.15 (contiene 1.27.14–1.27.15): deploy dell'utente, nessuna migrazione, APK `next` 1.27.15 pubblicato | rilasciato | `scripts/deploy.sh`: pytest 164, container `healthy`, `/api/health` 1.27.15 schema 16, APK 12715; backup prima/dopo: tabelle, stato, serie e sedute identici |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).
