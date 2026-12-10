@@ -18,6 +18,8 @@ if [[ -n "${TEST_APP_ID:-}" ]]; then   # prova accanto all'app vera: altro id, a
   APP_NAME="FitWeek prova"
   STEM="fitweek-test"
 fi
+WEBVIEW_DEBUG=""   # solo nell'APK di prova: la WebView si guida dal computer via adb (prova nativa, incarico 01 §10)
+[[ -n "${TEST_APP_ID:-}" ]] && WEBVIEW_DEBUG=', "webContentsDebuggingEnabled": true'
 
 rm -rf /work/app && mkdir -p /work/app && cp -r /src/package.json /src/package-lock.json /src/www /work/app/
 cd /work/app
@@ -40,7 +42,7 @@ cat > capacitor.config.json <<JSON
   "appName": "${APP_NAME}",
   "webDir": "www",
   ${SERVER_JSON}
-  "android": { "allowMixedContent": false },
+  "android": { "allowMixedContent": false${WEBVIEW_DEBUG} },
   "plugins": {
     "LocalNotifications": { "smallIcon": "ic_stat_fitweek", "iconColor": "#3f7d1f" },
     "CapacitorSQLite": { "androidIsEncryption": false, "androidBiometric": { "biometricAuth": false } }
