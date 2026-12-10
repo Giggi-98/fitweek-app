@@ -150,4 +150,5 @@ Telefono: Samsung SM-S938B, Android 17 (SDK 37), WebView Chrome 158. App `next` 
 - **Diario** (§13): avvio, lavoro con la copia locale, coda ("Inviate 2 modifiche rimaste sul telefono") e passi nativi dell'aggiornamento arrivano al server.
 - **Health Connect** (§7–8, parziale): permessi concessi per sonno, passi, battito, battito a riposo, HRV, SpO2, peso; ultima importazione 10 dic 19:24; Oggi mostra il sonno "dall'orologio". Confronto dei valori con OHealth non fatto.
 - **Scorciatoie** (§11): `fitweek://open/training` apre Palestra con l'app aperta. Ad app chiusa e la scorciatoia Pesata non provate.
+- **Archivio delle sedute** (1.27.16, D-097): aggiornata via `adb install -r` con l'APK pubblicato; dal diario "Archivio sul telefono aperto: schema 1, 0 sedute" al primo avvio, poi, dopo `am kill` e riapertura, "schema 1, 13 sedute" (13 sedute non eliminate sul server). Storico oltre 200 sedute non provato (servono più sedute di quelle dell'autore).
 - **Non provato da qui**: tutto ciò che richiede di togliere la rete (il debug wireless cade con il Wi-Fi), di registrare dati veri (seduta, serie, pesata), di toccare finestre di sistema, e l'orologio.
