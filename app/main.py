@@ -26,13 +26,119 @@ from .security import (
     password_matches,
     request_token,
 )
-from . import clientlog, daily, events, legacy, mirror, tracking
+from . import clientlog, daily, events, legacy, mirror, sync, tracking
 from .workouts import build_router, heart_curve_json, load_sessions, now_iso
 
 log = logging.getLogger("fitweek.http")
 STATIC_DIR = BASE_DIR / "static"
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 PDF_PATH = BASE_DIR / "resources" / "scheda-originale.pdf"
+
+
+def insert_session(c: sqlite3.Connection, s: dict) -> None:
+    """Una seduta del backup nelle tabelle (serie, battito, scelte e revisioni come nel file): ripristino,
+    importazione da un telefono e recupero delle sedute cambiate durante il trasferimento (sync.py)."""
+    s = dict(s)
+    sets = s.pop("sets")
+    heart = s.pop("heart", None)
+    s["plan"] = json.dumps(s["plan"], ensure_ascii=False) if s.get("plan") else None
+    s["layout"] = json.dumps(s["layout"], ensure_ascii=False) if s.get("layout") else None
+    cols = ", ".join(s)
+    c.execute(f"INSERT OR REPLACE INTO workout_sessions ({cols}) VALUES ({','.join('?' * len(s))})",
+              tuple(s.values()))
+    for x in sets:
+        c.execute(
+            "INSERT OR REPLACE INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir,"
+            " completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (s["id"], x["exercise_id"], x["set_index"], x["kg"], x["reps"], x["rir"],
+             int(x["completed"]), x.get("kind", "normal"), x["logged_at"],
+             x.get("set_id") or f"{x['exercise_id']}.{x['set_index']}", x.get("performed_at"),
+             x.get("time_basis", "logged"), x.get("updated_at") or x["logged_at"], x.get("rev", 1)),
+        )
+    if heart:
+        c.execute("INSERT INTO workout_heart (session_id, avg_bpm, max_bpm, samples, curve,"
+                  " updated_at) VALUES (?,?,?,?,?,?)",
+                  (s["id"], heart["avg_bpm"], heart["max_bpm"], heart["samples"],
+                   heart_curve_json(heart.get("curve")), s["updated_at"]))
+
+
+def write_backup(c: sqlite3.Connection, body: BackupRestore) -> tuple[int, list[str], int]:
+    """Scrive il contenuto di un backup nel DB, dentro la transazione di chi chiama: stato, sedute (con serie, battito,
+    scelte e revisioni) e i domini facoltativi presenti nel file; quelli assenti restano com'erano. Un backup v1
+    (sedute dentro data.workouts) viene convertito nelle tabelle dedicate. Usata dal ripristino e dall'importazione
+    di un telefono in un server vuoto (sync.py, D-105). @returns (nuova versione dello stato, domini sostituiti, sedute)"""
+    present = [d for d in BACKUP_OPTIONAL_DOMAINS if getattr(body, d) is not None]
+    sessions_in = [s.model_dump() for s in body.workout_sessions]
+    if body.format == "fitweek-backup-v1":
+        now = now_iso()
+        for w in body.data.workouts:
+            sessions_in.append({
+                "id": w.id, "routine": w.routine, "week": w.week, "date": w.date, "status": "done",
+                "started_at": None, "ended_at": None, "duration_min": w.duration, "cardio_min": None,
+                "notes": w.notes, "source": "v1-backup", "created_at": now, "updated_at": now,
+                "sets": [{"exercise_id": x.exerciseId, "set_index": x.set, "kg": x.kg, "reps": x.reps,
+                          "rir": None, "completed": True, "logged_at": w.date} for x in w.sets],
+            })
+    blob = json.dumps(body.data.model_dump(mode="json"), ensure_ascii=False)
+    version = c.execute("SELECT version FROM app_state WHERE id=1").fetchone()[0]
+    c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (version + 1, blob))
+    c.execute("DELETE FROM set_logs")
+    c.execute("DELETE FROM workout_sessions")
+    for s in sessions_in:
+        insert_session(c, s)
+    now = now_iso()
+    if body.meal_templates is not None:
+        c.execute("DELETE FROM meal_templates")
+        for t in body.meal_templates:
+            c.execute("INSERT INTO meal_templates (id, slot, name, kcal, protein_g, nutrition_source,"
+                      " nutrition_note, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (t.id, t.slot, t.name, t.kcal, t.protein_g, t.nutrition_source,
+                       t.nutrition_note or "", t.position, now, now))
+    if body.meal_logs is not None:
+        c.execute("DELETE FROM meal_logs")
+        for m in body.meal_logs:
+            items = json.dumps([i.model_dump() for i in m.items], ensure_ascii=False) if m.items else None
+            c.execute("INSERT INTO meal_logs (id, date, slot, status, description, template_id, kcal,"
+                      " protein_g, nutrition_source, note, logged_at, updated_at, items)"
+                      " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (m.id, m.date, m.slot, m.status, m.description, m.template_id, m.kcal,
+                       m.protein_g, m.nutrition_source, m.note, m.logged_at, now, items))
+    if body.foods is not None:
+        c.execute("DELETE FROM foods")
+        for f in body.foods:
+            c.execute("INSERT INTO foods (id, category, name, kcal, protein_g, nutrition_source, note,"
+                      " use_count, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (f.id, f.category, f.name, f.kcal, f.protein_g, f.nutrition_source, f.note or "",
+                       f.use_count, now, now))
+    if body.sleep_logs is not None:
+        c.execute("DELETE FROM sleep_logs")
+        for s in body.sleep_logs:
+            c.execute("INSERT INTO sleep_logs (date, bed_time, wake_time, source, note, deep_min,"
+                      " light_min, rem_min, awake_min, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (s.date, s.bed_time, s.wake_time, s.source, s.note, s.deep_min, s.light_min,
+                       s.rem_min, s.awake_min, now))
+    if body.exercise_notes is not None:
+        c.execute("DELETE FROM exercise_notes")
+        for n in body.exercise_notes:
+            c.execute("INSERT INTO exercise_notes VALUES (?,?,?)", (n.exercise_id, n.note, now))
+    if body.grocery_spend is not None:
+        c.execute("DELETE FROM grocery_spend")
+        for g in body.grocery_spend:
+            c.execute("INSERT INTO grocery_spend VALUES (?,?,?,?)", (g.week_start, g.amount, g.note, now))
+    if body.health_days is not None:
+        c.execute("DELETE FROM health_days")
+        for h in body.health_days:
+            c.execute("INSERT INTO health_days (date, steps, resting_hr, hrv_ms, spo2, updated_at)"
+                      " VALUES (?,?,?,?,?,?)", (h.date, h.steps, h.resting_hr, h.hrv_ms, h.spo2, now))
+    if body.reminders is not None:
+        c.execute("DELETE FROM reminder_acks")
+        c.execute("DELETE FROM reminders")
+        c.execute("DELETE FROM reminder_tombstones")  # i promemoria del file valgono tutti
+        for r in body.reminders:
+            c.execute("INSERT INTO reminders VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (r.id, r.weekday, r.time, r.kind, r.slot, r.title, r.action, int(r.enabled), now, now))
+    return version + 1, present, len(sessions_in)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -224,108 +330,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/restore", dependencies=[Depends(check_origin), Depends(require_session)])
     def restore(body: BackupRestore):
         """Sostituisce stato e sedute con il contenuto del backup, dopo un backup SQLite automatico.
-        Un backup v1 (sedute dentro data.workouts) viene convertito nelle tabelle dedicate.
         I domini facoltativi sono sostituiti solo se presenti nel file; quelli assenti restano com'erano.
-        La risposta elenca gli uni (`replaced`) e gli altri (`kept`): è il contratto mostrato all'utente."""
-        present = [d for d in BACKUP_OPTIONAL_DOMAINS if getattr(body, d) is not None]
-        sessions_in = [s.model_dump() for s in body.workout_sessions]
-        if body.format == "fitweek-backup-v1":
-            now = now_iso()
-            for w in body.data.workouts:
-                sessions_in.append({
-                    "id": w.id, "routine": w.routine, "week": w.week, "date": w.date, "status": "done",
-                    "started_at": None, "ended_at": None, "duration_min": w.duration, "cardio_min": None,
-                    "notes": w.notes, "source": "v1-backup", "created_at": now, "updated_at": now,
-                    "sets": [{"exercise_id": x.exerciseId, "set_index": x.set, "kg": x.kg, "reps": x.reps,
-                              "rir": None, "completed": True, "logged_at": w.date} for x in w.sets],
-                })
-        blob = json.dumps(body.data.model_dump(mode="json"), ensure_ascii=False)
+        La risposta elenca gli uni (`replaced`) e gli altri (`kept`): è il contratto mostrato all'utente.
+        Cambia la generazione del server (D-105): i telefoni collegati se ne accorgono e chiedono cosa fare."""
         with connect(settings.db_path) as c:
             backup_to(c, settings.backup_dir / f"pre-restore-{time.strftime('%Y%m%d-%H%M%S')}.sqlite")
             try:
                 with transaction(c):
-                    version = c.execute("SELECT version FROM app_state WHERE id=1").fetchone()[0]
-                    c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (version + 1, blob))
-                    c.execute("DELETE FROM set_logs")
-                    c.execute("DELETE FROM workout_sessions")
-                    for s in sessions_in:
-                        sets = s.pop("sets")
-                        heart = s.pop("heart", None)
-                        s["plan"] = json.dumps(s["plan"], ensure_ascii=False) if s.get("plan") else None
-                        s["layout"] = json.dumps(s["layout"], ensure_ascii=False) if s.get("layout") else None
-                        cols = ", ".join(s)
-                        c.execute(f"INSERT OR REPLACE INTO workout_sessions ({cols}) VALUES ({','.join('?' * len(s))})",
-                                  tuple(s.values()))
-                        for x in sets:
-                            c.execute(
-                                "INSERT OR REPLACE INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir,"
-                                " completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev)"
-                                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                (s["id"], x["exercise_id"], x["set_index"], x["kg"], x["reps"], x["rir"],
-                                 int(x["completed"]), x.get("kind", "normal"), x["logged_at"],
-                                 x.get("set_id") or f"{x['exercise_id']}.{x['set_index']}", x.get("performed_at"),
-                                 x.get("time_basis", "logged"), x.get("updated_at") or x["logged_at"], x.get("rev", 1)),
-                            )
-                        if heart:
-                            c.execute("INSERT INTO workout_heart (session_id, avg_bpm, max_bpm, samples, curve,"
-                                      " updated_at) VALUES (?,?,?,?,?,?)",
-                                      (s["id"], heart["avg_bpm"], heart["max_bpm"], heart["samples"],
-                                       heart_curve_json(heart.get("curve")), s["updated_at"]))
-                    now = now_iso()
-                    if body.meal_templates is not None:
-                        c.execute("DELETE FROM meal_templates")
-                        for t in body.meal_templates:
-                            c.execute("INSERT INTO meal_templates (id, slot, name, kcal, protein_g, nutrition_source,"
-                                      " nutrition_note, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                      (t.id, t.slot, t.name, t.kcal, t.protein_g, t.nutrition_source,
-                                       t.nutrition_note or "", t.position, now, now))
-                    if body.meal_logs is not None:
-                        c.execute("DELETE FROM meal_logs")
-                        for m in body.meal_logs:
-                            items = json.dumps([i.model_dump() for i in m.items], ensure_ascii=False) if m.items else None
-                            c.execute("INSERT INTO meal_logs (id, date, slot, status, description, template_id, kcal,"
-                                      " protein_g, nutrition_source, note, logged_at, updated_at, items)"
-                                      " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                      (m.id, m.date, m.slot, m.status, m.description, m.template_id, m.kcal,
-                                       m.protein_g, m.nutrition_source, m.note, m.logged_at, now, items))
-                    if body.foods is not None:
-                        c.execute("DELETE FROM foods")
-                        for f in body.foods:
-                            c.execute("INSERT INTO foods (id, category, name, kcal, protein_g, nutrition_source, note,"
-                                      " use_count, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                      (f.id, f.category, f.name, f.kcal, f.protein_g, f.nutrition_source, f.note or "",
-                                       f.use_count, now, now))
-                    if body.sleep_logs is not None:
-                        c.execute("DELETE FROM sleep_logs")
-                        for s in body.sleep_logs:
-                            c.execute("INSERT INTO sleep_logs (date, bed_time, wake_time, source, note, deep_min,"
-                                      " light_min, rem_min, awake_min, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                      (s.date, s.bed_time, s.wake_time, s.source, s.note, s.deep_min, s.light_min,
-                                       s.rem_min, s.awake_min, now))
-                    if body.exercise_notes is not None:
-                        c.execute("DELETE FROM exercise_notes")
-                        for n in body.exercise_notes:
-                            c.execute("INSERT INTO exercise_notes VALUES (?,?,?)", (n.exercise_id, n.note, now))
-                    if body.grocery_spend is not None:
-                        c.execute("DELETE FROM grocery_spend")
-                        for g in body.grocery_spend:
-                            c.execute("INSERT INTO grocery_spend VALUES (?,?,?,?)", (g.week_start, g.amount, g.note, now))
-                    if body.health_days is not None:
-                        c.execute("DELETE FROM health_days")
-                        for h in body.health_days:
-                            c.execute("INSERT INTO health_days (date, steps, resting_hr, hrv_ms, spo2, updated_at)"
-                                      " VALUES (?,?,?,?,?,?)", (h.date, h.steps, h.resting_hr, h.hrv_ms, h.spo2, now))
-                    if body.reminders is not None:
-                        c.execute("DELETE FROM reminder_acks")
-                        c.execute("DELETE FROM reminders")
-                        c.execute("DELETE FROM reminder_tombstones")  # i promemoria del file valgono tutti
-                        for r in body.reminders:
-                            c.execute("INSERT INTO reminders VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                      (r.id, r.weekday, r.time, r.kind, r.slot, r.title, r.action, int(r.enabled), now, now))
+                    version, present, count = write_backup(c, body)
+                    sync.bump_generation(c)
             except sqlite3.IntegrityError as e:
                 # file malformato (es. due notti nella stessa data): la transazione ha già annullato tutto
                 raise HTTPException(422, f"backup non valido: {e}") from e
-        return {"ok": True, "version": version + 1, "sessions": len(sessions_in),
+        return {"ok": True, "version": version, "sessions": count,
                 "replaced": ["state", "workouts", *present],
                 "kept": [d for d in BACKUP_OPTIONAL_DOMAINS if d not in present]}
 
@@ -363,6 +380,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(legacy.build_router(require_session))
     app.include_router(clientlog.build_router(settings, require_session))
     app.include_router(mirror.build_router(settings, require_session))
+    app.include_router(sync.build_router(settings, require_session, write_backup, insert_session))
     app.include_router(events.build_router(hub, require_session, lambda r: sessions.verify(request_token(r))[0] is not None))
 
     @app.get("/api/original-pdf", dependencies=[Depends(require_session)])

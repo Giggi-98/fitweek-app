@@ -7,6 +7,7 @@ automatico in <db_dir>/backups/pre-migration-*.sqlite.
 import json
 import logging
 import sqlite3
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -538,6 +539,23 @@ def _m017_set_times_and_session_layout(c: sqlite3.Connection) -> None:
             c.execute(f"ALTER TABLE workout_sessions ADD COLUMN {col} {kind}")
 
 
+def _m018_server_identity(c: sqlite3.Connection) -> None:
+    """Identità del server e importazioni dai telefoni (1.30.0, D-105). `server_meta.server_id` non dipende
+    dall'indirizzo (cambiare URL non cambia archivio); `generation` cambia con un ripristino, così i telefoni rimasti
+    indietro se ne accorgono. `sync_imports`: un'importazione già fatta non si ripete."""
+    c.execute("CREATE TABLE IF NOT EXISTS server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    c.execute("INSERT OR IGNORE INTO server_meta VALUES ('server_id', ?)", (uuid.uuid4().hex,))
+    c.execute("INSERT OR IGNORE INTO server_meta VALUES ('generation', '1')")
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS sync_imports (
+            import_id TEXT PRIMARY KEY,
+            finished_at TEXT NOT NULL,
+            sessions INTEGER NOT NULL,
+            state_version INTEGER NOT NULL
+        )"""
+    )
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -556,6 +574,7 @@ MIGRATIONS: list[Migration] = [
     (15, "session_plan", _m015_session_plan),
     (16, "client_logs", _m016_client_logs),
     (17, "set_times_and_session_layout", _m017_set_times_and_session_layout),
+    (18, "server_identity", _m018_server_identity),
 ]
 
 

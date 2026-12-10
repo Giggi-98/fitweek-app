@@ -12,6 +12,7 @@ import { dropRejected, enqueue, flush, pendingCount, rejected, retryRejected } f
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
 import { checksNote, openCheck, openExport, openImport } from "./programio.js";
+import { disconnect, openPairing } from "./serverlink.js";
 import { prefs, setPrefs } from "../workout/timer.js";
 import { STEPS, defaultStep, fmtW, fromUnit, massUnit, stepOfUnit } from "../units.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
@@ -359,9 +360,9 @@ export function render() {
     `<div class="grid3 even">${panel(
       `${icon("download")}Backup`,
       localOnly()
-        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}`
+        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}<p class="subtle">Hai un server FitWeek vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn" data-pair>${icon("link")}Collega a un server</button>`
         : standalone
-        ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p>`
+        ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p><button type="button" class="btn" data-unpair>Scollega dal server</button>`
         : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a>${fileTools()}`,
     )}${notSentPanel()}${localOnly() ? "" : sessionPanel()}${appLogPanel()}${panel(
       `${icon("info")}Privacy e informazioni`,
@@ -390,6 +391,8 @@ export async function onClick(t) {
     await saveFile(`fitweek-storico-${isoDate()}.csv`, historyCsv(app.state, all.items), "text/csv");
     return false;
   }
+  if (t.matches("[data-pair]")) return openPairing(), false;
+  if (t.matches("[data-unpair]")) return disconnect(), false;
   if (t.matches("[data-local-backup]")) {
     const file = await request("/api/backup");
     const saved = await saveFile(`fitweek-backup-${isoDate().replaceAll("-", "")}.json`, JSON.stringify(file), "application/json").catch((e) => toast(e.message, { timeout: 7000 }));

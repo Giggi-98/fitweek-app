@@ -30,6 +30,16 @@ dove il nuovo telefono lo raggiunge (cloud, computer). Sul nuovo: installa l'app
 → Dati e accesso → Ripristina da file. Senza un backup esportato, perdere o azzerare il telefono vuol dire perdere i
 dati.
 
+### Da senza server a un server (dalla 1.30.0)
+
+Impostazioni → Dati e accesso → Collega a un server (D-105). Il server deve essere vuoto (appena installato): l'app
+mostra indirizzo e cosa trasferisce, poi manda tutto, comprese le modifiche fatte mentre il trasferimento era in
+corso. Se la connessione cade, riprova: riprende senza inviare due volte. I dati restano anche sul telefono.
+**Scollega dal server** (stesso punto, app collegata) copia sul telefono i dati di adesso e continua senza server; sul
+server non si cancella nulla. Se il server viene ripristinato da un backup, o all'indirizzo risponde un altro
+archivio, l'app smette di inviare finché non scegli tu (Stato dei dati, toccando l'indicatore in alto). Con l'accesso
+scaduto ci si continua ad allenare: l'invio riparte dopo un nuovo accesso.
+
 ## Ripristinare un backup
 
 Webapp: Impostazioni → Dati e accesso → scegli il file e conferma. Prima della conferma l'app dice cosa viene

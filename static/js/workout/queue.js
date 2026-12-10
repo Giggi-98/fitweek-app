@@ -57,9 +57,27 @@ async function persist(op, inStorage) {
   }
 }
 
+// Replica sospesa (D-105): "auth" (credenziali scadute), "restored" (server ripristinato), "other-server" (allo
+// stesso indirizzo c'è un altro archivio). Le modifiche restano in coda e l'app continua a registrare; riparte
+// solo con una scelta dell'utente (nuovo accesso, o "invia comunque" a un server ripristinato o diverso).
+const HOLD_KEY = "fitweek.replicationHold.v1"; // letto anche da store.js (indicatore e salvataggio dello stato)
+export const replicationHold = () => storage.get(HOLD_KEY, null);
+export function holdReplication(reason) {
+  const first = replicationHold() !== reason;
+  storage.set(HOLD_KEY, reason);
+  setPending(ops.length);
+  if (first) log("warn", "queue", `Invio al server sospeso: ${reason}`);
+  return first;
+}
+export function resumeReplication() {
+  storage.remove(HOLD_KEY);
+  return flush();
+}
+
 /** Stato delle scritture per l'interfaccia (contratto in docs/UI_HANDOFF.md): nulla qui è stimato. */
 export const writeState = () => ({
   pending: ops.length, persisting, storageError, lastPersistedAt, rejected: rejected().length, durable: hasDurableOutbox(),
+  hold: replicationHold(),
 }); // per tipo: pendingSummary(pendingPaths()) in status.js
 
 /** Operazioni rifiutate dal server, dalla più vecchia: [{at, message, method, path, body, key}]. */
@@ -136,7 +154,7 @@ export function flush() {
 
 async function drain() {
   let sent = 0;
-  while (ops.length) {
+  while (ops.length && !replicationHold()) {
     const op = ops[0];
     try {
       await request(op.path, { method: op.method, body: op.body, editedAt: op.at });

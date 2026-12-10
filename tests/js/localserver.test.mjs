@@ -135,3 +135,11 @@ test("senza server: le scelte della seduta si salvano per voce, con revisione e 
   const after = ok(call(db, "GET", "/api/v1/workout-sessions/s1"));
   assert.deepEqual([after.layout.v, after.rev], [{ "closed.a1": true, "later.a2": true }, 3]);
 });
+
+test("senza server: il backup ha note e origine come il server, anche per sedute salvate dalla 1.28 con valori nulli", () => {
+  const db = withProgram();
+  ok(call(db, "POST", "/api/v1/workout-sessions", { id: "s1", routine: "A", week: 1, date: "2026-12-10" }));
+  db.sessions.push({ ...db.sessions[0], id: "old", notes: null, source: null });
+  const out = ok(call(db, "GET", "/api/backup")).workout_sessions;
+  assert.deepEqual(out.map((s) => [s.id, s.notes, s.source]).sort(), [["old", "", "app"], ["s1", "", "app"]]);
+});

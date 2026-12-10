@@ -168,6 +168,13 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.30.0 (2026-12-10) — server facoltativo (D-105)
+Migrazione 18: `server_meta` (`server_id`, `generation`), `sync_imports` (`import_id`, `finished_at`, `sessions`, `state_version`).
+- `GET /api/v1/sync/info` → `{server_id, generation, protocol, schema, app_version, empty, contains: [...]}`.
+- `POST /api/v1/sync/import` `{import_id, backup}` (backup v5 come `/api/v1/restore`) → `{ok, already, sessions, version, server_id, generation}`; 409 se il server non è vuoto (controllo dentro la transazione), 422 se il file viola le chiavi del DB (nulla cambia). Stesso `import_id` = stesso esito, nessuna scrittura.
+- `POST /api/v1/sync/import/{import_id}/catch-up` `{sessions, deleted, base_revs, state?, state_base?}` → `{ok, applied, conflicts, state: unchanged|applied|conflict}`; 404 per un'importazione sconosciuta.
+- `POST /api/v1/restore`: in più incrementa `generation`.
+
 ## API 1.29.1 (2026-12-10) — scelte della seduta nella seduta (D-102)
 
 - Le sedute hanno `layout` (`{v, at}`: valori e orario di ogni voce) e `rev` (sale a ogni modifica della seduta, delle sue serie o delle scelte).

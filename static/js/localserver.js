@@ -45,7 +45,9 @@ class LocalError extends Error {
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || String(b.created_at).localeCompare(String(a.created_at)) || a.id.localeCompare(b.id);
 const live = (db) => db.sessions.filter((s) => !s.deleted_at).sort(newestFirst);
 // deleted_at non esce dal server; le sedute salvate prima della 1.29.1 non hanno layout e rev
-const outward = ({ deleted_at, ...s }) => copy({ layout: EMPTY_LAYOUT, rev: 1, ...s });
+// notes/source: come i DEFAULT del server; le sedute create dalla 1.28 sul telefono li avevano nulli (D-105: il
+// backup del telefono deve entrare nel server così com'è)
+const outward = ({ deleted_at, ...s }) => copy({ layout: EMPTY_LAYOUT, rev: 1, ...s, notes: s.notes ?? "", source: s.source ?? "app" });
 
 function findSession(db, id) {
   const s = db.sessions.find((x) => x.id === id && !x.deleted_at);
@@ -93,7 +95,7 @@ function createSession(db, body, at) {
     db.sessions.push({
       id: body.id, routine: body.routine, week: body.week, date: body.date, status,
       started_at: status === "in_progress" ? at : null, ended_at: null, duration_min: null, cardio_min: null,
-      notes: null, source: null, created_at: at, updated_at: at, plan: body.plan || null, layout: copy(EMPTY_LAYOUT), rev: 1, sets: [], heart: null, deleted_at: null,
+      notes: "", source: "app", created_at: at, updated_at: at, plan: body.plan || null, layout: copy(EMPTY_LAYOUT), rev: 1, sets: [], heart: null, deleted_at: null,
     });
   }
   return findSession(db, body.id); // come INSERT OR IGNORE: una seduta già eliminata dà 404

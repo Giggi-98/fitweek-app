@@ -33,6 +33,10 @@ Tutto ciò che registri nell'app (serie, sedute, programmi, pesate, sonno, note,
 modifica e un identificativo casuale del dispositivo (`X-Client-Id`) per gli avvisi in tempo reale. Il server non
 inoltra nulla altrove.
 
+**Collegare un telefono usato senza server** (1.30.0, D-105): solo quando lo scegli, l'intero backup del telefono va
+al server indicato, una volta, più le modifiche fatte durante il trasferimento. Il server tiene un proprio
+identificativo casuale e un contatore dei ripristini, che il telefono confronta a ogni avvio.
+
 **Diario dell'app** (D-067): errori JavaScript, avvisi, richieste fallite (metodo, percorso, codice), avvio con
 versione e user agent, eventi dell'aggiornamento e, dalla 1.27.10 (D-090), come lavora l'app senza server: avvio con o
 senza la copia dei dati, quante righe ha per tabella, passaggio senza rete e ritorno, quante letture hanno risposto dal

@@ -23,7 +23,7 @@ export class ApiError extends Error {
 export const clientId = Math.random().toString(36).slice(2, 12);
 
 // onFail: richiesta fallita (status 0 = rete), per il diario dell'app (applog.js, D-067)
-export const net = { offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {}, onState: () => {}, onLocal: () => {} };
+export const net = { onAuth: () => {}, offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {}, onState: () => {}, onLocal: () => {} };
 function setOffline(since) {
   if (net.offlineSince === since) return;
   const wasOffline = net.offlineSince != null;
@@ -51,6 +51,19 @@ function timedFetch(url, options, ms) {
     inFlight.delete(ctl);
   });
 }
+
+const PAIR_TIMEOUT_MS = 60000; // un'importazione grande può richiedere tempo
+
+/** Un server diverso da quello in uso (collegamento di un telefono senza server, D-105): non passa da `request`,
+ *  che senza server risponde dal telefono. Lancia ApiError con lo stato della risposta. */
+export const remoteClient = (base, bearer = null) => async (path, { method = "GET", body } = {}) => {
+  const headers = { "X-Client-Id": clientId, ...(body ? { "Content-Type": "application/json" } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) };
+  const res = await timedFetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined }, PAIR_TIMEOUT_MS)
+    .catch(() => Promise.reject(new ApiError("Server non raggiungibile", 0)));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(typeof data.detail === "string" ? data.detail : `Errore del server (${res.status})`, res.status);
+  return data;
+};
 
 /** Scelta dell'utente: smette di aspettare il server; le letture in corso rispondono con la copia locale. */
 export function workOffline() {
@@ -123,6 +136,15 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     net.onFail(method, path, res.status, typeof data.detail === "string" ? data.detail : "");
+    if (res.status === 401 && cacheable) {
+      // credenziali scadute (D-105): la lettura risponde dalla copia del telefono e l'invio si sospende
+      const own = net.localRead(path);
+      const hit = own === undefined ? cache.get(path) : null;
+      if (own !== undefined || hit) {
+        net.onAuth();
+        return own ?? hit.data;
+      }
+    }
     throw new ApiError(data.detail || `HTTP ${res.status}`, res.status, data.errors?.[0]?.field);
   }
   const renewed = res.headers?.get?.("X-Renewed-Token");

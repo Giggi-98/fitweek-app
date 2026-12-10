@@ -21,7 +21,8 @@ import * as dashboard from "./views/dashboard.js";
 import * as progress from "./views/progress.js";
 import * as settings from "./views/settings.js";
 import * as training from "./views/training.js";
-import { flush, pendingCount, startQueue } from "./workout/queue.js";
+import { flush, holdReplication, pendingCount, replicationHold, resumeReplication, startQueue } from "./workout/queue.js";
+import { linkStatus, savedLink } from "./pairing.js";
 import { signOut } from "./logout.js";
 import { addRest, initRestTimer, prefs, stopRest } from "./workout/timer.js";
 
@@ -81,10 +82,31 @@ function showLogin(message = "") {
   $("#login-error").textContent = message;
   $("#login input[name=password]")?.focus();
 }
+// Credenziali scadute (D-105): nell'app autonoma con i dati già aperti si continua sulla copia del telefono e
+// l'invio resta sospeso finché l'utente non rifà l'accesso (Stato dei dati). Altrimenti si torna all'accesso.
+const authExpired = () => holdReplication("auth") && toast("Accesso al server scaduto: continui sul telefono. Per inviare, accedi di nuovo da Stato dei dati.", { timeout: 8000 });
+net.onAuth = authExpired; // letture: rispondono dalla copia del telefono (api.js)
 app.onUnauthorized = () => {
-  setToken(null); // nell'app autonoma il token non è più valido: si rifà l'accesso
+  if (standalone && app.state) return authExpired(); // scritture: restano in coda
+  setToken(null);
   showLogin();
 };
+export function signInAgain() {
+  setToken(null);
+  showLogin("Accedi di nuovo: le modifiche fatte nel frattempo restano sul telefono e partono dopo l'accesso.");
+}
+
+/** Il server collegato è ancora lo stesso archivio? Se è un altro o è stato ripristinato, l'invio si sospende
+ *  e decide l'utente (D-105). Un server più vecchio senza /sync/info non si controlla. */
+async function checkLink() {
+  const link = savedLink();
+  if (!standalone || localOnly() || !link) return;
+  const info = await request("/api/v1/sync/info", { fresh: true }).catch(() => null);
+  const status = info && linkStatus(link, info);
+  if (status === "other-server" || status === "restored") {
+    if (holdReplication(status)) toast(status === "restored" ? "Il server è stato ripristinato da un backup: l'invio è sospeso. Decidi da Stato dei dati." : "All'indirizzo del server c'è un altro archivio: l'invio è sospeso. Decidi da Stato dei dati.", { timeout: 10000 });
+  }
+}
 
 function route() {
   const name = location.hash.replace("#", "") || "dashboard";
@@ -165,6 +187,7 @@ async function boot() {
   }
   route();
   if (!localOnly()) startLive(applyRemote); // senza server non c'è nessuno da ascoltare
+  checkLink();
 }
 
 // ---- modifiche arrivate da un altro dispositivo (avvisi in tempo reale, live.js) ---------------------
@@ -259,7 +282,7 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#rest-plus")) return addRest(15);
   if (e.target.closest("#rest-stop")) return stopRest();
   if (e.target.closest("#logout")) return signOut();
-  if (e.target.closest("#sync")) return openStatus();
+  if (e.target.closest("#sync")) return openStatus(signInAgain);
   const target = e.target.closest("button, [data-action], [role=button]");
   if (!target || !app.state || !current().onClick) return;
   try {
@@ -324,6 +347,7 @@ document.addEventListener("submit", async (e) => {
       }
       const out = await request("/api/login", { method: "POST", body: { password: data.password, ...(standalone ? { client: "app" } : {}) } });
       if (standalone) await setToken(out.token);
+      if (replicationHold() === "auth") resumeReplication().then(() => syncState()); // di nuovo dentro: parte ciò che è rimasto
       $("#login-error").textContent = "";
       $("#pw").value = "";
       await boot();

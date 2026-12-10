@@ -1,7 +1,7 @@
 // Finestra "Stato dei dati" (1.21, tappa 4): si apre toccando l'indicatore in alto e dice in un colpo solo se
 // tutto è sul server, cosa è ancora sul dispositivo, cosa è stato rifiutato e da dove arrivano i dati
 // dell'orologio. Un'azione sola: "Invia ora", quando c'è qualcosa in attesa.
-import { net } from "./api.js";
+import { net, request } from "./api.js";
 import { icon } from "./icons.js";
 import { live } from "./live.js";
 import { localOnly, standalone } from "./platform.js";
@@ -10,7 +10,8 @@ import { openModal } from "./ui.js";
 import { esc } from "./util.js";
 import { healthStatus } from "./watch.js";
 import { canUseWatch, wearLink } from "./wear.js";
-import { flush, pendingPaths, rejected, writeState } from "./workout/queue.js";
+import { flush, pendingPaths, rejected, resumeReplication, writeState } from "./workout/queue.js";
+import { acceptServer } from "./pairing.js";
 
 const DOMAIN = {
   "workout-sessions": "allenamento", "workout-heart": "battito delle sedute", "meal-logs": "pasti", "meal-templates": "pasti abituali",
@@ -29,6 +30,12 @@ export function pendingSummary(paths) {
   return [...counts].map(([name, n]) => `${n} ${name}`).join(" · ");
 }
 
+const HOLD_TEXT = {
+  auth: "L'accesso al server è scaduto. Continui sul telefono; ciò che registri parte dopo un nuovo accesso.",
+  restored: "Il server è stato ripristinato da un backup dopo l'ultimo collegamento. Le modifiche di questo telefono sono in attesa: inviale solo se vuoi aggiungerle ai dati ripristinati.",
+  "other-server": "All'indirizzo del server ora risponde un altro archivio. Le modifiche di questo telefono sono in attesa: inviale solo se è il tuo nuovo server.",
+};
+
 const clock = (t) => new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const row = (ic, title, sub) => `<div class="summary-row"><i>${icon(ic, "sm")}</i><div><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
 
@@ -40,6 +47,7 @@ function body() {
   const noNetwork = !offline && navigator.onLine === false; // webapp: il dispositivo sa di non avere rete
   const writes = writeState();
   const rows = [
+    writes.hold ? row("triangle-alert", "Invio al server sospeso", HOLD_TEXT[writes.hold]) : "",
     writes.storageError ? row("triangle-alert", "Il telefono non ha salvato una modifica", `${writes.storageError}. Resta in memoria finché l'app è aperta: riprovo da solo.`) : "",
     localOnly() ? row("smartphone", "Senza server", "I dati sono solo su questo telefono: esporta un backup da Impostazioni → Dati e accesso.")
       : offline ? row("wifi-off", "Server non raggiungibile", `Lavori sui dati delle ${clock(net.offlineSince)}: tutto quello che registri resta sul dispositivo e parte da solo.`)
@@ -55,13 +63,23 @@ function body() {
   ].filter(Boolean);
   return `<h2 id="modal-title">Stato dei dati</h2>
     <div class="summary-list">${rows.join("")}</div>
-    ${waiting && !offline && !noNetwork ? `<button type="button" class="btn primary full" data-m="send">${icon("refresh-cw", "sm")}Invia ora</button>` : ""}
+    ${writes.hold === "auth" ? `<button type="button" class="btn primary full" data-m="login">Accedi di nuovo</button>`
+      : writes.hold ? `<button type="button" class="btn primary full" data-m="resume">Invia comunque a questo server</button>`
+      : waiting && !offline && !noNetwork ? `<button type="button" class="btn primary full" data-m="send">${icon("refresh-cw", "sm")}Invia ora</button>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`;
 }
 
-export function openStatus() {
+/** @param signInAgain da main.js: torna all'accesso senza cancellare nulla */
+export function openStatus(signInAgain) {
   openModal(body(), async (t) => {
     if (t.dataset.m === "close") return true;
+    if (t.dataset.m === "login") return signInAgain(), true;
+    if (t.dataset.m === "resume") {
+      acceptServer(await request("/api/v1/sync/info", { fresh: true }));
+      await Promise.all([resumeReplication(), syncState()]);
+      document.querySelector("#modal-body").innerHTML = body();
+      return false;
+    }
     if (t.dataset.m !== "send") return false;
     await Promise.all([flush(), syncState()]);
     document.querySelector("#modal-body").innerHTML = body();

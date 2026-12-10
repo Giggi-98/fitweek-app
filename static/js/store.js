@@ -52,6 +52,7 @@ export function keep(key, value) {
 }
 const clockOf = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 
+const HOLD_KEY = "fitweek.replicationHold.v1"; // come in workout/queue.js (replicationHold), che importa questo modulo
 let localError = false; // il telefono non ha salvato una modifica (D-103): non è "offline" né un rifiuto del server
 export function setSync(kind) {
   if (kind === "error") lastError = true;
@@ -61,9 +62,12 @@ export function setSync(kind) {
   if (!el) return;
   const waiting = pendingOps + (statePending() ? 1 : 0);
   const offline = net.offlineSince != null;
-  el.dataset.state = lastError || localError ? "error" : offline ? "offline" : waiting ? "saving" : "ok";
+  const hold = storage.get(HOLD_KEY, null);
+  el.dataset.state = lastError || localError ? "error" : offline || hold ? "offline" : waiting ? "saving" : "ok";
   const text = localError
     ? "Non salvato sul telefono"
+    : hold
+    ? `Invio sospeso${waiting ? ` · ${waiting} da inviare` : ""}`
     : lastError
     ? "Non salvato"
     : offline
@@ -302,6 +306,12 @@ export function persistState({ quiet = false } = {}) {
     try {
       // D-064: qualunque schermata abbia cambiato il programma, la versione di prima resta consultabile
       app.state = withRevision(baseState && JSON.parse(baseState), app.state, isoDate(), newProgramId);
+      if (storage.get(HOLD_KEY, null)) { // invio sospeso (D-105): al sicuro sul telefono, parte alla ripresa
+        keep(STATE_PENDING, { version: app.version, base: baseState, local: app.state });
+        snapshot();
+        setSync();
+        return true;
+      }
       await putState();
       return true;
     } catch (e) {
