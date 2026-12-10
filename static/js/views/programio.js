@@ -21,7 +21,8 @@ const issueItem = (c) =>
 const issueList = (list) => `<ul class="ex-history issues">${list.map(issueItem).join("")}</ul>`;
 
 // ---- importazione ----
-export function openImport(error = null) {
+/** @param text testo da rimettere nel campo: dopo un rifiuto o da "Correggi il testo" non si ricomincia da capo. */
+export function openImport(error = null, text = "") {
   openModal(
     `<h2 id="modal-title">Importa un programma</h2>
     <p class="subtle">Da un file ${esc(FILE_SUFFIX)} o dal PDF della tua scheda convertito con una chat. Prima di salvare vedi un'anteprima; il programma in uso non cambia.</p>
@@ -29,7 +30,7 @@ export function openImport(error = null) {
     <div class="pick-group">
       <span class="eyebrow">Ho già il file</span>
       <div class="field"><label for="program-file">File</label><input id="program-file" type="file" accept=".json,application/json"></div>
-      <div class="field"><label for="program-text">Oppure incolla il testo</label><textarea id="program-text" rows="4" spellcheck="false" placeholder='{"format": "fitweek.program", …}'></textarea></div>
+      <div class="field"><label for="program-text">Oppure incolla il testo</label><textarea id="program-text" rows="4" spellcheck="false" placeholder='{"format": "fitweek.program", …}'>${esc(text)}</textarea></div>
       <button type="button" class="btn primary full" data-m="read">${icon("arrow-right", "sm")}Leggi il programma</button>
     </div>
     <hr class="separator">
@@ -51,8 +52,8 @@ export function openImport(error = null) {
       readInput().then((text) => {
         if (!text.trim()) return toast("Scegli un file o incolla il testo");
         const r = readProgramFile(text);
-        if (r.errors) return openImport(r.errors);
-        openPreview(r);
+        if (r.errors) return openImport(r.errors, text);
+        openPreview(r, text);
       });
       return false;
     },
@@ -72,7 +73,7 @@ function setsText(ex) {
   return `${sets} × ${ex.reps || "—"}`;
 }
 
-function openPreview(r) {
+function openPreview(r, text) {
   const prog = toSavedProgram(r.file, r.checks, newExerciseId, newProgramId, isoDate());
   const twin = sameImport(app.state, fingerprint(r.file));
   const count = Object.values(prog.routines).flat().length;
@@ -90,12 +91,14 @@ function openPreview(r) {
     ${days}
     <button type="button" class="btn primary full" data-m="save">${icon("download", "sm")}${twin ? "Importa una copia" : "Importa come nuovo programma"}</button>
     ${twin?.active ? "" : `<button type="button" class="btn full" data-m="update">${icon("refresh-cw", "sm")}Aggiorna il programma in uso</button>`}
+    <button type="button" class="btn full" data-m="edit">${icon("pencil", "sm")}Correggi il testo</button>
     ${found.length ? `<button type="button" class="btn full" data-m="fix">${icon("notebook-pen", "sm")}Copia i punti per la chat</button>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
       if (t.dataset.m === "fix") return copied("Messaggio")(copyText(fixMessage(found))), false;
-      if (t.dataset.m === "update") return openUpdate(r, prog), false;
+      if (t.dataset.m === "update") return openUpdate(r, prog, text), false;
+      if (t.dataset.m === "edit") return openImport(null, text), false;
       if (t.dataset.m !== "save") return false;
       if ((app.state.programs?.length || 0) >= MAX_PROGRAMS) return toast(`Hai già ${MAX_PROGRAMS} programmi: eliminane uno per importarne un altro`), false;
       app.state = { ...app.state, programs: [...(app.state.programs || []), prog] };
@@ -107,7 +110,7 @@ function openPreview(r) {
 }
 
 /** Aggiornare il programma in uso con il file (piano §6.7): prima le differenze, poi la conferma. */
-function openUpdate(r, prog) {
+function openUpdate(r, prog, text) {
   const c = updateChanges(app.state, prog);
   const names = (list) => list.map((e) => esc(e.name)).join(", ");
   const rows = [["Nuovi", c.added], ["Escono (restano nello storico)", c.gone], ["Cambiano", c.changed]].filter(([, list]) => list.length);
@@ -120,7 +123,7 @@ function openUpdate(r, prog) {
     <button type="button" class="btn primary full" data-m="apply">${icon("refresh-cw", "sm")}Aggiorna il programma</button>
     <div class="modal-secondary"><button type="button" data-m="back">Torna all'anteprima</button></div>`,
     (t) => {
-      if (t.dataset.m === "back") return openPreview(r), false;
+      if (t.dataset.m === "back") return openPreview(r, text), false;
       if (t.dataset.m !== "apply") return false;
       if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
       app.state = updateFromFile(app.state, prog, isoDate(), newProgramId);

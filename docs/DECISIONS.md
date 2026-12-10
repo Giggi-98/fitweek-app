@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-095 — La correzione prima di salvare si fa sul testo; F4 chiusa · Implementata (1.27.15, 2026-12-10, F4)
+
+**Contesto**: piano §6.6 ("anteprima e correzione"). Dopo un file rifiutato la finestra si riapriva con il campo vuoto: la risposta della chat andava incollata di nuovo, e dall'anteprima non c'era modo di correggere un numero prima di salvare.
+**Decisione**: il testo letto (incollato o dal file) resta nel campo dopo un rifiuto, e l'anteprima ha "Correggi il testo", che riapre il campo con quel testo; "Leggi il programma" rifà validazione e anteprima. Correzioni puntuali su serie e ripetizioni restano nell'editor dopo l'importazione, con "Apri" sui punti da verificare (D-088): un secondo editor dentro l'anteprima duplicherebbe le regole dell'editor del programma. Con questo F4 è chiusa.
+**Limiti**: si corregge il JSON, non un modulo; un file scelto dal telefono riappare come testo nel campo.
+**Verifica**: e2e `program` (testo rimasto dopo il rifiuto e dopo "Correggi il testo", di nuovo all'anteprima, poi importazione).
+
 ## D-094 — kg o lb solo per mostrare e scrivere; i dati restano in kg · Implementata (1.27.14, 2026-12-10, F5)
 
 **Contesto**: piano §7.3: "kg/lb convertiti per visualizzazione senza riscritture ripetute e arrotondamenti distruttivi".

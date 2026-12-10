@@ -372,11 +372,19 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('#modal-body [data-m=read]');
     await page.waitForSelector('#modal-body [role=alert]');
     const refused = await page.textContent('#modal-body [role=alert]');
+    const keptAfterRefusal = await page.inputValue('#program-text');
     await page.fill('#program-text', 'Ecco il file:\n```json\n' + JSON.stringify(file) + '\n```');
     await page.click('#modal-body [data-m=read]');
     await page.waitForSelector('#modal-body [data-m=save]');
     const preview = await page.textContent('#modal-body');
     await page.screenshot({ path: `${SHOTS}/program-import-preview.png` });
+    await page.click('#modal-body [data-m=edit]');
+    await page.waitForSelector('#program-text');
+    const keptForEdit = await page.inputValue('#program-text');
+    await page.click('#modal-body [data-m=read]');
+    await page.waitForSelector('#modal-body [data-m=save]');
+    check('Import: dopo un rifiuto e da "Correggi il testo" il testo incollato resta nel campo',
+      keptAfterRefusal === '{"format": "altro"}' && keptForEdit.includes('"Esempio del formato"'), keptAfterRefusal);
     const untouched = (await api('/api/state')).data.programs.length;
     await page.click('#modal-body [data-m=save]');
     await closed();
