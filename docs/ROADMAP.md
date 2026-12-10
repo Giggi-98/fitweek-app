@@ -85,6 +85,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-10 | F4.5 (1.27.15): il testo del programma resta nel campo dopo un rifiuto; "Correggi il testo" dall'anteprima (D-095). F4 chiusa | implementato, verificato automaticamente; non rilasciato | `scripts/check.sh` (pytest 164, JS 198); e2e `program` 63 PASS |
 | 2026-12-10 | Rilascio 1.27.15 (contiene 1.27.14–1.27.15): deploy dell'utente, nessuna migrazione, APK `next` 1.27.15 pubblicato | rilasciato | `scripts/deploy.sh`: pytest 164, container `healthy`, `/api/health` 1.27.15 schema 16, APK 12715; backup prima/dopo: tabelle, stato, serie e sedute identici |
 | 2026-12-10 | F0: prova dello storage sul telefono dell'autore (SM-S938B, Android 17), passi 1–7 PASS; scelta dello storage (D-096). F0 chiusa | provato sul dispositivo | APK `experiments/storage-probe` via `adb` wireless, pulsanti e registro letti con DevTools della WebView; risultati in `docs/F0_CONTEXT.md` §6 |
+| 2026-12-10 | F2.1 (1.27.16): storico completo delle sedute nell'archivio SQLite del telefono, `offset` nell'elenco delle sedute, APK solo ARM (12,2 MB) (D-097) | implementato, verificato automaticamente; non rilasciato, non provato sul telefono | `scripts/check.sh` (pytest 165, JS 207); e2e `standalone` 18, `localfirst` 16, `workout` 45 PASS; build APK di verifica riuscita |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).
