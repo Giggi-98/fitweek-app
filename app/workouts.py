@@ -71,12 +71,12 @@ def _session_dict(row: sqlite3.Row, sets: list[dict], heart: dict | None) -> dic
     return d
 
 
-def load_sessions(c: sqlite3.Connection, where: str = "", params: tuple = (), limit: int = 50) -> list[dict]:
+def load_sessions(c: sqlite3.Connection, where: str = "", params: tuple = (), limit: int = 50, offset: int = 0) -> list[dict]:
     c.row_factory = sqlite3.Row
     rows = c.execute(
         f"SELECT {SESSION_COLS} FROM workout_sessions WHERE deleted_at IS NULL {where}"
-        " ORDER BY date DESC, created_at DESC LIMIT ?",
-        (*params, limit),
+        " ORDER BY date DESC, created_at DESC, id LIMIT ? OFFSET ?",
+        (*params, limit, offset),
     ).fetchall()
     if not rows:
         return []
@@ -170,6 +170,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         routine: str | None = Query(default=None, max_length=20),
         status: str | None = Query(default=None, pattern="^(in_progress|done|skipped)$"),
         limit: int = Query(default=50, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=1_000_000),  # pagine dello storico completo per l'archivio del telefono (D-097)
     ):
         where, params = "", []
         if routine:
@@ -179,7 +180,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             where += " AND status=?"
             params.append(status)
         with connect(settings.db_path) as c:
-            return {"items": load_sessions(c, where, tuple(params), limit)}
+            return {"items": load_sessions(c, where, tuple(params), limit, offset)}
 
     @r.get("/workout-sessions/{sid}")
     def get_session(sid: str):

@@ -31,3 +31,32 @@ export function deferredFetch() {
 export const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
+
+/** Plugin @capacitor-community/sqlite finto sopra node:sqlite (stesse chiamate usate da static/js/archive.js).
+ *  `failOn(re)`: la prossima istruzione che corrisponde lancia, per provare l'annullamento delle transazioni. */
+export async function fakeSqlite() {
+  const { DatabaseSync } = await import("node:sqlite");
+  const dbs = new Map();
+  let failing = null;
+  const db = (name) => dbs.get(name);
+  const check = (statement) => {
+    if (failing && failing.test(statement)) {
+      failing = null;
+      throw new Error("scrittura fallita (finta)");
+    }
+  };
+  const plugin = {
+    async createConnection({ database }) {
+      if (dbs.has(database)) throw new Error("Connection fitweek already exists");
+      dbs.set(database, new DatabaseSync(":memory:"));
+    },
+    async open() {},
+    async execute({ database, statements }) { check(statements); db(database).exec(statements); return { changes: {} }; },
+    async query({ database, statement, values = [] }) { return { values: db(database).prepare(statement).all(...values) }; },
+    async run({ database, statement, values = [] }) { check(statement); db(database).prepare(statement).run(...values); return { changes: {} }; },
+    async beginTransaction({ database }) { db(database).exec("BEGIN"); },
+    async commitTransaction({ database }) { db(database).exec("COMMIT"); },
+    async rollbackTransaction({ database }) { db(database).exec("ROLLBACK"); },
+  };
+  return { plugin, raw: db, failOn: (re) => (failing = re) };
+}

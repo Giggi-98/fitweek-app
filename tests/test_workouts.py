@@ -78,6 +78,13 @@ def test_filters(auth_client):
     assert [i["id"] for i in items] == ["s-a"]
 
 
+def test_list_pages_with_offset(auth_client):
+    for i, day in enumerate(["2026-11-09", "2026-11-11", "2026-11-13"]):
+        new_session(auth_client, f"s-{i}", "A", 1, day)
+    page = lambda o: [i["id"] for i in auth_client.get(f"/api/v1/workout-sessions?limit=2&offset={o}").json()["items"]]
+    assert page(0) == ["s-2", "s-1"] and page(2) == ["s-0"] and page(3) == []
+
+
 def test_program_week_sets_start_date(auth_client):
     r = auth_client.put("/api/v1/program-week", json={"week": 3}).json()
     assert auth_client.get("/api/v1/today").json()["program_week"] == 3

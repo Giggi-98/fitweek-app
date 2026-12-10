@@ -20,6 +20,7 @@ Nell'app: Impostazioni → Dati e accesso → Privacy e informazioni (riassunto,
 | Server configurato (SQLite, `/data/fitweek.sqlite`) | Profilo, programmi, sedute e serie, note per esercizio, pesate, sonno, promemoria, dati dall'orologio, diario dell'app; dati alimentari legacy delle versioni fino alla 1.22 | Finché non li elimini; il diario dell'app 30 giorni |
 | Backup sul server (`/opt/backups/fitweek/`, prima di ogni migrazione e con `scripts/backup.sh`) | Copia del database | Finché l'amministratore non li rimuove |
 | Telefono / browser (`localStorage`) | Copia delle letture (`fitweek.cache.v1:*`), modifiche non ancora inviate (`workoutQueue`, `statePending`), modifiche rifiutate (`rejected`, `stateRejected`), seduta in corso (`workoutEdits`, `workoutDrafts`, `restTimer`), preferenze (`prefs`, `theme`), indirizzo del server (`server`), diario dell'app non ancora inviato (`applog`), battito dall'orologio della seduta (`watchHeart`) | Fino all'uscita dall'account, che li elimina (`static/js/logout.js`) |
+| Telefono, solo app (SQLite `fitweek`, dalla 1.27.16) | Storico completo delle sedute con le serie, copiato dal server (D-097) | Fino all'uscita, che lo svuota |
 | Android Keystore (solo app) | Token di accesso, cifrato | Fino all'uscita |
 | Cookie del browser (solo webapp) | Sessione firmata | Fino all'uscita o alla scadenza |
 

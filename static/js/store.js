@@ -1,6 +1,7 @@
 // Stato condiviso dell'app. Le viste leggono da `app` e chiamano le funzioni di scrittura qui.
 import { net, request } from "./api.js";
 import { clearAppLog, log } from "./applog.js";
+import { refreshArchive, saveWindow, SESSIONS_LIMIT, withArchive } from "./archive.js";
 import * as cache from "./cache.js";
 import { activeReminder, dayPlan } from "./constants.js";
 import { standalone } from "./platform.js";
@@ -11,7 +12,7 @@ import { toast } from "./ui.js";
 import { $, isoDate, storage, uid } from "./util.js";
 import { withRevision } from "./workout/program.js";
 
-const SESSIONS_PATH = "/api/v1/workout-sessions?limit=200";
+const SESSIONS_PATH = `/api/v1/workout-sessions?limit=${SESSIONS_LIMIT}`;
 const MIRROR_PATH = "/api/v1/sync/snapshot";
 const STATE_PENDING = "fitweek.statePending.v1"; // modifiche allo stato non ancora arrivate al server
 const STATE_REJECTED = "fitweek.stateRejected.v1"; // modifiche rifiutate dal server (422), tenute da parte
@@ -78,7 +79,7 @@ net.onChange = () => setSync();
 function snapshot() {
   if (!standalone || !app.state) return;
   cache.put("/api/v1/today", app.today);
-  cache.put(SESSIONS_PATH, { items: app.sessions });
+  cache.put(SESSIONS_PATH, { items: app.sessions.slice(0, SESSIONS_LIMIT) }); // le più vecchie stanno nell'archivio
   cache.put("/api/state", { version: app.version, data: app.state });
 }
 
@@ -143,7 +144,7 @@ export async function loadAll() {
   const [s, today, sessions] = await Promise.all([request("/api/state"), request("/api/v1/today"), request(SESSIONS_PATH), refreshExtras()]);
   adoptState(s);
   app.today = today;
-  app.sessions = sessions.items;
+  app.sessions = await history(sessions.items);
   await refreshDaily();
   if (statePending()) syncState();
 }
@@ -182,7 +183,18 @@ function adoptOfflineDay(agenda, reminders) {
 export async function refreshWorkouts() {
   const [today, sessions] = await Promise.all([request("/api/v1/today"), request(SESSIONS_PATH)]);
   app.today = net.offlineSince == null ? today : localToday(today, app.state.profile, isoDate(), dayPlan(app.state, sessions.items));
-  app.sessions = sessions.items;
+  app.sessions = await history(sessions.items);
+}
+
+/** Ultime sedute più quelle dell'archivio del telefono (D-097). Con la risposta fresca del server l'archivio si
+ *  aggiorna; lo storico completo si riscarica in secondo piano, al massimo una volta al giorno. */
+async function history(window) {
+  if (net.offlineSince == null) {
+    await saveWindow(window);
+    refreshArchive(window, (offset, limit) => request(`/api/v1/workout-sessions?limit=${limit}&offset=${offset}`).then((r) => r.items))
+      .then((n) => n != null && withArchive(window).then((all) => app.sessions[0] === window[0] && (app.sessions = all)));
+  }
+  return withArchive(window);
 }
 
 /** Al rientro sull'app: prende dal server lo stato cambiato altrove, senza toccare modifiche locali non inviate. */

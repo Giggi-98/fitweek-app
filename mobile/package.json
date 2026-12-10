@@ -3,6 +3,7 @@
   "private": true,
   "description": "Shell Capacitor di FitWeek: carica la webapp dal server e programma le notifiche locali dei promemoria.",
   "dependencies": {
+    "@capacitor-community/sqlite": "6.0.2",
     "@capacitor/android": "6.2.3",
     "@capacitor/app": "6.0.3",
     "@capacitor/cli": "6.2.3",

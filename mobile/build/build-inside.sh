@@ -37,7 +37,8 @@ cat > capacitor.config.json <<JSON
   ${SERVER_JSON}
   "android": { "allowMixedContent": false },
   "plugins": {
-    "LocalNotifications": { "smallIcon": "ic_stat_fitweek", "iconColor": "#3f7d1f" }
+    "LocalNotifications": { "smallIcon": "ic_stat_fitweek", "iconColor": "#3f7d1f" },
+    "CapacitorSQLite": { "androidIsEncryption": false, "androidBiometric": { "biometricAuth": false } }
   }
 }
 JSON
@@ -860,6 +861,9 @@ grep -q "apply plugin: 'kotlin-android'" android/app/build.gradle && grep -q 'co
   || { echo "build.gradle dell'app non riconosciuto: Health Connect non aggiunto" >&2; exit 1; }
 sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 26/' android/variables.gradle
 grep -q 'minSdkVersion = 26' android/variables.gradle || { echo "variables.gradle non riconosciuto: minSdk non portato a 26" >&2; exit 1; }
+# Archivio SQLite (D-096, D-097): il plugin porta SQLCipher per 4 ABI (~14,6 MB); i telefoni Android sono ARM.
+sed -i "0,/defaultConfig {/s#defaultConfig {#defaultConfig {\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }#" android/app/build.gradle
+grep -q "abiFilters 'arm64-v8a'" android/app/build.gradle || { echo "build.gradle dell'app non riconosciuto: abiFilters non aggiunto" >&2; exit 1; }
 
 # Manifest: permessi di sola lettura, visibilità dell'app Health Connect (Android 13 e precedenti) e la schermata
 # che spiega l'uso dei dati, senza la quale Android non mostra la richiesta dei permessi: apre l'app stessa.

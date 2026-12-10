@@ -9,6 +9,7 @@
 // vengono toccati e un avviso dice cosa fare.
 import { request } from "./api.js";
 import { keepToken, setToken, standalone, token } from "./platform.js";
+import { clearArchive } from "./archive.js";
 import { clearLocalState, syncState, unsentStateCount } from "./store.js";
 import { clearQueue, flush, pendingCount, rejected } from "./workout/queue.js";
 
@@ -63,6 +64,7 @@ export async function signOut({ all = false } = {}) {
   }
   clearQueue();
   clearLocalState();
+  await clearArchive();
   if (outcome === "marked") alert(TOKEN_NOT_WIPED + (revoked ? "" : TOKEN_STILL_VALID));
   else if (outcome === false) alert(TOKEN_DEAD_NOT_WIPED);
   location.reload();

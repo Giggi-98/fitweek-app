@@ -66,6 +66,7 @@ static/js/live.js    ascolto degli avvisi in tempo reale (rilettura del solo dom
 static/js/status.js  finestra "Stato dei dati" toccando l'indicatore in alto (#sync): server, modifiche in attesa per tipo, rifiutate, orologio, "Invia ora"
 static/js/local.js   l'API sul telefono: scritture e letture riprodotte sulla copia dei dati (regole come app/daily.py)
 static/js/health.js  dati dall'orologio: regole pure (notti, passi, battito per seduta, cosa inviare); static/js/watch.js importazione da Health Connect; static/js/wear.js collegamento con l'app sull'orologio
+static/js/archive.js archivio SQLite del telefono (F2, D-096/D-097): storico completo delle sedute oltre le 200 della copia locale; migrazioni in `MIGRATIONS`
 static/js/units.js   kg/lb: i dati restano in kg, le libbre solo per mostrare e scrivere (`typedKg` non riscrive un valore confermato, D-094)
 static/js/stats.js   calcoli puri (medie, record, costanza, tacche); static/js/chart.js grafico a linea SVG
 static/js/timeline.js  linea del tempo di Oggi: calcoli puri + puntatore live

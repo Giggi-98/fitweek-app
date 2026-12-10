@@ -47,7 +47,7 @@ Tutte richiedono login; le scritture verificano `Origin`. Errori di validazione:
 |---|---|---|
 | GET | `/api/v1/today` | `{date, weekday, routine, program_week, program_weeks, program_over, paused, active_session, done_today[]}` (fuso Europe/Rome; `routine` dal calendario `schedule` o, con `rotation`, quella dopo l'ultima seduta conclusa; `program_weeks` = `programWeeks` o 8; `program_over` = programma finito; `paused` = programma in pausa: settimana ferma al giorno della pausa e nessuna giornata proposta; D-053–D-056) |
 | PUT | `/api/v1/program-week` | `{week}` → sposta `profile.startDate` (lunedì) e incrementa la versione del blob |
-| GET | `/api/v1/workout-sessions?routine=&status=&limit=` | sedute non eliminate, più recenti prima, con `sets[]` |
+| GET | `/api/v1/workout-sessions?routine=&status=&limit=&offset=` | sedute non eliminate, più recenti prima, con `sets[]`; `offset` (1.27.16) salta le prime N, per scaricare lo storico completo a pagine |
 | GET | `/api/v1/workout-sessions/{id}` | 404 se assente/eliminata |
 | POST | `/api/v1/workout-sessions` | `{id, routine, week, date, plan?, status?}` (`plan` = fotografia del programma all'avvio, 1.25.3, D-061; restituita con la seduta e nel backup, `null` se assente); idempotente (stesso id → stessa seduta); `status` `in_progress` (predefinito, `started_at` dal server) o `skipped` (giornata non fatta, senza `started_at`, 1.25.7, D-065) |
 | PATCH | `/api/v1/workout-sessions/{id}` | campi parziali: `status, routine, week, date, ended_at, duration_min, cardio_min, notes`; `status=done` calcola `ended_at`/durata se mancanti |
