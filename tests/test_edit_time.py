@@ -9,24 +9,30 @@ FUTURE = {"X-Edited-At": (datetime.now(timezone.utc) + timedelta(days=2)).isofor
 SET = f"/api/v1/workout-sessions/{SID}/sets/a1/1"
 
 
+def applied(response):
+    """Scrittura di una serie applicata (non scartata perché più vecchia): risponde con id e revisione."""
+    body = response.json()
+    return body["ok"] is True and "stale" not in body and body["rev"] >= 1
+
+
 def sets(c):
     return c.get(f"/api/v1/workout-sessions/{SID}").json()["sets"]
 
 
 def test_old_set_edit_does_not_overwrite_newer(auth_client):
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 50, "reps": 8}).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 50, "reps": 8}))
     stale = auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=OLD)
     assert stale.status_code == 200 and stale.json() == {"ok": True, "stale": True}
     assert sets(auth_client)[0]["kg"] == 50
     assert auth_client.delete(SET, headers=OLD).json()["stale"] is True and len(sets(auth_client)) == 1
-    assert auth_client.put(SET, json={"kg": 52.5, "reps": 8}).json() == {"ok": True}  # senza orario = adesso
+    assert applied(auth_client.put(SET, json={"kg": 52.5, "reps": 8}))  # senza orario = adesso
     assert sets(auth_client)[0]["kg"] == 52.5
 
 
 def test_offline_edit_of_a_new_set_keeps_its_real_time(auth_client):
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=OLD).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=OLD))
     # Stesso istante, non stessa data scritta: il server salva l'ora locale, l'intestazione è in UTC (dopo
     # mezzanotte le due date differiscono).
     saved = datetime.fromisoformat(sets(auth_client)[0]["logged_at"])
@@ -37,7 +43,7 @@ def test_future_or_invalid_edit_time_counts_as_now(auth_client):
     new_session(auth_client)
     auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=FUTURE)
     assert datetime.fromisoformat(sets(auth_client)[0]["logged_at"]) <= datetime.now(timezone.utc) + timedelta(seconds=5)
-    assert auth_client.put(SET, json={"kg": 41, "reps": 10}, headers={"X-Edited-At": "ieri"}).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 41, "reps": 10}, headers={"X-Edited-At": "ieri"}))
     assert sets(auth_client)[0]["kg"] == 41
 
 
@@ -60,7 +66,7 @@ def at(**ago):
 def test_offline_put_older_than_delete_does_not_resurrect_the_set(auth_client):
     """Telefono offline accoda il PUT lunedì, il PC elimina la serie martedì, il telefono si riconnette."""
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=at(days=3)).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=at(days=3)))
     assert auth_client.delete(SET, headers=at(days=1)).json() == {"ok": True}
     late = auth_client.put(SET, json={"kg": 55, "reps": 8}, headers=at(days=2))
     assert late.status_code == 200 and late.json() == {"ok": True, "stale": True}
@@ -71,11 +77,11 @@ def test_put_newer_than_delete_recreates_the_set_and_older_delete_is_then_ignore
     new_session(auth_client)
     auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=at(days=3))
     auth_client.delete(SET, headers=at(days=2))
-    assert auth_client.put(SET, json={"kg": 60, "reps": 6}, headers=at(hours=1)).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 60, "reps": 6}, headers=at(hours=1)))
     assert [s["kg"] for s in sets(auth_client)] == [60]
     assert auth_client.delete(SET, headers=at(days=1)).json()["stale"] is True  # eliminazione più vecchia della serie
     assert [s["kg"] for s in sets(auth_client)] == [60]
-    assert auth_client.put(SET, json={"kg": 61, "reps": 6}).json() == {"ok": True}  # modifica normale, adesso
+    assert applied(auth_client.put(SET, json={"kg": 61, "reps": 6}))  # modifica normale, adesso
     assert [s["kg"] for s in sets(auth_client)] == [61]
 
 
@@ -86,7 +92,7 @@ def test_delete_arriving_before_the_older_put_still_wins(auth_client):
     assert auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=at(hours=2)).json()["stale"] is True
     assert sets(auth_client) == []
     other = SET.replace("/a1/1", "/a1/2")  # le altre serie non sono toccate
-    assert auth_client.put(other, json={"kg": 40, "reps": 10}, headers=at(hours=2)).json() == {"ok": True}
+    assert applied(auth_client.put(other, json={"kg": 40, "reps": 10}, headers=at(hours=2)))
     assert len(sets(auth_client)) == 1
 
 
@@ -109,7 +115,7 @@ def test_restore_clears_deletion_marks(auth_client):
     assert auth_client.post("/api/v1/restore", json=backup).status_code == 200
     assert [s["kg"] for s in sets(auth_client)] == [50], "il ripristino riporta la serie del backup"
     # il segno dell'eliminazione (1 giorno fa) è sparito con il ripristino: una modifica di 2 giorni fa vale
-    assert auth_client.put(SET, json={"kg": 52, "reps": 8}, headers=at(days=2)).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 52, "reps": 8}, headers=at(days=2)))
 
 
 # --- FW-REV-009: due modifiche nello stesso secondo, arrivate in ordine inverso ---------------------------------
@@ -125,7 +131,7 @@ def _same_second(*millis: int) -> list[dict]:
 def test_earlier_put_in_same_second_does_not_resurrect_deleted_set(auth_client):
     put_at_100, delete_at_900 = _same_second(100, 900)
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=OLD).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=OLD))
     assert auth_client.delete(SET, headers=delete_at_900).json() == {"ok": True}
     late = auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=put_at_100)  # fatta PRIMA, arrivata dopo
     assert late.json() == {"ok": True, "stale": True}
@@ -135,7 +141,7 @@ def test_earlier_put_in_same_second_does_not_resurrect_deleted_set(auth_client):
 def test_earlier_edit_in_same_second_does_not_overwrite_set(auth_client):
     at_100, at_900 = _same_second(100, 900)
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=at_900).json() == {"ok": True}
+    assert applied(auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=at_900))
     assert auth_client.put(SET, json={"kg": 40, "reps": 10}, headers=at_100).json() == {"ok": True, "stale": True}
     assert auth_client.delete(SET, headers=at_100).json() == {"ok": True, "stale": True}
     assert [s["kg"] for s in sets(auth_client)] == [50]
@@ -156,7 +162,7 @@ def test_edit_after_a_value_saved_with_whole_seconds_still_applies(auth_client):
     (at_500,) = _same_second(500)
     whole = {"X-Edited-At": at_500["X-Edited-At"].replace(".500Z", "Z")}
     new_session(auth_client)
-    assert auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=whole).json() == {"ok": True}
-    assert auth_client.put(SET, json={"kg": 52.5, "reps": 8}, headers=at_500).json() == {"ok": True}
-    assert auth_client.put(SET, json={"kg": 55, "reps": 8}, headers=at_500).json() == {"ok": True}  # stesso istante
+    assert applied(auth_client.put(SET, json={"kg": 50, "reps": 8}, headers=whole))
+    assert applied(auth_client.put(SET, json={"kg": 52.5, "reps": 8}, headers=at_500))
+    assert applied(auth_client.put(SET, json={"kg": 55, "reps": 8}, headers=at_500))  # stesso istante
     assert [s["kg"] for s in sets(auth_client)] == [55]

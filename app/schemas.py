@@ -347,6 +347,10 @@ class WorkoutHeartPut(Strict):
 
 
 SetKind = Literal["normal", "warmup", "drop", "failure"]
+# Quando è stata fatta una serie (D-101): `logged` = nel momento in cui è stata segnata; `declared`/`estimated` =
+# orario in `performed_at` scritto o stimato dall'utente (serie inserita dopo); `unknown` = non si sa.
+TimeBasis = Literal["logged", "declared", "estimated", "unknown"]
+SetId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]{1,80}$")]
 
 
 class SetLogPut(Strict):
@@ -355,6 +359,11 @@ class SetLogPut(Strict):
     rir: Optional[int] = Field(default=None, ge=0, le=10)
     completed: bool = True
     kind: SetKind = "normal"  # il riscaldamento non conta in volume, record e obiettivi
+    # D-101: assenti nei client fino alla 1.28 (il server tiene i valori salvati)
+    set_id: Optional[SetId] = None
+    logged_at: Optional[IsoDateTime] = None  # quando è stata segnata la prima volta (anche se arriva dalla coda)
+    performed_at: Optional[IsoDateTime] = None
+    time_basis: TimeBasis = "logged"
 
 
 class ProgramWeekPut(Strict):
@@ -398,6 +407,11 @@ class BackupSet(Strict):
     completed: bool = True
     kind: SetKind = "normal"
     logged_at: Text(40)
+    set_id: Optional[SetId] = None  # D-101, dai backup 1.29
+    performed_at: Optional[Text(40)] = None
+    time_basis: TimeBasis = "logged"
+    updated_at: Optional[Text(40)] = None
+    rev: int = Field(default=1, ge=1)
 
 
 class BackupSession(Strict):

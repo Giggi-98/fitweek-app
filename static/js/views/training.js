@@ -6,6 +6,7 @@ import { bump, confetti, haptic, pop, ring } from "../motion.js";
 import { standalone } from "../platform.js";
 import { app, loadAll, persistState, refreshWorkouts } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
+import { nextSet as savedSet, putBody } from "../workout/setrecord.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, safeUrl, storage, uid } from "../util.js";
 import { enqueue, flush, pendingCount } from "../workout/queue.js";
 import { prefs, restEnd, startRest, stopRest } from "../workout/timer.js";
@@ -551,12 +552,14 @@ function rowValues(row) {
   return { kg: typedKg(parseNum(kg.value), kg.dataset.kg === "" ? null : Number(kg.dataset.kg)), reps: parseNum(reps.value) ?? parseNum(reps.placeholder) };
 }
 
-/** Registra o aggiorna una serie. RIR e tipo vanno rimandati a ogni modifica, altrimenti il server li azzera. */
+/** Registra o aggiorna una serie. RIR, tipo, id e tempi vanno rimandati a ogni modifica, altrimenti il server li
+ *  azzera; il momento in cui è stata segnata non cambia con una correzione (D-101). */
 function writeSet(session, exId, idx, values, completed, { rir = logged(session, exId, idx)?.rir ?? null, kind = kindOf(session, edits(session.id), exId, idx) } = {}) {
-  const rest = session.sets.filter((x) => !(x.exercise_id === exId && x.set_index === idx));
-  const item = { exercise_id: exId, set_index: idx, kg: values.kg, reps: values.reps, rir, completed, kind, logged_at: new Date().toISOString() };
-  session.sets = [...rest, item];
-  enqueue("PUT", setPath(session, exId, idx), { kg: values.kg, reps: values.reps, rir, completed, kind }, `set:${exId}:${idx}:${session.id}`);
+  const saved = logged(session, exId, idx);
+  const at = new Date().toISOString();
+  const item = savedSet(saved, { kg: values.kg, reps: values.reps, rir, completed, kind, set_id: saved?.set_id || `s-${uid().slice(0, 12)}`, performed_at: saved?.performed_at, time_basis: saved?.time_basis }, at, { exercise_id: exId, set_index: idx });
+  session.sets = [...session.sets.filter((x) => x !== saved), item];
+  enqueue("PUT", setPath(session, exId, idx), putBody(item), `set:${exId}:${idx}:${session.id}`);
 }
 
 function toggleSet(row) {

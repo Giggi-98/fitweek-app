@@ -3,6 +3,7 @@
 // soglia né zona (regola 4).
 import { lineChart } from "../chart.js";
 import { setHeart, setPeaks } from "../health.js";
+import { momentOf } from "./setrecord.js";
 import { esc } from "../util.js";
 import { fmtW, massUnit } from "../units.js";
 import { niceTicks } from "../stats.js";
@@ -15,8 +16,8 @@ export function heartChart(s, nameOf) {
   const curve = s.heart?.curve;
   if (!curve?.length || curve.length < 2 || !s.started_at) return "";
   const t0 = new Date(s.started_at).getTime();
-  const marks = (s.sets || []).filter((x) => x.completed && x.logged_at).map((x) => ({
-    t: (new Date(x.logged_at).getTime() - t0) / 60000,
+  const marks = (s.sets || []).filter((x) => x.completed && momentOf(x)).map((x) => ({
+    t: (new Date(momentOf(x)).getTime() - t0) / 60000,
     label: `${nameOf(x.exercise_id) || x.exercise_id} #${x.set_index}`,
   }));
   const values = curve.map(([, avg]) => avg);
@@ -34,7 +35,7 @@ export function heartChart(s, nameOf) {
 export function setHeartList(s, nameOf) {
   const byKey = setHeart(s.heart?.curve, s.started_at, s.sets || []);
   const rows = (s.sets || []).filter((x) => byKey.has(`${x.exercise_id}:${x.set_index}`))
-    .sort((a, b) => a.logged_at.localeCompare(b.logged_at))
+    .sort((a, b) => momentOf(a).localeCompare(momentOf(b)))
     .map((x) => {
       const h = byKey.get(`${x.exercise_id}:${x.set_index}`);
       const what = `${esc(nameOf(x.exercise_id) || x.exercise_id)} #${esc(x.set_index)}<small>${esc(fmtW(x.kg))} ${esc(massUnit())} × ${esc(x.reps)}</small>`;

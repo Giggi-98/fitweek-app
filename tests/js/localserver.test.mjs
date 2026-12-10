@@ -39,7 +39,8 @@ test("senza server: una seduta dall'avvio alla fine, con rotazione, durata e ser
   ok(call(db, "PUT", "/api/v1/workout-sessions/s1/sets/a1/1", { kg: 62.5, reps: 8 }, at(9)));
   const done = ok(call(db, "PATCH", "/api/v1/workout-sessions/s1", { status: "done", cardio_min: 10 }, at(70)));
   assert.deepEqual([done.ended_at, done.duration_min], [at(70), 70]);
-  assert.deepEqual(done.sets.map((x) => [x.set_index, x.kg, x.logged_at]), [[1, 62.5, at(9)], [2, 60, at(8)]]);
+  // D-101: la correzione cambia carico e revisione, non il momento in cui la serie è stata segnata
+  assert.deepEqual(done.sets.map((x) => [x.set_index, x.kg, x.logged_at, x.updated_at, x.rev]), [[1, 62.5, at(5), at(9), 2], [2, 60, at(8), at(8), 1]]);
   const t = ok(call(db, "GET", "/api/v1/today"));
   assert.deepEqual([t.routine, t.active_session, t.done_today.map((x) => x.id)], ["A", null, ["s1"]], "oggi resta la giornata fatta");
   ok(call(db, "DELETE", "/api/v1/workout-sessions/s1/sets/a1/2"));

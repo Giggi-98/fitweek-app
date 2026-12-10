@@ -168,6 +168,12 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.29.0 (2026-12-10) — tempi e identità delle serie (D-101)
+
+- `PUT /api/v1/workout-sessions/{id}/sets/{esercizio}/{n}`: campi facoltativi `set_id` (id stabile, `[A-Za-z0-9_.-]{1,80}`; usato solo alla creazione, poi resta), `logged_at` (quando la serie è stata segnata; la coda lo manda sempre perché tiene solo l'ultima modifica), `performed_at` + `time_basis` (`logged` predefinito, `declared`, `estimated`, `unknown`). Risposta `{ok: true, set_id, rev}` (oppure `{ok: true, stale: true}` come prima). `logged_at` non cambia con una correzione: senza il campo resta quello salvato; cambia solo per una serie tolta dalle completate e segnata di nuovo.
+- Le serie restituite (sedute, backup) hanno in più `set_id`, `performed_at`, `time_basis`, `updated_at`, `rev`. Lo scarto delle scritture più vecchie (`X-Edited-At`) confronta `updated_at` della serie.
+- Schema 17: colonne nuove di `set_logs` e `workout_sessions.layout`/`rev`.
+
 ## API 1.25.9 (2026-12-09) — diario dell'app (D-067)
 
 | Metodo | Percorso | Corpo / risposta |

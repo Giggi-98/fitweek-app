@@ -175,6 +175,8 @@ Un segno per ogni posizione di serie eliminata, con l'orario dell'eliminazione p
 
 ## Stato dopo 1.13.0 (schema 10, 2026-11-16)
 
+Migrazione 17 (1.29.0, D-101): `set_logs.set_id` (id stabile, le vecchie `esercizio.indice`), `performed_at` + `time_basis` (`logged|declared|estimated|unknown`), `updated_at` + `rev` (ultima modifica e revisione: da qui le scritture più vecchie si scartano confrontando `updated_at`, non più `logged_at`). `logged_at` = momento in cui la serie è stata segnata, non cambia con una correzione. `workout_sessions.layout` (JSON) e `workout_sessions.rev` per la seduta persistente (D-102).
+
 Migrazione 10: `set_logs.kind TEXT NOT NULL DEFAULT 'normal'` (`normal|warmup|drop|failure`, validato dall'API). Solo aggiunta: le serie esistenti restano `normal`.
 Blob: `routines[giorno][]` con `rest` (secondi) e `muscle` facoltativi; `exerciseArchive[]` = esercizi tolti, sostituiti o usati solo in una seduta (danno un nome allo storico). La scheda del PDF non è nel DB: sta in `app/seed.py` ed è esposta da `GET /api/v1/program/original`.
 Sul dispositivo: `fitweek.workoutEdits.v1` contiene anche il piano della seduta in corso (`plan`: saltati, sostituiti, aggiunti, ordine) e il tipo delle serie non ancora registrate (`kinds`).

@@ -20,6 +20,8 @@ SESSION_COLS = (
     " created_at, updated_at, plan"
 )
 
+SET_COLS = "exercise_id, set_index, kg, reps, rir, completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev"
+
 
 def now_iso() -> str:
     return datetime.now(TZ).isoformat(timespec="seconds")
@@ -84,7 +86,7 @@ def load_sessions(c: sqlite3.Connection, where: str = "", params: tuple = (), li
     marks = ",".join("?" * len(ids))
     sets: dict[str, list[dict]] = {i: [] for i in ids}
     for s in c.execute(
-        f"SELECT session_id, exercise_id, set_index, kg, reps, rir, completed, kind, logged_at FROM set_logs"
+        f"SELECT session_id, {SET_COLS} FROM set_logs"
         f" WHERE session_id IN ({marks}) ORDER BY exercise_id, set_index",
         ids,
     ):
@@ -248,10 +250,15 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                       (now_iso(), now_iso(), sid))
         return {"ok": True}
 
+    def _saved_set(c: sqlite3.Connection, sid: str, exercise_id: str, set_index: int) -> sqlite3.Row | None:
+        c.row_factory = sqlite3.Row
+        return c.execute("SELECT logged_at, updated_at, set_id, rev, completed FROM set_logs"
+                         " WHERE session_id=? AND exercise_id=? AND set_index=?", (sid, exercise_id, set_index)).fetchone()
+
     def _set_time(c: sqlite3.Connection, sid: str, exercise_id: str, set_index: int) -> str | None:
-        row = c.execute("SELECT logged_at FROM set_logs WHERE session_id=? AND exercise_id=? AND set_index=?",
-                        (sid, exercise_id, set_index)).fetchone()
-        return row[0] if row else None
+        """Ultima modifica della serie (prima della 1.29 era `logged_at`, riscritto a ogni modifica)."""
+        row = _saved_set(c, sid, exercise_id, set_index)
+        return (row["updated_at"] or row["logged_at"]) if row else None
 
     def _deleted_time(c: sqlite3.Connection, sid: str, exercise_id: str, set_index: int) -> str | None:
         """Quando la serie è stata eliminata l'ultima volta (segno in `set_tombstones`), o None."""
@@ -285,15 +292,26 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             if (is_stale(_set_time(c, sid, exercise_id, set_index), edited)
                     or is_stale(_deleted_time(c, sid, exercise_id, set_index), edited)):
                 return STALE  # più vecchia della serie salvata, oppure della sua eliminazione
+            saved = _saved_set(c, sid, exercise_id, set_index)
+            # D-101: il momento della registrazione non cambia con una correzione. Lo manda il dispositivo (la coda
+            # tiene solo l'ultima modifica di una serie); altrimenti resta quello salvato, o vale questa modifica.
+            # Una serie segnata di nuovo dopo essere stata tolta dalle completate prende il nuovo momento.
+            recompleted = saved is not None and not saved["completed"] and body.completed
+            logged = body.logged_at or (saved["logged_at"] if saved and not recompleted else edited)
+            set_id = saved["set_id"] if saved else body.set_id or f"{exercise_id}.{set_index}"
+            rev = saved["rev"] + 1 if saved else 1
             c.execute(
-                "INSERT INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir, completed, kind, logged_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, exercise_id, set_index) DO UPDATE SET"
-                " kg=excluded.kg, reps=excluded.reps, rir=excluded.rir, completed=excluded.completed,"
-                " kind=excluded.kind, logged_at=excluded.logged_at",
-                (sid, exercise_id, set_index, body.kg, body.reps, body.rir, int(body.completed), body.kind, edited),
+                "INSERT INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir, completed, kind, logged_at,"
+                " set_id, performed_at, time_basis, updated_at, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(session_id, exercise_id, set_index) DO UPDATE SET"
+                " kg=excluded.kg, reps=excluded.reps, rir=excluded.rir, completed=excluded.completed, kind=excluded.kind,"
+                " logged_at=excluded.logged_at, performed_at=excluded.performed_at, time_basis=excluded.time_basis,"
+                " updated_at=excluded.updated_at, rev=excluded.rev",
+                (sid, exercise_id, set_index, body.kg, body.reps, body.rir, int(body.completed), body.kind, logged,
+                 set_id, body.performed_at, body.time_basis, edited, rev),
             )
             c.execute("UPDATE workout_sessions SET updated_at=? WHERE id=?", (now_iso(), sid))
-        return {"ok": True}
+        return {"ok": True, "set_id": set_id, "rev": rev}
 
     @r.delete("/workout-sessions/{sid}/sets/{exercise_id}/{set_index}", dependencies=writes)
     def delete_set(sid: str, exercise_id: str, set_index: int, edited: str = Depends(edit_time)):

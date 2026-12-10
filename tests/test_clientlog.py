@@ -48,7 +48,7 @@ def test_migration_16_only_adds_the_log_table(tmp_path):
     c.commit()
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     c.close()
-    assert run_migrations(db, tmp_path / "b2") == 16
+    assert run_migrations(db, tmp_path / "b2") == len(MIGRATIONS)
     c = sqlite3.connect(db)
     assert {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"client_logs"}
-    assert MIGRATIONS[-1][:2] == (16, "client_logs")
+    assert MIGRATIONS[15][:2] == (16, "client_logs")

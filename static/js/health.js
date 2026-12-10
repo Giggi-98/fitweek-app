@@ -4,6 +4,8 @@
 // durante la seduta), pesate dalla bilancia. Solo ciò che è cambiato
 // rispetto alla copia sul telefono, così a regime un'importazione non scrive nulla.
 
+import { momentOf } from "./workout/setrecord.js";
+
 const FIRST_IMPORT_DAYS = 30; // Health Connect non dà dati più vecchi senza un permesso in più
 const OVERLAP_DAYS = 2; // l'orologio può sincronizzare in ritardo: si rilegge un po' indietro
 export const MIN_HEART_SAMPLES = 10; // meno campioni in una seduta non fanno una media che dica qualcosa
@@ -187,11 +189,12 @@ export function heartSummary(samples, { start, end }) {
  * `drop` = picco meno la media del primo punto ad almeno 60 s dal picco, purché prima che cominci la serie dopo
  * (si considera cominciata 60 s prima di essere segnata): il recupero in un minuto, null se non misurabile.
  * Solo numeri letti dalla curva: nessuna soglia né zona (regola 4).
- * @param sets serie della seduta con `logged_at` @returns Map "esercizio:indice" → {peak, from, drop}
+ * @param sets serie della seduta (il momento viene da `momentOf`) @returns Map "esercizio:indice" → {peak, from, drop}
  */
 export function setHeart(curve, start, sets) {
   const t0 = new Date(start).getTime();
-  const done = sets.filter((x) => x.completed && x.logged_at).map((x) => ({ key: `${x.exercise_id}:${x.set_index}`, at: (new Date(x.logged_at).getTime() - t0) / 1000 }))
+  // il momento della serie (D-101): una serie inserita dopo senza orario noto non prende il battito di nessuno
+  const done = sets.filter((x) => x.completed && momentOf(x)).map((x) => ({ key: `${x.exercise_id}:${x.set_index}`, at: (new Date(momentOf(x)).getTime() - t0) / 1000 }))
     .sort((a, b) => a.at - b.at);
   const out = new Map();
   done.forEach((x, i) => {

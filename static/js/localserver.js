@@ -6,6 +6,7 @@
 import { nextInRotation, scheduleOf, weeksOf } from "./constants.js";
 import { applyWrite, normalizeDb, readLocal } from "./local.js";
 import { programClock, programWeek } from "./sync.js";
+import { nextSet } from "./workout/setrecord.js";
 
 const DAY_MS = 86_400_000;
 const dayNumber = (iso) => Math.round(Date.parse(`${iso}T12:00:00Z`) / DAY_MS);
@@ -108,10 +109,12 @@ function patchSession(db, id, body, at) {
 
 function putSet(db, id, exercise_id, set_index, body, at) {
   const s = findSession(db, id);
-  const row = { exercise_id, set_index, kg: body.kg ?? null, reps: body.reps ?? null, rir: body.rir ?? null, completed: body.completed !== false, kind: body.kind || "normal", logged_at: at };
-  s.sets = [...s.sets.filter((x) => !(x.exercise_id === exercise_id && x.set_index === set_index)), row]
+  const saved = s.sets.find((x) => x.exercise_id === exercise_id && x.set_index === set_index);
+  const row = nextSet(saved, body, at, { exercise_id, set_index });
+  s.sets = [...s.sets.filter((x) => x !== saved), row]
     .sort((a, b) => a.exercise_id.localeCompare(b.exercise_id) || a.set_index - b.set_index);
   s.updated_at = at;
+  return { ok: true, set_id: row.set_id, rev: row.rev };
 }
 
 function backup(db) {
@@ -189,8 +192,8 @@ export function handle(db, { method = "GET", path, body, at, now = new Date() })
     const set = /^\/api\/v1\/workout-sessions\/([^/]+)\/sets\/([^/]+)\/(\d+)$/.exec(p);
     if (set) {
       const [id, ex, idx] = [decodeURIComponent(set[1]), decodeURIComponent(set[2]), Number(set[3])];
-      if (method === "PUT") putSet(db, id, ex, idx, body, when);
-      else if (method === "DELETE") {
+      if (method === "PUT") return ok(putSet(db, id, ex, idx, body, when), { sessions: [id] });
+      if (method === "DELETE") {
         const s = db.sessions.find((x) => x.id === id);
         if (s) s.sets = s.sets.filter((x) => !(x.exercise_id === ex && x.set_index === idx));
       }

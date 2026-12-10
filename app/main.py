@@ -258,9 +258,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         for x in sets:
                             c.execute(
                                 "INSERT OR REPLACE INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir,"
-                                " completed, kind, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                " completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev)"
+                                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 (s["id"], x["exercise_id"], x["set_index"], x["kg"], x["reps"], x["rir"],
-                                 int(x["completed"]), x.get("kind", "normal"), x["logged_at"]),
+                                 int(x["completed"]), x.get("kind", "normal"), x["logged_at"],
+                                 x.get("set_id") or f"{x['exercise_id']}.{x['set_index']}", x.get("performed_at"),
+                                 x.get("time_basis", "logged"), x.get("updated_at") or x["logged_at"], x.get("rev", 1)),
                             )
                         if heart:
                             c.execute("INSERT INTO workout_heart (session_id, avg_bpm, max_bpm, samples, curve,"

@@ -518,6 +518,26 @@ def _m016_client_logs(c: sqlite3.Connection) -> None:
     c.execute("CREATE INDEX IF NOT EXISTS idx_client_logs_received ON client_logs(received_at)")
 
 
+def _m017_set_times_and_session_layout(c: sqlite3.Connection) -> None:
+    """Tempi e identità delle serie, seduta persistente (1.29.0, D-101). Solo colonne nuove:
+    - `set_logs.set_id`: id stabile della serie (le vecchie: "esercizio.indice", unico nella seduta);
+    - `set_logs.logged_at` resta il momento della registrazione (ora non cambia più con una correzione);
+      `updated_at` + `rev` sono l'ultima modifica e la revisione; `performed_at` + `time_basis`
+      (logged|declared|estimated|unknown) dicono quando è stata fatta davvero una serie inserita dopo;
+    - `workout_sessions.layout`: occorrenze e scelte della seduta (JSON), `rev` della seduta."""
+    cols = {row[1] for row in c.execute("PRAGMA table_info(set_logs)")}
+    for col, kind in (("set_id", "TEXT"), ("performed_at", "TEXT"), ("time_basis", "TEXT NOT NULL DEFAULT 'logged'"),
+                      ("updated_at", "TEXT"), ("rev", "INTEGER NOT NULL DEFAULT 1")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE set_logs ADD COLUMN {col} {kind}")
+    c.execute("UPDATE set_logs SET set_id = exercise_id || '.' || set_index WHERE set_id IS NULL")
+    c.execute("UPDATE set_logs SET updated_at = logged_at WHERE updated_at IS NULL")
+    cols = {row[1] for row in c.execute("PRAGMA table_info(workout_sessions)")}
+    for col, kind in (("layout", "TEXT"), ("rev", "INTEGER NOT NULL DEFAULT 1")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE workout_sessions ADD COLUMN {col} {kind}")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -535,6 +555,7 @@ MIGRATIONS: list[Migration] = [
     (14, "reminder_tombstones", _m014_reminder_tombstones),
     (15, "session_plan", _m015_session_plan),
     (16, "client_logs", _m016_client_logs),
+    (17, "set_times_and_session_layout", _m017_set_times_and_session_layout),
 ]
 
 
