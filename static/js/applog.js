@@ -3,7 +3,7 @@
 // cosa è successo, dove, e la pila dell'errore. L'invio non registra i propri errori (niente giri): le voci
 // restano sul dispositivo e ripartono al prossimo tentativo.
 import { clientId, net, request } from "./api.js";
-import { standalone } from "./platform.js";
+import { localOnly, standalone, token } from "./platform.js";
 import { storage } from "./util.js";
 
 const KEY = "fitweek.applog.v1";
@@ -60,6 +60,7 @@ export const unsentCount = () => entries.filter((e) => !e.sent).length;
 export async function sendLogs() {
   const batch = entries.filter((e) => !e.sent).slice(0, BATCH);
   if (!batch.length || sending) return !batch.length;
+  if (standalone && (localOnly() || !token())) return false; // senza server (o prima dell'accesso) il diario resta qui
   sending = true;
   try {
     await request(LOG_PATH, {

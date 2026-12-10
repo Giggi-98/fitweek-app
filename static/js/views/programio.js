@@ -2,11 +2,10 @@
 // (prompt con schema ed esempio dentro), anteprima prima di salvare, esportazione del programma. Le regole stanno
 // in workout/programfile.js; qui solo interfaccia. Un programma importato non diventa mai attivo da solo.
 import { app, loadAll, newProgramId, persistState } from "../store.js";
-import { copyText, downloadFile, openModal, toast } from "../ui.js";
+import { copyText, openModal, saveFile, toast } from "../ui.js";
 import { icon } from "../icons.js";
 import { esc, isoDate } from "../util.js";
 import { programNameOf } from "../workout/program.js";
-import { standalone } from "../platform.js";
 import { newExerciseId, openExerciseEditor } from "../workout/exercise.js";
 import { conversionPrompt, FILE_SUFFIX } from "../workout/programformat.js";
 import { checkTarget, fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../workout/programfile.js";
@@ -142,12 +141,12 @@ export function openExport(prog) {
   openModal(
     `<h2 id="modal-title">Esporta «${esc(prog.name)}»</h2>
     <p class="subtle">Il file contiene solo il programma: giornate, esercizi, serie, ripetizioni, recuperi e video. Niente sedute, date, misure o dati del tuo account.</p>
-    ${standalone ? "" : `<button type="button" class="btn primary full" data-m="file">${icon("download", "sm")}Scarica ${esc(name)}</button>`}
-    <button type="button" class="btn full${standalone ? " primary" : ""}" data-m="copy">${icon("notebook-pen", "sm")}Copia il testo</button>
+    <button type="button" class="btn primary full" data-m="file">${icon("download", "sm")}Salva ${esc(name)}</button>
+    <button type="button" class="btn full" data-m="copy">${icon("notebook-pen", "sm")}Copia il testo</button>
     <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
-      if (t.dataset.m === "file") return downloadFile(name, text, "application/json"), false;
+      if (t.dataset.m === "file") return saveFile(name, text, "application/json").catch((e) => toast(e.message)), false;
       if (t.dataset.m === "copy") return copied("Programma")(copyText(text)), false;
       return false;
     },

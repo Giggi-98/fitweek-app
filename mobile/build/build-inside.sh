@@ -896,6 +896,52 @@ sed -i 's#</resources>#    <string name="sc_training">Allenamento</string>\n    
 sed -i '0,/<\/activity>/s#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:scheme="fitweek" android:host="open" />\n            </intent-filter>\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity>#' "$MANIFEST"
 grep -q 'sc_training' "$STRINGS" && grep -q 'android.app.shortcuts' "$MANIFEST" || { echo "Manifest o strings non riconosciuti: scorciatoie non aggiunte" >&2; exit 1; }
 
+# Salvataggio di un file scelto dall'utente (backup senza server, D-100): la finestra "Salva" di Android (Storage
+# Access Framework), nessun permesso di archivio. L'utente sceglie cartella e nome; l'app scrive solo lì.
+cat > "$PKG_DIR/FileSavePlugin.java" <<'JAVA'
+package __APP_ID__;
+
+import android.content.Intent;
+import android.net.Uri;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+@CapacitorPlugin(name = "FileSave")
+public class FileSavePlugin extends Plugin {
+    @PluginMethod
+    public void save(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(call.getString("mime", "application/json"))
+            .putExtra(Intent.EXTRA_TITLE, call.getString("name", "fitweek.json"));
+        startActivityForResult(call, intent, "saved");
+    }
+
+    @ActivityCallback
+    private void saved(PluginCall call, ActivityResult result) {
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (uri == null) {
+            call.resolve(new JSObject().put("saved", false)); // finestra chiusa senza scegliere
+            return;
+        }
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+            out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            call.resolve(new JSObject().put("saved", true));
+        } catch (Exception e) {
+            call.reject("Scrittura del file non riuscita: " + e.getMessage());
+        }
+    }
+}
+JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/FileSavePlugin.java"
+
 cat > "$PKG_DIR/MainActivity.java" <<JAVA
 package ${APP_ID};
 
@@ -909,6 +955,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(HealthConnectPlugin.class);
         registerPlugin(WatchLinkPlugin.class);
+        registerPlugin(FileSavePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

@@ -1,8 +1,8 @@
 // Avvio, routing (hash) e delega degli eventi verso la vista attiva.
 import { net, probeServer, request, serverHealth, workOffline } from "./api.js";
-import { initAppLog, setLogVersion } from "./applog.js";
+import { initAppLog, log, setLogVersion } from "./applog.js";
 import * as cache from "./cache.js";
-import { initToken, isHttpUrl, serverUrl, setServerUrl, setToken, standalone, token, validServerUrl } from "./platform.js";
+import { initToken, isHttpUrl, localOnly, serverUrl, setLocalOnly, setServerUrl, setToken, standalone, token, validServerUrl } from "./platform.js";
 import { app, loadAll, refreshDaily, refreshExtras, refreshState, refreshWorkouts, syncState } from "./store.js";
 import { applyDynamicStyles, fitTabStrips, initModal, markStripEnd, modalOpen, openModal, TAB_ITEMS, TAB_LISTS, tabKey, toast } from "./ui.js";
 import { startLive, stopLive } from "./live.js";
@@ -73,6 +73,7 @@ function showLogin(message = "") {
   $("#login").classList.remove("hidden");
   $("#shell").classList.add("hidden");
   if (standalone) {
+    $("#local-only-offer").classList.remove("hidden");
     $("#server-field").classList.remove("hidden");
     if (!$("#srv").value) $("#srv").value = serverUrl();
   }
@@ -115,7 +116,7 @@ const OFFLINE_OFFER_MS = 2500;
 let started = false;
 async function boot() {
   await initToken();
-  if (standalone && !token()) return showLogin();
+  if (standalone && !token() && !localOnly()) return showLogin();
   // App autonoma con una copia locale: se il server tarda, si propone di lavorare offline invece di aspettare.
   const offer = standalone && cache.get("/api/state")
     ? setTimeout(() => $("#boot-offline")?.classList.remove("hidden"), OFFLINE_OFFER_MS)
@@ -163,7 +164,7 @@ async function boot() {
     flush();
   }
   route();
-  startLive(applyRemote);
+  if (!localOnly()) startLive(applyRemote); // senza server non c'è nessuno da ascoltare
 }
 
 // ---- modifiche arrivate da un altro dispositivo (avvisi in tempo reale, live.js) ---------------------
@@ -244,6 +245,11 @@ document.addEventListener("scroll", (e) => e.target.classList?.contains("scrolls
 document.addEventListener("click", async (e) => {
   if (e.target.closest("#modal")) return; // gestiti dalla modale stessa
   if (e.target.closest("#work-offline")) return workOffline();
+  if (e.target.closest("#local-only")) {
+    setLocalOnly(true);
+    log("info", "app", "Uso senza server scelto all'accesso");
+    return boot();
+  }
   const nav = e.target.closest("[data-view]");
   if (nav) {
     e.preventDefault();

@@ -9,7 +9,7 @@
 // L'installazione resta sempre confermata dall'utente nella finestra di Android.
 import { request } from "./api.js";
 import { log } from "./applog.js";
-import { apiUrl, token } from "./platform.js";
+import { apiUrl, localOnly, token } from "./platform.js";
 
 const cap = () => globalThis.Capacitor;
 const AppPlugin = () => cap()?.Plugins?.App || null;
@@ -95,7 +95,7 @@ export async function installReady() {
 /** Chiede al server se c'è un APK più recente di quello installato. Senza rete o senza sessione non cambia nulla.
  *  @param force false = al massimo una volta l'ora  @returns l'aggiornamento disponibile o null */
 export async function checkForUpdate({ force = true } = {}) {
-  if (!cap()?.isNativePlatform?.() || !AppPlugin()?.getInfo) return null;
+  if (!cap()?.isNativePlatform?.() || !AppPlugin()?.getInfo || localOnly()) return null; // l'APK arriva dal server
   if (!force && Date.now() - updateStatus.checkedAt < RECHECK_MS) return updateStatus.available;
   try {
     const [installed, info] = await Promise.all([AppPlugin().getInfo(), request("/api/v1/app/android", { fresh: true })]);

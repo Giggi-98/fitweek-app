@@ -6,6 +6,14 @@ let pending = null; // l'ultimo avviso con un'azione, finché l'azione vale: { m
 
 /** Avviso in basso. C'è un solo riquadro: un avviso senza azione che arriva mentre un "Annulla" è ancora
  *  valido non lo porta via (FW-UX-001): mostra il proprio testo e, sotto, quello dell'azione con il suo pulsante. */
+/** Salva un testo in un file: nell'app Android con la finestra "Salva" di Android (plugin FileSave), altrove come
+ *  download. @returns false se l'utente chiude la finestra senza scegliere */
+export async function saveFile(name, text, type) {
+  const native = globalThis.Capacitor?.Plugins?.FileSave;
+  if (!native) return downloadFile(name, text, type), true;
+  return (await native.save({ name, text, mime: type })).saved;
+}
+
 /** Scarica un testo come file (webapp; nella WebView dell'app Android un download da Blob non funziona). */
 export function downloadFile(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));

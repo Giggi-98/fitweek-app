@@ -3,7 +3,7 @@ import { request, serverHealth } from "../api.js";
 import { appVersion, diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, copyText, downloadFile, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
+import { choices, copyText, openModal, panel, removalToast, saveFile, tabpanel, tabs, toast } from "../ui.js";
 import { historyCsv } from "../historycsv.js";
 import { EMPTY_PROGRAM, activateProgram, dropProgram, duplicateProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
@@ -16,7 +16,7 @@ import { prefs, setPrefs } from "../workout/timer.js";
 import { STEPS, defaultStep, fmtW, fromUnit, massUnit, stepOfUnit } from "../units.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
-import { serverUrl, standalone } from "../platform.js";
+import { localOnly, serverUrl, standalone } from "../platform.js";
 import { canReadHealth, connectHealth, healthStatus, importHealth, openHealthSettings, refreshHealthStatus } from "../watch.js";
 
 export const THEME_KEY = "fitweek.theme.v1";
@@ -193,6 +193,10 @@ export function applyTheme(theme = storage.get(THEME_KEY, "auto")) {
   else document.documentElement.dataset.theme = theme;
 }
 
+/** Storico in CSV e ripristino da file: nella webapp e nell'app senza server. */
+const fileTools = () =>
+  `<p class="subtle">Storico degli allenamenti, una riga per serie, da aprire in un foglio di calcolo. Non è un backup: non si può ripristinare.</p><button type="button" class="btn" data-history-csv>${icon("download", "sm")}Storico in CSV</button><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`;
+
 const sess = { items: null };
 async function loadSessions() {
   sess.items = (await request("/api/v1/sessions")).items;
@@ -317,13 +321,13 @@ const LOG_ICON = { error: "x", warn: "triangle-alert", info: "info" };
 function appLogPanel() {
   const items = logEntries().slice(-LOG_SHOWN).reverse();
   const time = (iso) => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const rows = items.map((e) => `<div class="summary-row${e.level === "info" ? "" : ` is-${e.level}`}"><i>${icon(LOG_ICON[e.level], "sm")}</i><div><strong>${esc(e.message)}${e.count > 1 ? ` <span class="pill">×${e.count}</span>` : ""}</strong><small>${esc(time(e.at))} · ${esc(e.source)}${e.sent ? "" : " · da inviare"}</small></div></div>`).join("");
+  const rows = items.map((e) => `<div class="summary-row${e.level === "info" ? "" : ` is-${e.level}`}"><i>${icon(LOG_ICON[e.level], "sm")}</i><div><strong>${esc(e.message)}${e.count > 1 ? ` <span class="pill">×${e.count}</span>` : ""}</strong><small>${esc(time(e.at))} · ${esc(e.source)}${e.sent || localOnly() ? "" : " · da inviare"}</small></div></div>`).join("");
   const unsent = unsentCount();
   return panel(
     `${icon("list-checks")}Diario dell'app`,
-    `<p class="subtle">Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va. Niente password né dati dei tuoi allenamenti.</p>
+    `<p class="subtle">${localOnly() ? "Errori ed eventi di questo telefono, per capire cosa non va: senza server restano qui." : "Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va."} Niente password né dati dei tuoi allenamenti.</p>
     ${rows ? `<div class="summary-list app-log">${rows}</div>` : '<p class="subtle">Ancora nulla.</p>'}
-    <div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>
+    ${localOnly() ? "" : `<div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>`}
     <div class="field-row"><p class="subtle">Per chiedere aiuto: versioni, stato dei dati e ultimi eventi, senza password né allenamenti.</p><button type="button" class="btn ghost" data-applog-copy>Copia diagnostica</button></div>`,
   );
 }
@@ -354,12 +358,14 @@ export function render() {
   const data = () =>
     `<div class="grid3 even">${panel(
       `${icon("download")}Backup`,
-      standalone
+      localOnly()
+        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}`
+        : standalone
         ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p>`
-        : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a><p class="subtle">Storico degli allenamenti, una riga per serie, da aprire in un foglio di calcolo. Non è un backup: non si può ripristinare.</p><button type="button" class="btn" data-history-csv>${icon("download", "sm")}Storico in CSV</button><hr class="separator"><div class="field"><label for="import-file">Ripristina da file</label><input id="import-file" type="file" accept="application/json,.json"></div><button class="btn danger" data-import-backup>Ripristina (sostituisce i dati attuali)</button>`,
-    )}${notSentPanel()}${sessionPanel()}${appLogPanel()}${panel(
+        : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a>${fileTools()}`,
+    )}${notSentPanel()}${localOnly() ? "" : sessionPanel()}${appLogPanel()}${panel(
       `${icon("info")}Privacy e informazioni`,
-      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div><strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker, più una copia su questo dispositivo che l'uscita cancella.</small></div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div><div class="summary-row"><i>${icon("wifi-off", "sm")}</i><div><strong>Nessun servizio di terzi</strong><small>Niente pubblicità né analisi d'uso; il diario dell'app va solo al tuo server. Orologio e Health Connect solo se li accendi.</small></div></div><div class="summary-row"><i>${icon("smartphone", "sm")}</i><div><strong>FitWeek ${esc(appVersion())}</strong><small>Carattere Inter (<a href="/static/fonts/LICENSE-Inter.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>), icone Lucide (<a href="/static/js/LICENSE-lucide.txt" target="_blank" rel="noopener">ISC</a>).</small></div></div></div>`,
+      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div>${localOnly() ? "<strong>Dati solo su questo telefono</strong><small>Database SQLite dell'app: nessun server, nessuna copia altrove finché non esporti un backup.</small>" : "<strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker, più una copia su questo dispositivo che l'uscita cancella.</small>"}</div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div><div class="summary-row"><i>${icon("wifi-off", "sm")}</i><div><strong>Nessun servizio di terzi</strong><small>Niente pubblicità né analisi d'uso; il diario dell'app va solo al tuo server. Orologio e Health Connect solo se li accendi.</small></div></div><div class="summary-row"><i>${icon("smartphone", "sm")}</i><div><strong>FitWeek ${esc(appVersion())}</strong><small>Carattere Inter (<a href="/static/fonts/LICENSE-Inter.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>), icone Lucide (<a href="/static/js/LICENSE-lucide.txt" target="_blank" rel="noopener">ISC</a>).</small></div></div></div>`,
     )}</div>`;
   const body = ui.tab === "reminders" ? remindersPanel() : ui.tab === "app" ? (canReadHealth() ? `<div class="stack">${androidPanel()}${watchPanel()}</div>` : androidPanel()) : ui.tab === "data" ? data() : general();
   return `${tabs([["general", "Generale", "user"], ["reminders", "Promemoria", "bell"], ["app", "App Android", "smartphone"], ["data", "Dati e accesso", "download"]], ui.tab, "Impostazioni", "tab", "settings-panel")}${tabpanel("settings-panel", "Impostazioni", ui.tab, body)}`;
@@ -381,7 +387,14 @@ export async function onClick(t) {
   if (t.matches("[data-program-import]")) return openImport(), false;
   if (t.matches("[data-history-csv]")) {
     const all = await request("/api/v1/workout-sessions?status=done&limit=500").catch(() => ({ items: app.sessions }));
-    downloadFile(`fitweek-storico-${isoDate()}.csv`, historyCsv(app.state, all.items), "text/csv");
+    await saveFile(`fitweek-storico-${isoDate()}.csv`, historyCsv(app.state, all.items), "text/csv");
+    return false;
+  }
+  if (t.matches("[data-local-backup]")) {
+    const file = await request("/api/backup");
+    const saved = await saveFile(`fitweek-backup-${isoDate().replaceAll("-", "")}.json`, JSON.stringify(file), "application/json").catch((e) => toast(e.message, { timeout: 7000 }));
+    const n = file.workout_sessions.length;
+    if (saved) toast(`Backup esportato: ${n} ${n === 1 ? "seduta" : "sedute"}`);
     return false;
   }
   if (t.matches("[data-program-duplicate]")) {
@@ -505,7 +518,7 @@ export async function onClick(t) {
       return toast("File non leggibile"), false;
     }
     if (!isBackup(obj)) return toast("Non è un backup FitWeek"), false;
-    if (!confirm(restoreConfirmText(obj))) return false;
+    if (!confirm(restoreConfirmText(obj, { local: localOnly() }))) return false;
     try {
       const out = await request("/api/v1/restore", { method: "POST", body: obj });
       await loadAll();

@@ -35,6 +35,14 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const state = async () => (await api('/api/state')).data;
   const saved = () => page.waitForSelector('#sync[data-state=ok]');
   // Lo stato sul server dopo un salvataggio partito da poco: l'indicatore può essere ancora "ok" da prima.
+  const stateWhen = async (ok) => {
+    for (let i = 0; i < 25; i++) {
+      const s = await state();
+      if (ok(s)) return s;
+      await page.waitForTimeout(200);
+    }
+    return state();
+  };
   // "Inizia" su una giornata già registrata oggi chiede prima se correggerla (D-092): qui si vuole una seduta nuova
   const startNew = async () => {
     await page.click('[data-start]');
@@ -87,7 +95,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await page.click('[data-edit-program]');
   await page.click('[data-move-ex=a2][data-dir="-1"]');
   await saved();
-  check('riordino: face pull al primo posto', (await state()).routines.A[0].id === 'a2');
+  check('riordino: face pull al primo posto', (await stateWhen((s) => s.routines.A[0].id === 'a2')).routines.A[0].id === 'a2');
   await page.click('[data-edit-ex=a3]');
   await page.click('#modal [data-m=replace]');
   await page.fill('#xp-name', 'Alzate laterali');

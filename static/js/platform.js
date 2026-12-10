@@ -19,6 +19,10 @@ const SIGNED_OUT_COOKIE = "fitweek.signedOut.v1=1"; // lo stesso marcatore sul c
 const PROBE_KEY = "fitweek.probe.v1";
 
 export const standalone = Boolean(config);
+// Uso senza server (D-100): scelto all'accesso, i dati restano solo sul telefono.
+const LOCAL_ONLY_KEY = "fitweek.localOnly.v1";
+export const localOnly = () => standalone && storage.get(LOCAL_ONLY_KEY) === "1";
+export const setLocalOnly = (on) => (on ? storage.set(LOCAL_ONLY_KEY, "1") : storage.remove(LOCAL_ONLY_KEY));
 const clean = (url) => String(url || "").trim().replace(/\/+$/, "");
 const secureStore = () => globalThis.Capacitor?.Plugins?.SecureToken || null;
 

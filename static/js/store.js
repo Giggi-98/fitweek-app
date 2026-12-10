@@ -4,7 +4,7 @@ import { clearAppLog, log } from "./applog.js";
 import { refreshArchive, saveWindow, SESSIONS_LIMIT, withArchive } from "./archive.js";
 import * as cache from "./cache.js";
 import { activeReminder, dayPlan } from "./constants.js";
-import { standalone } from "./platform.js";
+import { localOnly, standalone } from "./platform.js";
 import { mondayOf } from "./stats.js";
 import { applyWrite, normalizeDb, readLocal, withPending } from "./local.js";
 import { localAgenda, localToday, mergeState } from "./sync.js";
@@ -124,7 +124,7 @@ const copySize = (db) => Object.entries(normalizeDb(db)).filter(([, rows]) => Ar
 async function pullMirror() {
   confirmed = await request(MIRROR_PATH);
   mirror = null;
-  if (net.offlineSince == null) log("info", "local", "Copia dei dati sul telefono aggiornata dal server", copySize(confirmed)); // offline è la stessa copia
+  if (net.offlineSince == null && !localOnly()) log("info", "local", "Copia dei dati sul telefono aggiornata dal server", copySize(confirmed)); // offline è la stessa copia
 }
 if (standalone) {
   net.localRead = (path) => {
@@ -136,7 +136,7 @@ if (standalone) {
       return undefined;
     }
   };
-  log("info", "local", confirmed ? "Avvio con la copia dei dati sul telefono" : "Avvio senza copia dei dati sul telefono", confirmed ? copySize(confirmed) : "");
+  if (!localOnly()) log("info", "local", confirmed ? "Avvio con la copia dei dati sul telefono" : "Avvio senza copia dei dati sul telefono", confirmed ? copySize(confirmed) : "");
 }
 
 // ---- caricamento ------------------------------------------------------------------------------
@@ -189,7 +189,7 @@ export async function refreshWorkouts() {
 /** Ultime sedute più quelle dell'archivio del telefono (D-097). Con la risposta fresca del server l'archivio si
  *  aggiorna; lo storico completo si riscarica in secondo piano, al massimo una volta al giorno. */
 async function history(window) {
-  if (net.offlineSince == null) {
+  if (net.offlineSince == null && !localOnly()) { // senza server le sedute sono già tutte sul telefono
     await saveWindow(window);
     refreshArchive(window, (offset, limit) => request(`/api/v1/workout-sessions?limit=${limit}&offset=${offset}`).then((r) => r.items))
       .then((n) => n != null && withArchive(window).then((all) => app.sessions[0] === window[0] && (app.sessions = all)));

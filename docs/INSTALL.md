@@ -60,6 +60,12 @@ scripts/build-apk.sh http://INDIRIZZO:8088 next
 `scripts/deploy.sh` fa gli stessi passi con test e controlli, ma è scritto per l'istanza dell'autore (indirizzo e
 porta in `docs/DEPLOYMENT.md`): leggilo prima di usarlo.
 
+## Senza server
+
+Dalla 1.28.0 l'app si può usare anche senza installare il server: nella schermata d'accesso "Usa senza server". I dati
+stanno solo sul telefono (D-100): esporta un backup da Impostazioni → Dati e accesso → Esporta backup e tienilo
+altrove. Il collegamento successivo a un server non c'è ancora.
+
 ## Backup e dati
 
 - Copia coerente: `scripts/backup.sh [etichetta]`; ripristino: `scripts/restore.sh <file.sqlite>`.

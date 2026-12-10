@@ -14,6 +14,9 @@ const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS session (id TEXT PRIMARY KEY, date TEXT NOT NULL, created_at TEXT, json TEXT NOT NULL);
    CREATE INDEX IF NOT EXISTS idx_session_date ON session(date);
    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);`,
+  // 2: i dati dell'uso senza server (D-100), separati dalla copia dello storico del server qui sopra
+  `CREATE TABLE IF NOT EXISTS local_doc (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS local_session (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);`,
 ];
 
 // ---- regole pure --------------------------------------------------------------------------------
@@ -82,10 +85,8 @@ async function tx(db, fn) {
   }
 }
 
-/** Esegue fn(db) in coda alle altre; senza plugin o con un errore restituisce `fallback` e lo annota nel diario. */
-function withDb(what, fn, fallback) {
-  const plugin = sql();
-  if (!plugin) return Promise.resolve(fallback);
+/** Esegue fn(db) in coda alle altre; l'errore è annotato nel diario e poi rilanciato. */
+function queued(what, plugin, fn) {
   const job = chain.then(async () => {
     opening ||= open(plugin).catch((e) => ((opening = null), Promise.reject(e)));
     return fn(await opening);
@@ -93,8 +94,14 @@ function withDb(what, fn, fallback) {
   chain = job.catch(() => {});
   return job.catch((e) => {
     log("error", "archive", `${what}: ${e.message || e}`);
-    return fallback;
+    throw e;
   });
+}
+
+/** Come `queued`, ma senza plugin o con un errore restituisce `fallback`: l'archivio è solo una copia del server. */
+function withDb(what, fn, fallback) {
+  const plugin = sql();
+  return plugin ? queued(what, plugin, fn).catch(() => fallback) : Promise.resolve(fallback);
 }
 
 async function insertAll(db, items) {
@@ -148,3 +155,45 @@ export const clearArchive = () =>
     await run(db, "DELETE FROM session", []);
     await run(db, "DELETE FROM meta", []);
   }), null);
+
+// ---- uso senza server (D-100) ---------------------------------------------------------------------
+// Qui i dati non sono una copia: sono gli unici. Un salvataggio fallito è quindi un errore che arriva all'app (la
+// scrittura resta nella coda e viene ritentata), mai un valore di ripiego. Senza il plugin (pagine aperte nel browser
+// per le prove) i dati stanno in localStorage.
+const LOCAL_KEY = "fitweek.localdb.v1";
+const query = async (db, statement) => (await db.query({ database: DB, statement, values: [] })).values || [];
+
+/** I dati dell'uso senza server, o null se non ce ne sono ancora. */
+export function loadLocal() {
+  const plugin = sql();
+  if (!plugin) {
+    const raw = globalThis.localStorage?.getItem(LOCAL_KEY);
+    return Promise.resolve(raw ? JSON.parse(raw) : null);
+  }
+  return queued("Lettura dei dati del telefono", plugin, async (db) => {
+    const docs = Object.fromEntries((await query(db, "SELECT key, json FROM local_doc")).map((r) => [r.key, JSON.parse(r.json)]));
+    if (!docs.state) return null;
+    const sessions = (await query(db, "SELECT json FROM local_session")).map((r) => JSON.parse(r.json));
+    log("info", "archive", `Dati del telefono aperti: ${sessions.length} sedute`);
+    return { version: docs.state.version, state: docs.state.data, daily: docs.daily || {}, sessions };
+  });
+}
+
+/** Salva ciò che una richiesta ha cambiato: `saved` = {state, daily, sessions: [id] | "all"}, in una transazione. */
+export function saveLocal(local, saved) {
+  const plugin = sql();
+  if (!plugin) {
+    globalThis.localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+    return Promise.resolve();
+  }
+  return queued("Salvataggio dei dati del telefono", plugin, (db) => tx(db, async () => {
+    const doc = (key, value) => run(db, "INSERT OR REPLACE INTO local_doc (key, json) VALUES (?, ?)", [key, JSON.stringify(value)]);
+    if (saved.state) await doc("state", { version: local.version, data: local.state });
+    if (saved.daily) await doc("daily", local.daily);
+    if (saved.sessions === "all") await run(db, "DELETE FROM local_session", []);
+    const ids = saved.sessions === "all" ? local.sessions.map((s) => s.id) : saved.sessions || [];
+    for (const s of local.sessions.filter((x) => ids.includes(x.id))) {
+      await run(db, "INSERT OR REPLACE INTO local_session (id, date, json) VALUES (?, ?, ?)", [s.id, s.date, JSON.stringify(s)]);
+    }
+  }));
+}

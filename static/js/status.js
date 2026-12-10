@@ -4,7 +4,7 @@
 import { net } from "./api.js";
 import { icon } from "./icons.js";
 import { live } from "./live.js";
-import { standalone } from "./platform.js";
+import { localOnly, standalone } from "./platform.js";
 import { syncState, unsentStateCount } from "./store.js";
 import { openModal } from "./ui.js";
 import { esc } from "./util.js";
@@ -39,12 +39,13 @@ function body() {
   const offline = net.offlineSince != null;
   const noNetwork = !offline && navigator.onLine === false; // webapp: il dispositivo sa di non avere rete
   const rows = [
-    offline ? row("wifi-off", "Server non raggiungibile", `Lavori sui dati delle ${clock(net.offlineSince)}: tutto quello che registri resta sul dispositivo e parte da solo.`)
+    localOnly() ? row("smartphone", "Senza server", "I dati sono solo su questo telefono: esporta un backup da Impostazioni → Dati e accesso.")
+      : offline ? row("wifi-off", "Server non raggiungibile", `Lavori sui dati delle ${clock(net.offlineSince)}: tutto quello che registri resta sul dispositivo e parte da solo.`)
       : noNetwork ? row("wifi-off", "Senza rete", "Quello che registri resta sul dispositivo e parte appena torna la rete.")
       : live.connected ? row("circle-check", "Collegato al server", "Le modifiche fatte su altri dispositivi arrivano subito.")
       : row("info", "Collegamento in tempo reale non attivo", "Le modifiche fatte qui partono appena il server risponde; quelle fatte altrove arrivano quando torni sull'app."),
     waiting ? row("hourglass", `${waiting} ${waiting === 1 ? "modifica" : "modifiche"} ancora sul dispositivo`, [pendingSummary(paths), unsentStateCount() ? "profilo, spesa o pesate" : ""].filter(Boolean).join(" · "))
-      : row("check", "Tutto salvato sul server", ""),
+      : row("check", localOnly() ? "Tutto salvato sul telefono" : "Tutto salvato sul server", ""),
     refused ? row("triangle-alert", `${refused} ${refused === 1 ? "modifica rifiutata" : "modifiche rifiutate"}`, "Il server non le ha accettate: le trovi in Impostazioni → Dati e accesso, dove puoi riprovarle o scartarle.") : "",
     standalone && healthStatus.last ? row("watch", "Health Connect", `Ultima lettura: ${clock(healthStatus.last)}`) : "",
     canUseWatch() ? row("activity", "App sull'orologio", wearLink.lastAt ? `Ultimo messaggio: ${clock(wearLink.lastAt)}` : "Nessun messaggio da quando l'app è aperta") : "",

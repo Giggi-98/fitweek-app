@@ -23,11 +23,19 @@ dal disco del server: `OFFSITE_DEST=/percorso scripts/backup-offsite.sh` (cifrat
 4. Sul telefono vecchio esci (Impostazioni → Dati e accesso → Esci): la sessione viene revocata e i dati del
    dispositivo vengono eliminati.
 
+### Senza server (dalla 1.28.0)
+
+I dati sono solo sul telefono (D-100). Sul vecchio: Impostazioni → Dati e accesso → Esporta backup, e salva il file
+dove il nuovo telefono lo raggiunge (cloud, computer). Sul nuovo: installa l'app, "Usa senza server", poi Impostazioni
+→ Dati e accesso → Ripristina da file. Senza un backup esportato, perdere o azzerare il telefono vuol dire perdere i
+dati.
+
 ## Ripristinare un backup
 
 Webapp: Impostazioni → Dati e accesso → scegli il file e conferma. Prima della conferma l'app dice cosa viene
 sostituito e cosa resta: un backup sostituisce solo le parti che contiene (matrice in `docs/API.md`, "API 1.10.5").
-Un file non valido viene rifiutato senza cambiare nulla. Dall'app Android il ripristino non c'è: si fa dal browser.
+Un file non valido viene rifiutato senza cambiare nulla. Dall'app Android collegata a un server il ripristino non c'è:
+si fa dal browser. Nell'app senza server sì, dallo stesso punto, ma senza una copia automatica dei dati attuali.
 
 Dal server (amministratore): `scripts/restore.sh` con un file di `/opt/backups/fitweek/`.
 

@@ -61,7 +61,7 @@ test("archivio: storico completo una volta al giorno, poi la finestra unita alle
   const merged = await a.withArchive(window);
   assert.deepEqual(merged.map((s) => s.id), all.map((s) => s.id));
   const versions = a.fake.raw("fitweek").prepare("SELECT version FROM schema_version").all().map((r) => r.version);
-  assert.deepEqual(versions, [1]);
+  assert.deepEqual(versions, [1, 2]);
 });
 
 test("archivio: una seduta eliminata sul server dentro la finestra sparisce, le vecchie restano", async () => {

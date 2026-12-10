@@ -27,14 +27,16 @@ export function restorePlan(obj) {
 
 const list = (keys) => keys.map((k) => `• ${DOMAIN_LABELS[k] || k}`).join("\n");
 
-/** Testo della conferma prima del ripristino. */
-export function restoreConfirmText(obj) {
+/** Testo della conferma prima del ripristino. @param local senza server (D-100): nessuno ne salva una copia */
+export function restoreConfirmText(obj, { local = false } = {}) {
   const { replaced, kept } = restorePlan(obj);
   return `Il ripristino SOSTITUISCE con il contenuto del backup:\n${list(replaced)}\n\n`
     + (kept.length
       ? `RESTANO come sono ora, perché questo backup non li contiene:\n${list(kept)}\n\n`
       : "")
-    + "Prima di procedere il server salva una copia di tutti i dati attuali. Continuare?";
+    + (local
+      ? "Senza server non resta nessuna copia dei dati attuali: se ti servono, esporta prima un backup. Continuare?"
+      : "Prima di procedere il server salva una copia di tutti i dati attuali. Continuare?");
 }
 
 /** Messaggio dopo il ripristino, dalla risposta del server. */

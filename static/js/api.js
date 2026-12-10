@@ -2,7 +2,8 @@
 // Nell'app autonoma: indirizzo del server configurabile, token al posto del cookie, e le letture che
 // non raggiungono il server rispondono con l'ultima copia locale (segnalando che si è offline).
 import * as cache from "./cache.js";
-import { apiUrl, setToken, standalone, token } from "./platform.js";
+import { localRequest } from "./localdb.js";
+import { apiUrl, localOnly, setToken, standalone, token } from "./platform.js";
 
 export class ApiError extends Error {
   constructor(message, status, field) {
@@ -59,7 +60,7 @@ export function workOffline() {
 /** Versione del server (`/api/health`, senza accesso), letta senza passare dalla copia locale: è un dato del
  *  momento, non dell'utente, e dopo l'uscita sul telefono non deve restare nulla (standalone e2e). */
 export const serverHealth = () =>
-  timedFetch(apiUrl("/api/health"), {}, PROBE_TIMEOUT_MS).then((res) => (res.ok ? res.json() : Promise.reject(new ApiError("Server non disponibile", res.status))));
+  localOnly() ? Promise.reject(new ApiError("Senza server", 0)) : timedFetch(apiUrl("/api/health"), {}, PROBE_TIMEOUT_MS).then((res) => (res.ok ? res.json() : Promise.reject(new ApiError("Server non disponibile", res.status))));
 
 let lastProbe = 0;
 /** Da offline, controlla (non più di una volta ogni 10 s) se il server è tornato raggiungibile. */
@@ -71,10 +72,19 @@ export function probeServer() {
     .catch(() => {});
 }
 
+/** Uso senza server (D-100): risponde il telefono, con gli stessi errori di una risposta del server. */
+async function answeredLocally(path, method, body, editedAt) {
+  const res = await localRequest(path, { method, body, editedAt });
+  if (res.status === 200) return res.data;
+  net.onFail(method, path, res.status, res.data.detail);
+  throw new ApiError(res.data.detail, res.status);
+}
+
 /** @param fresh true = mai dalla copia locale (serve il dato vero del server, es. prima di una fusione)
  *  @param timeout tempo massimo in ms (solo app autonoma)
  *  @param editedAt orario ISO della modifica: il server non la applica sopra un dato modificato più di recente */
 export async function request(path, { method = "GET", body, fresh = false, timeout, editedAt } = {}) {
+  if (localOnly()) return answeredLocally(path, method, body, editedAt);
   const headers = body === undefined ? {} : { "Content-Type": "application/json" };
   if (method !== "GET") headers["X-Client-Id"] = clientId;
   if (editedAt) headers["X-Edited-At"] = editedAt; // scrittura in coda: quando è stata fatta, non quando arriva
