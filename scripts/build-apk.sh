@@ -7,6 +7,8 @@
 #                                                             → mobile/dist/fitweek.apk
 # Output servito dalla webapp in Impostazioni (con il relativo file .json): compilare in mobile/dist PUBBLICA l'APK.
 # APK_OUT=cartella scrive altrove, per verificare una build senza pubblicarla.
+# TEST_APP_ID=app.fitweek.test (con APK_OUT, mai in mobile/dist): APK di prova con un altro id, che si installa accanto
+#   all'app vera senza toccarne i dati e non riceve né propone aggiornamenti (docs/COMPATIBILITY.md).
 # La chiave di firma vive in /opt/fitweek-secrets (fuori dal repository): NON perderla, altrimenti
 # gli aggiornamenti non si installano sopra la versione già presente sul telefono.
 set -euo pipefail
@@ -18,6 +20,11 @@ APP_VERSION="$(python3 -c 'import re;print(re.search(r"APP_VERSION = \"(.+?)\"",
 SECRETS=/opt/fitweek-secrets
 CACHE="${HOME}/.cache/fitweek-android"
 OUT="${APK_OUT:-$PWD/mobile/dist}"
+TEST_APP_ID="${TEST_APP_ID:-}"
+if [[ -n "$TEST_APP_ID" ]]; then
+  [[ "$TEST_APP_ID" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ && "$TEST_APP_ID" != app.fitweek.personal* ]] || { echo "TEST_APP_ID non valido: $TEST_APP_ID" >&2; exit 2; }
+  [[ -n "${APK_OUT:-}" && "$(realpath -m "$APK_OUT")" != "$(realpath -m mobile/dist)" ]] || { echo "Un APK di prova va in APK_OUT, mai in mobile/dist" >&2; exit 2; }
+fi
 IMAGE=fitweek-android-builder:1
 
 [[ "$APP_URL" =~ ^https?://[A-Za-z0-9.:-]+$ ]] || { echo "URL non valido: $APP_URL" >&2; exit 2; }
@@ -46,10 +53,10 @@ trap '[[ -d "$BUNDLE" ]] && rm -rf -- "$BUNDLE"' EXIT
 
 echo "== Compilo FitWeek $APP_VERSION ($CHANNEL) per $APP_URL"
 docker run --rm \
-  -e APP_URL="$APP_URL" -e APP_VERSION="$APP_VERSION" -e CHANNEL="$CHANNEL" \
+  -e APP_URL="$APP_URL" -e APP_VERSION="$APP_VERSION" -e CHANNEL="$CHANNEL" -e TEST_APP_ID="$TEST_APP_ID" \
   -v "$PWD/mobile":/src:ro -v "$BUNDLE":/bundle:ro -v "$SECRETS":/secrets:ro -v "$OUT":/out \
   -v "$CACHE/gradle":/root/.gradle -v "$CACHE/npm":/root/.npm \
   "$IMAGE" bash /src/build/build-inside.sh
-STEM=fitweek; [[ "$CHANNEL" == next ]] && STEM=fitweek-next
+STEM=fitweek; [[ "$CHANNEL" == next ]] && STEM=fitweek-next; [[ -n "$TEST_APP_ID" ]] && STEM=fitweek-test
 echo "== Pronto: $OUT/$STEM.apk"
 cat "$OUT/$STEM-apk.json"; echo

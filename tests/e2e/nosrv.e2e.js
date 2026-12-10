@@ -81,6 +81,25 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
       /^fitweek-backup-\d{8}\.json$/.test(saved.name) && file.format === 'fitweek-backup-v5' && file.workout_sessions.length === 1 && file.data.routines.A[0].id === 'n-squat', saved.name);
     check('Senza server: niente uscita né elenco dei dispositivi', sessionsPanel === 0);
 
+    // ripristino sul telefono (D-107): un file con una serie impossibile non cambia nulla; quello buono sostituisce e
+    // lascia una copia dei dati di prima, a cui si torna
+    page.on('dialog', (d) => d.accept());
+    const broken = JSON.parse(saved.text);
+    broken.workout_sessions[0].sets[0].reps = 9000;
+    await page.setInputFiles('#import-file', { name: 'rotto.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(broken)) });
+    await page.click('[data-import-backup]');
+    await page.locator('#toast', { hasText: 'File non valido, nulla è cambiato' }).waitFor();
+    const other = { ...file, workout_sessions: [] };
+    await page.setInputFiles('#import-file', { name: 'vuoto.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(other)) });
+    await page.click('[data-import-backup]');
+    await page.locator('#toast', { hasText: 'Backup ripristinato' }).waitFor();
+    const emptied = (await api('/api/v1/workout-sessions?status=done')).items.length;
+    await page.click('[data-tab=data]');
+    await page.click('[data-undo-restore]');
+    await page.locator('#toast', { hasText: 'Rimessi i dati di prima' }).waitFor();
+    const back = (await api('/api/v1/workout-sessions?status=done')).items;
+    check('Ripristino sul telefono: file rotto rifiutato, copia dei dati di prima e ritorno', emptied === 0 && back.length === 1 && back[0].sets[0].kg === 60, `${emptied} → ${back.length}`);
+
     check('Senza server: nessuna richiesta al server', toServer.length === 0, toServer.slice(0, 5).join(', '));
     check('Nessun errore JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {

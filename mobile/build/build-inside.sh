@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Eseguito DENTRO il container builder (vedi scripts/build-apk.sh). Non lanciarlo sull'host.
 # Input:  /src (mobile/ in sola lettura), /bundle (pagine dell'app, solo canale next), /secrets (keystore +
-#         password), env APP_URL, APP_VERSION, CHANNEL (stable|next)
+#         password), env APP_URL, APP_VERSION, CHANNEL (stable|next), TEST_APP_ID (facoltativo: APK di prova)
 # Output: /out/fitweek.apk + fitweek-apk.json  (next: fitweek-next.apk + fitweek-next-apk.json)
 set -euo pipefail
 : "${APP_URL:?}" "${APP_VERSION:?}"
@@ -12,6 +12,11 @@ STEM="fitweek"
 if [[ "$CHANNEL" == next ]]; then
   APP_ID="app.fitweek.personal.next"   # id storico dell'app autonoma: cambiarlo impedirebbe di aggiornarla
   STEM="fitweek-next"
+fi
+if [[ -n "${TEST_APP_ID:-}" ]]; then   # prova accanto all'app vera: altro id, altro nome, nessun aggiornamento
+  APP_ID="$TEST_APP_ID"
+  APP_NAME="FitWeek prova"
+  STEM="fitweek-test"
 fi
 
 rm -rf /work/app && mkdir -p /work/app && cp -r /src/package.json /src/package-lock.json /src/www /work/app/

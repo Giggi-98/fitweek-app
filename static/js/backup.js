@@ -35,7 +35,7 @@ export function restoreConfirmText(obj, { local = false } = {}) {
       ? `RESTANO come sono ora, perché questo backup non li contiene:\n${list(kept)}\n\n`
       : "")
     + (local
-      ? "Senza server non resta nessuna copia dei dati attuali: se ti servono, esporta prima un backup. Continuare?"
+      ? "Prima di procedere il telefono mette da parte una copia dei dati attuali: dopo puoi tornarci da Impostazioni → Dati e accesso. Continuare?"
       : "Prima di procedere il server salva una copia di tutti i dati attuali. Continuare?");
 }
 

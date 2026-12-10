@@ -34,7 +34,7 @@ test("FW-ARCH-001: backup v3 tiene sonno, note e spese; v4 tiene i dati dell'oro
   assert.deepEqual(restorePlan(v5).kept, []);
   assert.doesNotMatch(restoreConfirmText(v5), /RESTANO/);
   assert.match(restoreConfirmText(v5), /salva una copia di tutti i dati attuali/);
-  assert.match(restoreConfirmText(v5, { local: true }), /non resta nessuna copia.*esporta prima un backup/);
+  assert.match(restoreConfirmText(v5, { local: true }), /il telefono mette da parte una copia dei dati attuali/);
   assert.equal(isBackup(v5), true);
 });
 

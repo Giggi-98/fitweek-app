@@ -73,3 +73,34 @@ export function invalidWrite(method, path, body) {
   if (p === "/api/v1/workout-sessions" && method === "POST") return fields(body, CREATE, ["id", "routine", "week", "date"]);
   return null;
 }
+
+const SESSION = {
+  id: CREATE.id, routine: CREATE.routine, week: CREATE.week, date: isDate, status: (v) => STATUSES.includes(v),
+  ended_at: PATCH.ended_at, duration_min: PATCH.duration_min, cardio_min: PATCH.cardio_min, notes: opt(text(5000)),
+};
+const SET_KEYS = Object.keys(SET);
+
+/** Un backup prima di sostituire i dati del telefono (D-107): ogni seduta e ogni serie con le regole delle scritture,
+ *  più le chiavi che il DB del server non accetterebbe due volte. @returns null se va bene, altrimenti dove e perché */
+export function invalidBackup(obj) {
+  const seen = new Set();
+  for (const [i, s] of (obj.workout_sessions || []).entries()) {
+    const where = `seduta ${i + 1}${typeof s?.id === "string" ? ` (${s.id})` : ""}`;
+    const picked = s && typeof s === "object" ? Object.fromEntries(Object.keys(SESSION).filter((k) => s[k] !== undefined).map((k) => [k, s[k]])) : s;
+    const bad = fields(picked, SESSION, ["id", "routine", "week", "date", "status"]);
+    if (bad) return `${where}: ${bad}`;
+    if (seen.has(s.id)) return `${where}: seduta presente due volte`;
+    seen.add(s.id);
+    if (!Array.isArray(s.sets)) return `${where}: serie mancanti`;
+    const slots = new Set();
+    for (const x of s.sets) {
+      const slot = `${x?.exercise_id}/${x?.set_index}`;
+      const body = Object.fromEntries(SET_KEYS.filter((k) => x?.[k] !== undefined).map((k) => [k, x[k]]));
+      const wrong = invalidWrite("PUT", `/api/v1/workout-sessions/${s.id}/sets/${encodeURIComponent(x?.exercise_id ?? "")}/${x?.set_index}`, body);
+      if (wrong) return `${where}, serie ${slot}: ${wrong}`;
+      if (slots.has(slot)) return `${where}, serie ${slot}: presente due volte`;
+      slots.add(slot);
+    }
+  }
+  return null;
+}

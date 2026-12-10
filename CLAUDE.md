@@ -69,6 +69,9 @@ static/js/local.js   l'API sul telefono: scritture e letture riprodotte sulla co
 static/js/health.js  dati dall'orologio: regole pure (notti, passi, battito per seduta, cosa inviare); static/js/watch.js importazione da Health Connect; static/js/wear.js collegamento con l'app sull'orologio
 static/js/archive.js archivio SQLite del telefono (F2, D-096/D-097): storico completo delle sedute oltre le 200 della copia locale; dati dell'uso senza server (`loadLocal`/`saveLocal`, D-100); migrazioni in `MIGRATIONS`
 static/js/localserver.js + localdb.js  uso senza server (D-100): l'API risposta dal telefono con le forme del server; con `localOnly()` `request()` non usa la rete. Chi cambia una regola del server (`/today`, sedute, serie, stato) la cambia anche qui
+static/js/pairing.js collegamento a un server (D-105/D-106): regole pure e procedura; views/serverlink.js interfaccia provvisoria
+static/js/restorelocal.js  ripristino sul telefono senza server: validazione (`invalidBackup`), copia di prima, verifica, ritorno (D-107)
+static/js/wizard.js  bozza del primo avvio guidato, senza schermate (D-104)
 static/js/units.js   kg/lb: i dati restano in kg, le libbre solo per mostrare e scrivere (`typedKg` non riscrive un valore confermato, D-094)
 static/js/stats.js   calcoli puri (medie, record, costanza, tacche); static/js/chart.js grafico a linea SVG
 static/js/timeline.js  linea del tempo di Oggi: calcoli puri + puntatore live
@@ -84,7 +87,7 @@ mobile/              progetto Capacitor: package.json (versioni esatte), www/off
 static/js/native.js  integrazione Android (no-op nel browser); static/js/schedule.js calcolo notifiche
 static/js/update.js  aggiornamento dell'app Android: versione installata contro APK sul server, avvio dell'installazione
 resources/           scheda-originale.pdf
-docs/                documentazione (inclusi SECURITY.md, ANDROID_CHECKLIST.md e, per chi installa e usa l'app, INSTALL.md, PRIVACY.md, RECOVERY.md: da aggiornare con ogni flusso di dati nuovo)
+docs/                documentazione (inclusi COMPATIBILITY.md, versioni e matrice app/server, SECURITY.md, ANDROID_CHECKLIST.md e, per chi installa e usa l'app, INSTALL.md, PRIVACY.md, RECOVERY.md: da aggiornare con ogni flusso di dati nuovo)
 ```
 
 Design system v3 "sportivo premium, a schede": `docs/DESIGN_SYSTEM.md` (token, icone Lucide in `static/js/icons.js`, movimento in `static/js/motion.js`, grafici secondo la skill dataviz). **Orari sempre a 24 ore**: niente `type="time"`/`type="date"` nativi per i dati frequenti.
@@ -103,6 +106,7 @@ scripts/e2e.sh
 # APK Android (dopo ogni cambio di versione in app/__init__.py o di mobile/)
 scripts/build-apk.sh [URL_SERVER] [next|stable]   # predefinito: next, l'unico distribuito; in mobile/dist = PUBBLICATO
 APK_OUT=/cartella scripts/build-apk.sh           # build di verifica, non pubblicata
+TEST_APP_ID=app.fitweek.test APK_OUT=/cartella scripts/build-apk.sh URL next   # APK di prova accanto all'app vera (D-107)
 
 # Backup coerente del DB live → /opt/backups/fitweek/
 scripts/backup.sh <etichetta>

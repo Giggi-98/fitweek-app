@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { fakeBrowser } from "./helpers.mjs";
 
 const store = fakeBrowser();
-const { categoriesOf, changesSince, linkStatus, pair, programsOf, refusalOf, savedLink, sentOf } = await import("../../static/js/pairing.js");
+const { categoriesOf, changesSince, linkStatus, pair, pairingError, programsOf, refusalOf, savedLink, sentOf } = await import("../../static/js/pairing.js");
 
 const session = (id, rev = 1, at = "2026-12-01T19:00:00.000Z") => ({ id, rev, updated_at: at, sets: [{ set_id: `${id}-1` }] });
 const backupOf = (sessions, state = { routines: { A: [{ id: "a1" }] }, weights: [] }) => ({ format: "fitweek-backup-v5", data: state, workout_sessions: sessions, sleep_logs: [] });
@@ -128,4 +128,9 @@ test("server con dati: si collega solo scegliendo di unire, con i programmi del 
 
 test("programmi del telefono: quello in uso solo se ha esercizi", () => {
   assert.deepEqual(programsOf({ routines: { A: [] }, programs: [] }, "2026-12-10"), []);
+});
+
+test("un server di prima della 1.30.0 (senza /sync/info) si riconosce", () => {
+  assert.match(pairingError({ status: 404, message: "Not Found" }, "/api/v1/sync/info"), /precedente alla 1\.30\.0/);
+  assert.equal(pairingError({ status: 0, message: "Server non raggiungibile" }, "/api/v1/sync/info"), "Server non raggiungibile");
 });

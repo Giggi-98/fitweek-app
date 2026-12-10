@@ -33,6 +33,10 @@ export function refusalOf(info, merge = false) {
   return null;
 }
 
+/** Messaggio per un errore durante il collegamento: un server senza /sync/info è di prima della 1.30.0. */
+export const pairingError = (e, path) =>
+  e.status === 404 && path === "/api/v1/sync/info" ? "Il server è di una versione precedente alla 1.30.0: aggiornalo prima di collegare il telefono." : e.message;
+
 /** Programmi del telefono da aggiungere tra i salvati del server quando si unisce: quello in uso (se ha esercizi)
  *  e quelli salvati. */
 export function programsOf(state, today) {

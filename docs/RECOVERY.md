@@ -45,7 +45,10 @@ scaduto ci si continua ad allenare: l'invio riparte dopo un nuovo accesso.
 Webapp: Impostazioni → Dati e accesso → scegli il file e conferma. Prima della conferma l'app dice cosa viene
 sostituito e cosa resta: un backup sostituisce solo le parti che contiene (matrice in `docs/API.md`, "API 1.10.5").
 Un file non valido viene rifiutato senza cambiare nulla. Dall'app Android collegata a un server il ripristino non c'è:
-si fa dal browser. Nell'app senza server sì, dallo stesso punto, ma senza una copia automatica dei dati attuali.
+si fa dal browser. Nell'app senza server sì, dallo stesso punto (dalla 1.30.2, D-107): prima controlla tutto il file
+(una serie impossibile o una seduta doppia lo fanno rifiutare senza cambiare nulla), mette da parte una copia dei
+dati attuali, sostituisce e verifica; se la verifica non torna rimette la copia. "Torna ai dati di prima del
+ripristino" rimette la copia su richiesta.
 
 Dal server (amministratore): `scripts/restore.sh` con un file di `/opt/backups/fitweek/`.
 

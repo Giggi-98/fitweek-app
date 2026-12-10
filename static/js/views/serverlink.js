@@ -2,7 +2,7 @@
 // categorie, trasferimento, esito. Veste provvisoria (componenti esistenti): la disegna la fase grafica.
 import { remoteClient, request } from "../api.js";
 import { log } from "../applog.js";
-import { categoriesOf, forgetLink, pair, refusalOf } from "../pairing.js";
+import { categoriesOf, forgetLink, pair, pairingError, refusalOf } from "../pairing.js";
 import { setLocalOnly, setServerUrl, setToken, validServerUrl } from "../platform.js";
 import { closeModal, openModal, toast } from "../ui.js";
 import { esc, isoDate, uid } from "../util.js";
@@ -30,7 +30,7 @@ export function openPairing() {
     if (!validServerUrl(url)) return form("Indirizzo non valido (es. http://192.168.1.10:8088)"), false;
     try {
       token = (await remoteClient(url)("/api/login", { method: "POST", body: { password: document.querySelector("#pair-pw").value, client: "app" } })).token;
-      const info = await remoteClient(url, token)("/api/v1/sync/info");
+      const info = await remoteClient(url, token)("/api/v1/sync/info").catch((e) => Promise.reject(new Error(pairingError(e, "/api/v1/sync/info"))));
       const refusal = refusalOf(info, true); // con dati sul server si unisce, e l'anteprima lo dice
       if (refusal) return form(refusal), false;
       preview(categoriesOf(await request("/api/backup")), info);

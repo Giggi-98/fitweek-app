@@ -13,6 +13,10 @@ import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
 import { checksNote, openCheck, openExport, openImport } from "./programio.js";
 import { disconnect, openPairing } from "./serverlink.js";
+import { restoreOnPhone, savedCopy, undoRestore } from "../restorelocal.js";
+
+let copyBeforeRestore = false; // c'è una copia dei dati di prima dell'ultimo ripristino sul telefono (D-107)
+if (localOnly()) savedCopy().then((c) => (copyBeforeRestore = Boolean(c)));
 import { prefs, setPrefs } from "../workout/timer.js";
 import { STEPS, defaultStep, fmtW, fromUnit, massUnit, stepOfUnit } from "../units.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
@@ -360,7 +364,7 @@ export function render() {
     `<div class="grid3 even">${panel(
       `${icon("download")}Backup`,
       localOnly()
-        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}<p class="subtle">Hai un server FitWeek vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn" data-pair>${icon("link")}Collega a un server</button>`
+        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}<p class="subtle">Hai un server FitWeek vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn" data-pair>${icon("link")}Collega a un server</button>${copyBeforeRestore ? `<button type="button" class="btn" data-undo-restore>${icon("rotate-ccw")}Torna ai dati di prima del ripristino</button>` : ""}`
         : standalone
         ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p><button type="button" class="btn" data-unpair>Scollega dal server</button>`
         : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a>${fileTools()}`,
@@ -392,6 +396,15 @@ export async function onClick(t) {
     return false;
   }
   if (t.matches("[data-pair]")) return openPairing(), false;
+  if (t.matches("[data-undo-restore]")) {
+    if (!confirm("Tornare ai dati di prima dell'ultimo ripristino? Quelli di adesso vengono sostituiti.")) return false;
+    const r = await undoRestore(request);
+    copyBeforeRestore = false;
+    if (!r.ok) return toast(r.error), true;
+    await loadAll();
+    toast("Rimessi i dati di prima del ripristino");
+    return true;
+  }
   if (t.matches("[data-unpair]")) return disconnect(), false;
   if (t.matches("[data-local-backup]")) {
     const file = await request("/api/backup");
@@ -523,7 +536,13 @@ export async function onClick(t) {
     if (!isBackup(obj)) return toast("Non è un backup FitWeek"), false;
     if (!confirm(restoreConfirmText(obj, { local: localOnly() }))) return false;
     try {
-      const out = await request("/api/v1/restore", { method: "POST", body: obj });
+      let out;
+      if (localOnly()) { // sul telefono: validazione, copia di prima, verifica (D-107)
+        const r = await restoreOnPhone(obj, request);
+        if (!r.ok) return toast(r.error, { timeout: 9000 }), true;
+        out = r.out;
+        copyBeforeRestore = true;
+      } else out = await request("/api/v1/restore", { method: "POST", body: obj });
       await loadAll();
       toast(restoreDoneText(out), { timeout: 7000 });
     } catch (e) {
