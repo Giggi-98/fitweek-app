@@ -1,9 +1,10 @@
 # Stato del piano di evoluzione — FitWeek
 
-Risposta a `docs/EVOLUTION_PLAN.md`, aggiornata al **2026-12-10, versione 1.28.0**. Per chi ha scritto il piano (o
+Risposta a `docs/EVOLUTION_PLAN.md`, aggiornata al **2026-12-10, versione 1.30.2** (incarico 01 "Fondamenta" concluso nel
+codice; passaggio di consegne per la UI in `docs/UI_HANDOFF.md`). Per chi ha scritto il piano (o
 per un'altra IA) che deve sapere con precisione cosa è stato fatto, cosa no e cosa serve decidere. Le fonti di
 dettaglio sono `docs/ROADMAP.md` (una riga per incremento, con le verifiche eseguite) e `docs/DECISIONS.md`
-(D-048…D-100, una decisione per incremento). Gli stati seguono il piano §11.4: *implementato*, *verificato
+(D-048…D-107, una decisione per incremento). Gli stati seguono il piano §11.4: *implementato*, *verificato
 automaticamente*, *provato sul dispositivo*, *rilasciato*. Si dichiara solo ciò che è stato eseguito davvero.
 
 ## In una riga per fase
@@ -12,16 +13,17 @@ automaticamente*, *provato sul dispositivo*, *rilasciato*. Si dichiara solo ciò
 |---|---|---|
 | F0 Contesto e storage | ✅ chiusa | — |
 | F1 Solo allenamento, dati legacy protetti | ✅ chiusa, rilasciata | — |
-| F2 Archivio locale e avvio senza server | 🔄 quasi chiusa | prova dell'uso senza server sul telefono |
+| F2 Archivio locale e avvio senza server | 🔄 quasi chiusa | prova dell'uso senza server sul telefono (APK di prova pronto) |
 | F3 Programmi generici | ✅ chiusa, rilasciata | — |
 | F4 Import/export programmi | ✅ chiusa, rilasciata | — |
 | F5 Allenamento potenziato | ✅ chiusa, rilasciata | prova sul telefono dei singoli punti |
-| F6 Server facoltativo e sincronizzazione | ⬜ da fare | tutta (vedi sotto) |
+| F6 Server facoltativo e sincronizzazione | 🔄 implementata, non rilasciata | deploy, prova sul telefono, schermata dei conflitti (fase grafica) |
 | F7 Pronta per altre persone | 🔄 metà | inglese, licenza, testi della scheda dell'autore nell'APK, canale di distribuzione |
 | F8 Restyling grafico | ⏸ fermo per scelta dell'autore | aspetta il prompt con i binari |
 
-Server in produzione e APK `next` pubblicato: **1.28.0** (deploy del 2026-12-10). Test: 166 pytest, 219 test JS,
-14 file e2e Playwright (ultimo giro completo: 325 PASS).
+Server in produzione e APK `next` pubblicato: **1.28.0** (deploy del 2026-12-10). Codice su `main`: **1.30.2**, non
+ancora rilasciato. Test alla 1.30.2: 235 pytest, 265 test JS, 18 file e2e Playwright (ultimo giro completo, alla
+1.29.1: 336 PASS; poi i file toccati, elenco in `docs/UI_HANDOFF.md` §8).
 
 ## Cosa è stato fatto, per fase
 
@@ -73,11 +75,25 @@ In più, su richiesta dell'autore: **battito di ogni serie** dall'orario in cui 
 in 60 s) e del singolo esercizio nel tempo (D-098). *Provato sul telefono* con i dati veri: nella seduta del 7/12,
 17 serie con il loro battito.
 
-### F6 — da fare
-Niente ancora. Il piano chiede: server facoltativo, sincronizzazione tra telefono e server, conflitti, e il passaggio
-da "senza server" a "con server" (caricare i dati del telefono su un server nuovo). Base già pronta: coda offline
-idempotente con l'orario della modifica (`X-Edited-At`, D-022/D-099), fusione a tre vie dello stato, server nel
-telefono con le stesse forme dell'API.
+### Incarico 01 "Fondamenta" (1.29.0–1.30.2, D-101–D-107)
+- Serie con id stabile e tempi distinti (segnata, dichiarata, ultima modifica): una correzione non sposta la serie né
+  il suo battito (D-101).
+- Logger fuori ordine: scelte della seduta salvate nella seduta (Dopo, Salta oggi, sostituzione dopo alcune serie,
+  ordine, serie extra), serie già fatta con orario dichiarato o sconosciuto, recupero legato alla sua serie, comandi
+  dell'orologio con l'id della seduta (D-102).
+- Scrittura sul telefono prima dell'invio: validazione uguale a quella del server (fixture comune), coda in SQLite che
+  sopravvive all'arresto, errore del telefono distinto da "offline" (D-103).
+- Primo avvio guidato: modello, ripresa, completamento senza doppioni; **nessuna schermata** (D-104).
+- F6: collegamento di un telefono senza server a un server vuoto o con dati (unione), identità e generazione del
+  server, credenziali scadute e server ripristinato che sospendono solo l'invio, scollegamento che tiene i dati,
+  sedute aperte su più dispositivi con passaggio di conduzione (D-105, D-106).
+- Ripristino sul telefono con copia recuperabile e verifica; migrazioni 17–18 provate sulle 260 sedute della fixture;
+  `docs/COMPATIBILITY.md`; APK di prova con un altro id (D-107).
+
+### F6 — implementata, non rilasciata
+Vedi sopra. Restano: deploy della 1.30.x, prova sul telefono con l'APK di prova (compilato,
+`/root/fitweek-prova/fitweek-test.apk`; non installato: il telefono non era raggiungibile con adb), schermata di confronto dei conflitti
+(oggi le copie in conflitto compaiono nello storico come sedute in più), fusione campo per campo dello stato.
 
 ### F7 — a metà (1.27.0–1.27.1)
 Fatti: `docs/INSTALL.md`, `docs/PRIVACY.md`, `docs/RECOVERY.md`, diagnostica da copiare, "Primi passi" con il programma
@@ -111,7 +127,7 @@ i binari.
 
 Provati sul telefono reale (2026-12-10): notifiche e sveglie esatte, aggiornamento dell'app in background ad app
 chiusa, diario dell'app, permessi di Health Connect e sonno importato, scorciatoia Allenamento, archivio dello
-storico, battito per serie. **Mai provati**: l'uso senza server, l'app per l'orologio Wear OS, il lavoro senza rete
+storico, battito per serie. **Mai provati**: tutto ciò che è nuovo nelle 1.29–1.30 (`docs/UI_HANDOFF.md` §9), l'uso senza server, l'app per l'orologio Wear OS, il lavoro senza rete
 in palestra con una seduta vera (le sedute vere dell'autore lo usano già, ma senza una prova guidata della checklist).
 Checklist: `docs/ANDROID_CHECKLIST.md`.
 
