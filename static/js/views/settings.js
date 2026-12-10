@@ -3,7 +3,7 @@ import { request, serverHealth } from "../api.js";
 import { appVersion, diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { choices, copyText, openModal, panel, removalToast, saveFile, tabpanel, tabs, toast } from "../ui.js";
+import { copyText, openModal, panel, removalToast, saveFile, tabpanel, tabs, toast } from "../ui.js";
 import { historyCsv } from "../historycsv.js";
 import { EMPTY_PROGRAM, activateProgram, dropProgram, duplicateProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
@@ -33,7 +33,7 @@ const REMINDER_TYPES = {
   sleep: ["sleep", "none", "Sonno"],
   custom: ["custom", "none", "Altro"],
 };
-const ui = { tab: "general" };
+const ui = { section: null, focusTitle: false };
 const rem = { items: null, day: (new Date().getDay() + 6) % 7 };
 
 async function loadReminders() {
@@ -271,7 +271,7 @@ function changesText(state, rev) {
 function versionsBlock() {
   const revs = revisionsOf(app.state).slice(0, VERSIONS_SHOWN);
   const rows = revs.map((r) => `<div class="entry"><div><div class="entry-title">Fino al ${esc(fmtDate(r.savedAt))}</div><div class="entry-sub">${daysCount(r.routines)} · tornando qui ${esc(changesText(app.state, r))}</div></div><div class="button-row"><button type="button" class="btn small" data-revision-view="${esc(r.id)}">Vedi</button></div></div>`).join("");
-  return `<p class="eyebrow">Versioni precedenti</p>${rows ? `<div class="list">${rows}</div>` : ""}<p class="subtle">${rows ? "Com'era il programma prima delle modifiche di quel giorno. Tornando a una versione, quella attuale resta qui." : "Quando modifichi il programma, la versione di prima resta qui (una per giorno) e puoi tornarci."}</p>`;
+  return `${rows ? `<div class="list">${rows}</div>` : ""}<p class="subtle">${rows ? "Com'era il programma prima delle modifiche di quel giorno. Tornando a una versione, quella attuale resta qui." : "Quando modifichi il programma, la versione di prima resta qui (una per giorno) e puoi tornarci."}</p>`;
 }
 
 function openRevision(rev) {
@@ -305,19 +305,19 @@ function programsBlock() {
   return `<form id="program-name-form" class="field-row"><div class="field"><label for="program-name">Programma in uso · ${daysCount(app.state.routines)}</label><input id="program-name" name="name" maxlength="60" autocomplete="off" required value="${esc(programNameOf(app.state))}"></div><button class="btn" type="submit">Rinomina</button></form>
     ${checksNote(app.state)}
     ${rows ? `<div class="list program-list">${rows}</div>` : ""}
-    <p class="subtle">${rows ? "Passando a un altro programma, quello in uso resta qui; lo storico delle sedute non cambia." : "Puoi tenere più programmi e passare dall'uno all'altro: quello in uso resta salvato e lo storico non cambia."} Importa un programma da un file o dal PDF della tua scheda; esporta quello in uso per condividerlo.</p>
-    <div class="button-row"><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button><button type="button" class="btn" data-program-duplicate>Duplica</button><button type="button" class="btn" data-program-import>${icon("download", "sm")}Importa</button><button type="button" class="btn" data-program-export="" aria-label="Esporta il programma in uso">${icon("arrow-up", "sm")}Esporta</button></div>
-    ${versionsBlock()}`;
+    <p class="subtle">Cambiando programma, quello in uso resta qui e lo storico non cambia.</p>
+    <div class="program-actions"><button type="button" class="btn" data-program-new>${icon("plus", "sm")}Nuovo programma</button><button type="button" class="btn" data-program-duplicate>Duplica</button><button type="button" class="btn" data-program-import>${icon("download", "sm")}Importa</button><button type="button" class="btn" data-program-export="" aria-label="Esporta il programma in uso">${icon("arrow-up", "sm")}Esporta</button></div>
+`;
 }
 
 /** Giorni della palestra (D-053): per ogni giorno della settimana una giornata della scheda, oppure riposo. */
 function scheduleForm() {
   const schedule = scheduleOf(app.state);
-  const routines = Object.keys(app.state.routines);
-  const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
-  const row = (day, i) =>
-    `<div class="field"><label for="sch-${i}">${esc(day)}</label><select id="sch-${i}" name="${i}">${opt("", schedule[i] || "", "Riposo")}${routines.map((r) => opt(r, schedule[i] || "", dayLabel(app.state, r))).join("")}</select></div>`;
-  return `<form id="schedule-form" class="stack"><p class="eyebrow">Giorni della palestra</p><label class="check"><input type="checkbox" name="rotation" ${app.state.rotation ? "checked" : ""}> Rotazione libera: dopo ogni seduta propone la giornata successiva, in qualunque giorno</label><div class="form-grid two">${DAYS.map(row).join("")}</div><div class="field-row"><p class="subtle">${app.state.rotation ? "In rotazione i giorni contano solo le sedute previste nella settimana." : "Decide la giornata proposta ogni giorno in Oggi e in Palestra."}</p><button class="btn" type="submit">Salva giorni</button></div></form>`;
+  const options = [["", "Riposo"], ...Object.keys(app.state.routines).map((r) => [r, dayLabel(app.state, r)])];
+  return `<form id="schedule-form" class="settings" data-autosave>${group("", [
+    toggleRow("rotation", app.state.rotation, "Rotazione libera", "Dopo ogni seduta propone la giornata successiva, in qualunque giorno"),
+    ...DAYS.map((day, i) => selectRow(`sch-${i}`, String(i), day, options, schedule[i] || "")),
+  ].join(""), app.state.rotation ? "In rotazione i giorni servono solo a contare le sedute previste nella settimana." : "Decide la giornata proposta ogni giorno in Allenamento.")}</form>`;
 }
 
 /** Diario dell'app (D-067): cosa è successo su questo dispositivo, mandato al server per capire i problemi. */
@@ -337,47 +337,188 @@ function appLogPanel() {
   );
 }
 
-export function render() {
-  const p = app.state.profile;
+// ---- impaginazione (incarico 02): una pagina iniziale a gruppi, ogni voce apre la sua pagina ------------------
+const THEME_NAME = { auto: "Come il sistema", dark: "Scuro", light: "Chiaro" };
+const fmtRest = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+const REST_CHOICES = [60, 75, 90, 120, 150, 180];
+
+/** Riga che apre una pagina: icona, nome, valore attuale, freccia. */
+const navRow = (id, ic, title, value = "") =>
+  `<li><button type="button" class="srow" data-section="${id}"><span class="srow-ic">${icon(ic, "sm")}</span><span class="srow-text"><strong>${esc(title)}</strong>${value ? `<small>${esc(value)}</small>` : ""}</span>${icon("chevron-right", "sm")}</button></li>`;
+/** Interruttore che salva al tocco: la label contiene solo il controllo e il suo testo. */
+const toggleRow = (name, checked, title, sub = "") =>
+  `<li><label class="srow toggle"><span class="srow-text"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span><input type="checkbox" role="switch" name="${name}" ${checked ? "checked" : ""}><span class="switch-ui" aria-hidden="true"></span></label></li>`;
+/** Scelta da elenco con il valore a destra. */
+const selectRow = (id, name, title, options, current, sub = "") =>
+  `<li><div class="srow"><span class="srow-text"><label for="${id}"><strong>${esc(title)}</strong></label>${sub ? `<small>${esc(sub)}</small>` : ""}</span><select id="${id}" name="${name}" class="srow-select">${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(current) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div></li>`;
+const segRow = (name, title, options, current, sub = "") =>
+  `<li><fieldset class="srow stacked"><legend class="srow-text"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</legend><div class="segs ${options.length === 3 ? "three" : ""}">${options.map(([v, l]) => `<label class="seg"><input type="radio" name="${name}" value="${esc(v)}" ${v === current ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div></fieldset></li>`;
+const group = (title, rows, note = "") =>
+  `<section class="sgroup">${title ? `<h3 class="sgroup-title">${esc(title)}</h3>` : ""}<ul class="slist">${rows}</ul>${note ? `<p class="sgroup-note">${note}</p>` : ""}</section>`;
+
+function rootPage() {
   const pr = prefs();
+  const features = OPTIONAL_TRACKING.filter(([k]) => tracks(app.state.features, k)).map(([, l]) => l.split(" (")[0].toLowerCase());
+  const t = app.today;
+  const programValue = `${programNameOf(app.state)} · ${t.paused ? "in pausa" : `settimana ${t.program_week} di ${t.program_weeks}`}`;
+  const dataValue = localOnly() ? "Solo su questo telefono" : standalone ? `Server ${serverUrl()}` : "Sul tuo server";
+  const pending = rejected().length + (rejectedState() ? 1 : 0);
+  return `<div class="settings">
+    ${group("Allenamento", [
+      navRow("workout", "timer", "Seduta", `Recupero ${fmtRest(pr.restSeconds)} · ${massUnit()} · passo ${fmtW(stepOfUnit(pr.kgStep) || defaultStep(), 2)}`),
+      navRow("program", "calendar", "Programma e calendario", programValue),
+      navRow("tracking", "list-checks", "Cosa segui", features.length ? `Allenamento, ${features.join(", ")}` : "Solo l'allenamento"),
+      navRow("reminders", "bell", "Promemoria"),
+    ].join(""))}
+    ${group("App", [
+      navRow("look", "sun-moon", "Aspetto", THEME_NAME[storage.get(THEME_KEY, "auto")]),
+      navRow("profile", "user", "Profilo", app.state.profile.name || "Facoltativo"),
+      isNative() || !standalone ? navRow("android", "smartphone", "App Android", isNative() ? `Versione ${appVersion()}` : "Scarica e aggiorna") : "",
+      canReadHealth() ? navRow("watch", "watch", "Dati dall'orologio", healthStatus.last ? `Ultima importazione ${clock(healthStatus.last)}` : "Health Connect") : "",
+    ].join(""))}
+    ${group("Dati", [
+      navRow("data", "download", "Backup e ripristino", pending ? `${dataValue} · ${pending} da controllare` : dataValue),
+      localOnly() ? "" : navRow("access", "log-out", "Accesso e dispositivi"),
+      navRow("log", "list-checks", "Diario dell'app", unsentCount() ? `${unsentCount()} eventi da inviare` : ""),
+      navRow("about", "info", "Privacy e informazioni", appVersion() === "?" ? "" : `Adnixus ${appVersion()}`),
+    ].join(""))}
+    ${localOnly() ? "" : `<button type="button" class="btn ghost full" data-action="logout">${icon("log-out", "sm")}Esci da questo dispositivo</button>`}
+  </div>`;
+}
+
+function workoutPage() {
+  const pr = prefs();
+  const unit = massUnit();
+  return `<form id="prefs-form" class="settings" data-autosave>
+    ${group("Recupero e carichi", [
+      selectRow("rest", "restSeconds", "Recupero predefinito", REST_CHOICES.map((sec) => [sec, `${fmtRest(sec)} min`]), pr.restSeconds, "Se l'esercizio non ne ha uno suo"),
+      segRow("massUnit", "Unità del peso", [["kg", "kg"], ["lb", "lb"]], unit, "Cambia solo come leggi e scrivi i pesi: i dati restano in kg"),
+      selectRow("kgstep", "kgStep", "Passo di + e −", STEPS[unit].map((v) => [fromUnit(v), `${fmtW(fromUnit(v), 2)} ${unit}`]), stepOfUnit(pr.kgStep) || defaultStep(), "Ogni esercizio può averne uno suo"),
+    ].join(""))}
+    ${group("In seduta", [
+      segRow("compareWith", "Ultima volta", [["movement", "Qualsiasi giornata"], ["day", "Stessa giornata"]], pr.compareWith === "day" ? "day" : "movement", "Il riferimento mostrato sopra le serie"),
+      toggleRow("goals", pr.goals, "Obiettivo della serie", "Dall'ultima volta: una ripetizione in più, o più carico se eri in cima"),
+      toggleRow("awake", pr.awake, "Schermo acceso", "Durante la seduta"),
+    ].join(""))}
+    ${group("Fine del recupero", [
+      toggleRow("vibrate", pr.vibrate, "Vibrazione", "Anche quando registri una serie"),
+      toggleRow("sound", pr.sound, "Suono"),
+    ].join(""), "Preferenze di questo dispositivo.")}
+  </form>`;
+}
+
+function trackingPage() {
+  return `<form id="tracking-form" class="settings" data-autosave>
+    ${group("", [toggleRow("training", true, "Allenamento", "Sempre attivo").replace('name="training" checked', 'name="training" checked disabled'), ...OPTIONAL_TRACKING.map(([k, label]) => toggleRow(k, tracks(app.state.features, k), label))].join(""),
+      "Ciò che spegni sparisce da Progressi e dai promemoria. I dati già registrati restano.")}
+  </form>`;
+}
+
+function lookPage() {
   const theme = storage.get(THEME_KEY, "auto");
+  return `<form id="look-form" class="settings" data-autosave>${group("Tema", segRow("theme", "Colori", [["auto", "Sistema"], ["dark", "Scuro"], ["light", "Chiaro"]], theme, "Con \"Sistema\" segue il telefono"))}</form>`;
+}
+
+function profilePage() {
+  const p = app.state.profile;
+  const field = (id, name, label, value, attrs = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" value="${esc(value ?? "")}" ${attrs}></div>`;
+  return `<form id="profile-form" class="settings">
+    <section class="sgroup"><div class="scard form-grid two">
+      ${field("pf-name", "name", "Nome", p.name, 'maxlength="100" autocomplete="off"')}
+      ${field("pf-age", "age", "Età", p.age, 'type="number" inputmode="numeric" min="0" max="120"')}
+      ${field("pf-h", "height", "Altezza (cm)", p.height, 'type="number" inputmode="numeric" min="0" max="260"')}
+      ${field("pf-w", "startingWeight", "Peso iniziale (kg)", p.startingWeight, 'type="number" inputmode="decimal" min="0" max="500" step="0.1"')}
+      <div class="field span2"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="3" maxlength="5000">${esc(p.notes)}</textarea></div>
+    </div><p class="sgroup-note">Tutto facoltativo: l'app non lo usa per calcoli o consigli.</p></section>
+    <button class="btn primary xl full" type="submit">Salva profilo</button>
+  </form>`;
+}
+
+function programPage() {
+  const p = app.state.profile;
   const opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${label}</option>`;
-  const general = () =>
-    `<div class="split wide-left">${panel(
-      `${icon("user")}Profilo`,
-      `<form id="profile-form" class="stack"><div class="form-grid three"><div class="field"><label for="pf-name">Nome (facoltativo)</label><input id="pf-name" name="name" maxlength="100" value="${esc(p.name)}"></div><div class="field"><label for="pf-age">Età</label><input id="pf-age" name="age" type="number" min="0" max="120" value="${esc(p.age)}"></div><div class="field"><label for="pf-h">Altezza (cm)</label><input id="pf-h" name="height" type="number" min="0" max="260" value="${esc(p.height)}"></div><div class="field"><label for="pf-w">Peso iniziale (kg)</label><input id="pf-w" name="startingWeight" type="number" min="0" max="500" step="0.1" value="${esc(p.startingWeight)}"></div></div><div class="field"><label for="pf-n">Note</label><textarea id="pf-n" name="notes" rows="4" maxlength="5000">${esc(p.notes)}</textarea></div><button class="btn primary" type="submit">Salva profilo</button></form>`,
-    )}<div class="stack">${panel(
-      `${icon("calendar")}Programma`,
-      `${programsBlock()}<form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div><div class="field-row"><p class="subtle">La settimana avanza da sola ogni lunedì (inizio programma: ${esc(p.startDate)}); cambiarla qui sposta la data di inizio. Finito il programma si ripete l'ultima settimana, e Palestra lo dice.</p><button class="btn" type="submit">Aggiorna</button></div></form>${pauseRow(p)}${scheduleForm()}`,
-      standalone || !isAuthorProgram(app.state) ? "" : `<a class="btn small" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF${icon("arrow-right", "sm")}</a>`,
-    )}${panel(
-      `${icon("timer")}Allenamento`,
-      `<form id="prefs-form" class="stack"><div class="form-grid two"><div class="field"><label for="rest">Recupero predefinito</label><select id="rest" name="restSeconds">${[60, 75, 90, 120, 150, 180].map((s) => opt(s, pr.restSeconds, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`)).join("")}</select></div><div class="field"><label for="kgstep">Incremento peso (+/−)</label><select id="kgstep" name="kgStep">${STEPS[massUnit()].map((v) => opt(fromUnit(v), stepOfUnit(pr.kgStep) || defaultStep(), `${fmtW(fromUnit(v), 2)} ${massUnit()}`)).join("")}</select></div></div><div class="field"><label for="mass-unit">Unità del peso</label><select id="mass-unit" name="massUnit">${opt("kg", massUnit(), "Chilogrammi (kg)")}${opt("lb", massUnit(), "Libbre (lb)")}</select><small class="subtle">Cambia solo come vedi e scrivi i pesi: i dati restano salvati in kg.</small></div><div class="field"><label for="compare">Confronto in seduta</label><select id="compare" name="compareWith">${opt("movement", pr.compareWith, "Ultima volta dell'esercizio, in qualsiasi giornata")}${opt("day", pr.compareWith, "Ultima volta nella stessa giornata del programma")}</select></div><label class="check"><input type="checkbox" name="sound" ${pr.sound ? "checked" : ""}> Suono a fine recupero (oltre alla vibrazione)</label><label class="check"><input type="checkbox" name="vibrate" ${pr.vibrate ? "checked" : ""}> Vibrazione (fine del recupero, serie segnata)</label><label class="check"><input type="checkbox" name="awake" ${pr.awake ? "checked" : ""}> Schermo acceso durante la seduta</label><label class="check"><input type="checkbox" name="goals" ${pr.goals ? "checked" : ""}> Proponi l'obiettivo della serie (dall'ultima volta: una ripetizione in più, o più carico se eri in cima alle ripetizioni)</label><div class="field-row"><p class="subtle">Preferenze salvate su questo dispositivo.</p><button class="btn" type="submit">Salva preferenze</button></div></form>`,
-    )}${panel(
-      `${icon("list-checks")}Cosa segui`,
-      `<form id="tracking-form" class="stack"><p class="subtle">L'allenamento c'è sempre. Il resto compare in Oggi, Progressi e promemoria solo se lo scegli; i dati già registrati restano.</p>${OPTIONAL_TRACKING.map(([k, label]) => `<label class="check"><input type="checkbox" name="${k}" ${tracks(app.state.features, k) ? "checked" : ""}> ${esc(label)}</label>`).join("")}<div class="field-row"><span></span><button class="btn" type="submit">Salva</button></div></form>`,
-    )}${panel(
-      `${icon("sun-moon")}Aspetto`,
-      choices([["auto", "Automatico", "sun-moon"], ["light", "Chiaro", "sun"], ["dark", "Scuro", "moon"]], theme, "Tema", "theme-set"),
-    )}</div></div>`;
-  const data = () =>
-    `<div class="grid3 even">${panel(
-      `${icon("download")}Backup`,
-      localOnly()
-        ? `<p class="subtle">Senza server i tuoi dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove, per esempio sul computer o in un cloud.</p><button type="button" class="btn primary" data-local-backup>${icon("download")}Esporta backup</button>${fileTools()}<p class="subtle">Hai un server FitWeek vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn" data-pair>${icon("link")}Collega a un server</button>${copyBeforeRestore ? `<button type="button" class="btn" data-undo-restore>${icon("rotate-ccw")}Torna ai dati di prima del ripristino</button>` : ""}`
-        : standalone
-        ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri FitWeek dal browser.</p><button type="button" class="btn" data-unpair>Scollega dal server</button>`
-        : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary" href="/api/backup" download>${icon("download")}Scarica backup</a>${fileTools()}`,
-    )}${notSentPanel()}${localOnly() ? "" : sessionPanel()}${appLogPanel()}${panel(
-      `${icon("info")}Privacy e informazioni`,
-      `<div class="summary-list"><div class="summary-row"><i>${icon("package", "sm")}</i><div>${localOnly() ? "<strong>Dati solo su questo telefono</strong><small>Database SQLite dell'app: nessun server, nessuna copia altrove finché non esporti un backup.</small>" : "<strong>Dati solo sul tuo server</strong><small>SQLite in un volume Docker, più una copia su questo dispositivo che l'uscita cancella.</small>"}</div></div><div class="summary-row"><i>${icon("user", "sm")}</i><div><strong>Accesso protetto</strong><small>Sessioni revocabili, tentativi di accesso limitati.</small></div></div><div class="summary-row"><i>${icon("wifi-off", "sm")}</i><div><strong>Nessun servizio di terzi</strong><small>Niente pubblicità né analisi d'uso; il diario dell'app va solo al tuo server. Orologio e Health Connect solo se li accendi.</small></div></div><div class="summary-row"><i>${icon("smartphone", "sm")}</i><div><strong>FitWeek ${esc(appVersion())}</strong><small>Carattere Inter (<a href="/static/fonts/LICENSE-Inter.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>), icone Lucide (<a href="/static/js/LICENSE-lucide.txt" target="_blank" rel="noopener">ISC</a>).</small></div></div></div>`,
-    )}</div>`;
-  const body = ui.tab === "reminders" ? remindersPanel() : ui.tab === "app" ? (canReadHealth() ? `<div class="stack">${androidPanel()}${watchPanel()}</div>` : androidPanel()) : ui.tab === "data" ? data() : general();
-  return `${tabs([["general", "Generale", "user"], ["reminders", "Promemoria", "bell"], ["app", "App Android", "smartphone"], ["data", "Dati e accesso", "download"]], ui.tab, "Impostazioni", "tab", "settings-panel")}${tabpanel("settings-panel", "Impostazioni", ui.tab, body)}`;
+  return `<div class="settings">
+    <section class="sgroup"><h3 class="sgroup-title">Programmi</h3><div class="scard">${programsBlock()}</div></section>
+    <section class="sgroup"><h3 class="sgroup-title">Durata e settimana</h3><div class="scard">
+      <form id="program-form" class="stack"><div class="form-grid two"><div class="field"><label for="prog-weeks">Durata (settimane)</label><input id="prog-weeks" name="weeks" type="number" inputmode="numeric" min="1" max="52" required value="${weeksOf(app.state)}"></div><div class="field"><label for="prog-week">Settimana attuale</label><select id="prog-week" name="week">${Array.from({ length: weeksOf(app.state) }, (_, i) => opt(i + 1, app.today.program_week, `Settimana ${i + 1}`)).join("")}</select></div></div>
+      <p class="subtle">Avanza da sola ogni lunedì (inizio: ${esc(fmtDate(p.startDate))}); cambiarla sposta la data di inizio.</p><button class="btn" type="submit">Aggiorna</button></form>
+      ${pauseRow(p)}
+    </div></section>
+    <section class="sgroup"><h3 class="sgroup-title">Calendario</h3>${scheduleForm()}</section>
+    <section class="sgroup"><h3 class="sgroup-title">Versioni precedenti</h3><div class="scard">${versionsBlock()}</div></section>
+    ${standalone || !isAuthorProgram(app.state) ? "" : `<a class="btn ghost full" href="/api/original-pdf" target="_blank" rel="noopener">Scheda PDF</a>`}
+  </div>`;
+}
+
+function dataPage() {
+  const backup = localOnly()
+    ? `<p class="subtle">Senza server i dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove.</p><button type="button" class="btn primary full" data-local-backup>${icon("download")}Esporta backup</button>`
+    : standalone
+    ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri l'app dal browser.</p>`
+    : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary full" href="/api/backup" download>${icon("download")}Scarica backup</a>`;
+  const server = localOnly()
+    ? `<p class="subtle">Hai un server vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn full" data-pair>${icon("link")}Collega a un server</button>${copyBeforeRestore ? `<button type="button" class="btn full" data-undo-restore>${icon("rotate-ccw")}Torna ai dati di prima del ripristino</button>` : ""}`
+    : standalone ? `<button type="button" class="btn full" data-unpair>Scollega dal server</button>` : "";
+  return `<div class="settings">
+    ${notSentPanel()}
+    <section class="sgroup"><h3 class="sgroup-title">Backup</h3><div class="scard stack">${backup}</div></section>
+    ${localOnly() || !standalone ? `<section class="sgroup"><h3 class="sgroup-title">Storico e ripristino</h3><div class="scard stack">${fileTools()}</div></section>` : ""}
+    ${server ? `<section class="sgroup"><h3 class="sgroup-title">Server</h3><div class="scard stack">${server}</div></section>` : ""}
+  </div>`;
+}
+
+function aboutPage() {
+  const row = (ic, title, sub) => `<li><div class="srow"><span class="srow-ic">${icon(ic, "sm")}</span><span class="srow-text"><strong>${title}</strong><small>${sub}</small></span></div></li>`;
+  return `<div class="settings">${group("", [
+    row("package", localOnly() ? "Dati solo su questo telefono" : "Dati solo sul tuo server", localOnly() ? "Database dell'app: nessuna copia altrove finché non esporti un backup." : "Più una copia su questo dispositivo, che l'uscita cancella."),
+    row("user", "Accesso protetto", "Sessioni revocabili, tentativi di accesso limitati."),
+    row("wifi-off", "Nessun servizio di terzi", "Niente pubblicità né analisi d'uso. Orologio e Health Connect solo se li accendi."),
+    row("smartphone", `Adnixus${appVersion() === "?" ? "" : ` ${esc(appVersion())}`}`, `Caratteri Inter e Barlow Semi Condensed (<a href="/static/fonts/LICENSE-Inter.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>, <a href="/static/fonts/LICENSE-Barlow.txt" target="_blank" rel="noopener">SIL OFL 1.1</a>), icone Lucide (<a href="/static/js/LICENSE-lucide.txt" target="_blank" rel="noopener">ISC</a>).`),
+  ].join(""))}</div>`;
+}
+
+const SECTIONS = {
+  workout: ["Seduta", workoutPage],
+  program: ["Programma e calendario", programPage],
+  tracking: ["Cosa segui", trackingPage],
+  reminders: ["Promemoria", () => `<div class="settings">${remindersPanel()}</div>`],
+  look: ["Aspetto", lookPage],
+  profile: ["Profilo", profilePage],
+  android: ["App Android", () => `<div class="settings">${androidPanel()}</div>`],
+  watch: ["Dati dall'orologio", () => `<div class="settings">${watchPanel()}</div>`],
+  data: ["Backup e ripristino", dataPage],
+  access: ["Accesso e dispositivi", () => `<div class="settings">${sessionPanel()}</div>`],
+  log: ["Diario dell'app", () => `<div class="settings">${appLogPanel()}</div>`],
+  about: ["Privacy e informazioni", aboutPage],
+};
+
+export function render() {
+  const sec = SECTIONS[ui.section];
+  if (!sec) return rootPage();
+  return `<div class="settings-page"><button type="button" class="link-btn back-row" data-settings-back>${icon("chevron-left", "sm")}Impostazioni</button><h2 class="settings-title" tabindex="-1">${esc(sec[0])}</h2>${sec[1]()}</div>`;
+}
+
+/** Indietro di Android in una pagina delle impostazioni: si torna all'elenco. */
+export function back() {
+  if (!ui.section) return false;
+  ui.section = null;
+  app.render();
+  return true;
+}
+export const resetUi = () => (ui.section = null);
+export function afterRender() {
+  if (ui.focusTitle) document.querySelector(".settings-title")?.focus({ preventScroll: true });
+  ui.focusTitle = false;
 }
 
 export async function onClick(t) {
-  if (t.dataset.tab) return (ui.tab = t.dataset.tab), true;
+  if (t.dataset.section) {
+    ui.section = t.dataset.section;
+    ui.focusTitle = true;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return true;
+  }
+  if (t.matches("[data-settings-back]")) return back(), false;
   if (t.matches("[data-program-new], [data-program-use]")) {
     if (app.today?.active_session) return toast("Prima concludi la seduta in corso"), false;
     const next = t.dataset.programUse ? app.state.programs.find((p) => p.id === t.dataset.programUse) : { name: `Programma ${(app.state.programs?.length || 0) + 2}`, ...EMPTY_PROGRAM };
@@ -503,11 +644,6 @@ export async function onClick(t) {
     await remindersChanged();
     return true;
   }
-  if (t.dataset.themeSet) {
-    storage.set(THEME_KEY, t.dataset.themeSet);
-    applyTheme(t.dataset.themeSet);
-    return true;
-  }
   if (t.dataset.revokeSession) {
     try {
       await request(`/api/v1/sessions/${encodeURIComponent(t.dataset.revokeSession)}`, { method: "DELETE" });
@@ -554,7 +690,38 @@ export async function onClick(t) {
 }
 
 
+/** Pagine con salvataggio al tocco: nessun pulsante "Salva" per una preferenza. */
+async function autosave(form) {
+  const data = Object.fromEntries(new FormData(form));
+  if (form.id === "prefs-form") {
+    const unit = data.massUnit === "lb" ? "lb" : "kg";
+    // cambiando unità il passo torna quello tipico della nuova (2,5 kg o 5 lb): l'elenco dei passi è cambiato
+    setPrefs({ massUnit: unit, restSeconds: num(data.restSeconds, 90), kgStep: unit === massUnit() ? num(data.kgStep, defaultStep(unit)) : defaultStep(unit), sound: data.sound === "on", goals: data.goals === "on", vibrate: data.vibrate === "on", awake: data.awake === "on", compareWith: data.compareWith === "day" ? "day" : "movement" });
+    return true;
+  }
+  if (form.id === "look-form") {
+    storage.set(THEME_KEY, data.theme);
+    applyTheme(data.theme);
+    return true;
+  }
+  if (form.id === "schedule-form") {
+    const { rotation, ...days } = data;
+    app.state.schedule = Object.fromEntries(Object.entries(days).filter(([, r]) => r));
+    app.state.rotation = rotation === "on";
+    if (await persistState()) await loadAll(); // la giornata di oggi dipende dal calendario
+    return true;
+  }
+  if (form.id === "tracking-form") {
+    app.state.features = Object.fromEntries(OPTIONAL_TRACKING.map(([k]) => [k, data[k] === "on"]));
+    if (await persistState()) await loadAll(); // agenda, promemoria e notifiche si rifiltrano con le nuove scelte
+    return true;
+  }
+  return false;
+}
+
 export async function onChange(t) {
+  const auto = t.closest("form[data-autosave]");
+  if (auto) return autosave(auto);
   const form = t.closest("[data-rem-form]");
   if (!form) return false;
   const base = rem.items.find((r) => r.id === form.dataset.remForm);
@@ -595,30 +762,6 @@ export async function onSubmit(form, data) {
       toast(`Programma di ${weeks} settimane, settimana ${week}`);
     } catch (e) {
       toast("Non riuscito: " + e.message);
-    }
-    return true;
-  }
-  if (form.id === "prefs-form") {
-    const unit = data.massUnit === "lb" ? "lb" : "kg";
-    // cambiando unità il passo torna quello tipico della nuova (2,5 kg o 5 lb): l'elenco dei passi è cambiato
-    setPrefs({ massUnit: unit, restSeconds: num(data.restSeconds, 90), kgStep: unit === massUnit() ? num(data.kgStep, defaultStep(unit)) : defaultStep(unit), sound: data.sound === "on", goals: data.goals === "on", vibrate: data.vibrate === "on", awake: data.awake === "on", compareWith: data.compareWith === "day" ? "day" : "movement" });
-    toast("Preferenze salvate");
-    return true;
-  }
-  if (form.id === "schedule-form") {
-    const { rotation, ...days } = data;
-    app.state.schedule = Object.fromEntries(Object.entries(days).filter(([, r]) => r));
-    app.state.rotation = rotation === "on";
-    await persistState();
-    toast("Giorni salvati");
-    await loadAll();
-    return true;
-  }
-  if (form.id === "tracking-form") {
-    app.state.features = Object.fromEntries(OPTIONAL_TRACKING.map(([k]) => [k, data[k] === "on"]));
-    if (await persistState()) {
-      toast("Scelte salvate");
-      await loadAll(); // agenda, promemoria e notifiche si rifiltrano con le nuove scelte
     }
     return true;
   }

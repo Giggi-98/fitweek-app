@@ -292,6 +292,7 @@ function renderWhenIdle() {
 function androidBack() {
   if (setupBack()) return true;
   if (!app.state || modalOpen()) return false;
+  if (current().back?.()) return true; // la vista torna indietro al suo interno (pagine delle impostazioni)
   if (app.view !== "training") {
     location.hash = "#training";
     return true;
