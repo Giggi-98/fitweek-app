@@ -354,7 +354,7 @@ export function clearLocalState() {
   // (training.js), bozza dell'editor (exercise.js), recupero (timer.js), battito dall'orologio (wear.js),
   // importazione da Health Connect (watch.js), diario non ancora inviato (applog.js). Restano solo preferenze,
   // tema, indirizzo del server e il marcatore di uscita (platform.js), che non sono dati dell'account.
-  for (const k of ["workoutEdits", "workoutDrafts", "exerciseDraft", "restTimer", "watchHeart", "healthImport"]) storage.remove(`fitweek.${k}.v1`);
+  for (const k of ["workoutEdits", "workoutDrafts", "exerciseDraft", "restTimer", "watchHeart", "healthImport", "setupDraft"]) storage.remove(`fitweek.${k}.v1`);
   clearAppLog();
 }
 

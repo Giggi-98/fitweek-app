@@ -220,3 +220,12 @@ export const outboxDrop = (op) =>
   queued("Pulizia di una modifica inviata", sql(), (db) => run(db, "DELETE FROM outbox WHERE key = ? AND at = ?", [op.key, op.at]));
 
 export const outboxClear = () => queued("Pulizia delle modifiche in attesa", sql(), (db) => run(db, "DELETE FROM outbox", []));
+
+// ---- piccoli documenti del telefono (D-104): es. la bozza del primo avvio ---------------------------
+export const metaGet = (key) =>
+  queued("Lettura dal telefono", sql(), async (db) => {
+    const value = (await db.query({ database: DB, statement: "SELECT value FROM meta WHERE key = ?", values: [key] })).values?.[0]?.value;
+    return value == null ? null : JSON.parse(value);
+  });
+export const metaPut = (key, value) =>
+  queued("Salvataggio sul telefono", sql(), (db) => tx(db, () => run(db, "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [key, JSON.stringify(value)])));
