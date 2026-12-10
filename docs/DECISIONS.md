@@ -156,6 +156,13 @@ Richiesta dell'utente: l'app deve accorgersi del cambio di versione e potersi in
 - **Alternative scartate**: `PackageInstaller` a sessione (permetterebbe aggiornamenti senza conferma solo in casi ristretti, con più codice nativo non provabile qui); aggiornare solo le pagine web dell'app `next` senza APK (un secondo meccanismo di distribuzione, e non aggiornerebbe il codice nativo).
 - **Limiti**: provato con bridge Capacitor simulato e con la compilazione dei due APK; **nessuna prova su telefono reale** (download nativo, cookie del guscio, FileProvider, finestra di installazione). Checklist in `docs/ANDROID_CHECKLIST.md` §5.
 
+## D-099 — Inizio e fine di una seduta arrivata dalla coda sono quelli veri · Correzione (1.27.18, 2026-12-10)
+
+**Contesto**: verificando D-098 sui dati dell'autore, 6 sedute su 13 avevano l'inizio salvato giorni o ore dopo le loro serie (es. seduta del 25/11 iniziata "il 30/11 alle 22:40"). In palestra il telefono è senza rete: la creazione della seduta parte dalla coda quando torna la rete e il server scriveva come inizio l'orario di arrivo (`now_iso()`), e lo stesso per la fine se il dispositivo non la mandava. Effetti: il battito dell'orologio veniva cercato nell'orario sbagliato (due sedute con il battito di una sera a casa) o non veniva cercato affatto (inizio dopo la fine).
+**Decisione**: `POST /workout-sessions` usa come inizio, e `PATCH` con `status: done` come fine (se non arriva), l'orario dichiarato dal dispositivo in `X-Edited-At` (`edit_time`, mai nel futuro), già mandato dalla coda per ogni scrittura. L'importazione del battito cerca le sedute ancora senza curva in tutti i 30 giorni che Health Connect conserva, non solo dall'ultima importazione.
+**Limiti**: le sedute già salvate con l'inizio sbagliato restano così finché non vengono corrette (dati dell'autore: correzione proposta a parte, con backup).
+**Verifica**: pytest (seduta arrivata dalla coda con inizio e fine dichiarati: 90 minuti; falliva prima), e2e `health`, `workout`, `localfirst`.
+
 ## D-098 — Battito di ogni serie dall'orario in cui è segnata, e del singolo esercizio nel tempo · Implementata (1.27.17, 2026-12-10, F5)
 
 **Contesto**: l'autore chiede che i dati dell'orologio vengano assegnati alle serie "in maniera intelligente" in base a quando la serie viene segnata, e correlati con il resto. Prima c'era solo il picco per serie (`setPeaks`, D-042).

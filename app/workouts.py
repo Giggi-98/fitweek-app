@@ -188,25 +188,25 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             return get_one(c, sid)
 
     @r.post("/workout-sessions", dependencies=writes)
-    def create_session(body: SessionCreate):
+    def create_session(body: SessionCreate, edited: str = Depends(edit_time)):
         now = now_iso()
         with connect(settings.db_path) as c, transaction(c):
             c.execute(
                 "INSERT OR IGNORE INTO workout_sessions (id, routine, week, date, status, started_at,"
                 " created_at, updated_at, plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (body.id, body.routine, body.week, body.date, body.status,
-                 now if body.status == "in_progress" else None, now, now,
+                 edited if body.status == "in_progress" else None, now, now,  # inizio vero anche se arriva dalla coda
                  json.dumps(body.plan.model_dump(), ensure_ascii=False) if body.plan else None),
             )
             return get_one(c, body.id)
 
     @r.patch("/workout-sessions/{sid}", dependencies=writes)
-    def patch_session(sid: str, body: SessionPatch):
+    def patch_session(sid: str, body: SessionPatch, edited: str = Depends(edit_time)):
         changes = body.model_dump(exclude_unset=True)
         with connect(settings.db_path) as c, transaction(c):
             current = get_one(c, sid)
             if changes.get("status") == "done" and not current["ended_at"] and "ended_at" not in changes:
-                changes["ended_at"] = now_iso()
+                changes["ended_at"] = edited  # fine vera anche se arriva dalla coda
             if (changes.get("status") == "done" and "duration_min" not in changes
                     and current["duration_min"] is None and current["started_at"]):
                 end = datetime.fromisoformat(changes.get("ended_at") or current["ended_at"])

@@ -78,7 +78,9 @@ async function run() {
     if (has("spo2")) read.spo2 = averageByDay((await p.readSpo2({ from, to })).records);
     for (const d of healthDayWrites(healthDays(read, db), db)) send(`/api/v1/health-days/${d.date}`, d.body, `health:${d.date}`);
     if (has("heart_rate")) {
-      for (const w of heartWindows(app.sessions, from)) {
+      // le sedute ancora senza battito si cercano in tutto ciò che Health Connect conserva (30 giorni), non solo
+      // dall'ultima importazione: una seduta arrivata tardi dalla coda, o corretta, lo trova comunque (D-099)
+      for (const w of heartWindows(app.sessions, importStart(null, new Date(to)))) {
         const heart = heartSummary(await sessionSamples(w), w);
         if (!heart || !heartChanged(w.heart, heart)) continue;
         send(`/api/v1/workout-heart/${encodeURIComponent(w.id)}`, heart, `heart:${w.id}`);

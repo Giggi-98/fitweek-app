@@ -78,6 +78,17 @@ def test_filters(auth_client):
     assert [i["id"] for i in items] == ["s-a"]
 
 
+def test_offline_session_keeps_the_time_it_happened(auth_client):
+    """Una seduta rimasta in coda offline arriva giorni dopo: inizio e fine sono quelli dichiarati dal telefono
+    (X-Edited-At), non l'orario di arrivo, altrimenti durata e battito dell'orologio sono di un altro momento."""
+    start, end = "2026-11-25T19:55:00.000+01:00", "2026-11-25T21:25:00.000+01:00"
+    auth_client.post("/api/v1/workout-sessions", json={"id": SID, "routine": "A", "week": 1, "date": "2026-11-25"},
+                     headers={"X-Edited-At": start})
+    s = auth_client.patch(f"/api/v1/workout-sessions/{SID}", json={"status": "done"}, headers={"X-Edited-At": end}).json()
+    assert s["started_at"].startswith("2026-11-25T19:55") and s["ended_at"].startswith("2026-11-25T21:25")
+    assert s["duration_min"] == 90
+
+
 def test_list_pages_with_offset(auth_client):
     for i, day in enumerate(["2026-11-09", "2026-11-11", "2026-11-13"]):
         new_session(auth_client, f"s-{i}", "A", 1, day)
