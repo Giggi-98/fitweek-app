@@ -16,6 +16,7 @@ echo "== Backup"
 scripts/backup.sh "pre-deploy-$(git rev-parse --short HEAD)"
 echo "== Build e riavvio"
 docker compose build -q
+docker image prune -f --filter label=app.fitweek.image=fitweek >/dev/null # solo le immagini FitWeek rimaste senza nome
 docker compose up -d
 echo "== Verifica"
 status=""

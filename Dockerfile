@@ -1,4 +1,6 @@
 FROM python:3.12-slim
+# Etichetta per togliere le immagini vecchie di FitWeek dopo ogni build (scripts/check.sh, e2e.sh, deploy.sh)
+LABEL app.fitweek.image=fitweek
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Europe/Rome
 WORKDIR /app
 COPY requirements.txt .

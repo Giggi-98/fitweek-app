@@ -8,7 +8,9 @@ PORT="${E2E_PORT:-18088}"
 NAME="fitweek-e2e-$$"
 export E2E_PASSWORD="e2e-$(openssl rand -hex 8)"
 export E2E_URL="http://127.0.0.1:$PORT"
-export E2E_SHOTS="${E2E_SHOTS:-$(mktemp -d)}"
+# Schermate: sempre la stessa cartella, svuotata a ogni giro (prima ogni giro ne lasciava una nuova in /tmp)
+if [[ -z "${E2E_SHOTS:-}" ]]; then export E2E_SHOTS=/tmp/fitweek-e2e-shots; rm -rf -- "$E2E_SHOTS"; fi # una cartella scelta da chi lancia non si svuota
+mkdir -p "$E2E_SHOTS"
 export PLAYWRIGHT_BROWSERS_PATH="$TOOLS/browsers"
 
 if [[ ! -d "$TOOLS/node_modules/playwright" ]]; then
@@ -16,6 +18,7 @@ if [[ ! -d "$TOOLS/node_modules/playwright" ]]; then
   (cd "$TOOLS" && npx playwright install chromium >/dev/null)
 fi
 docker build -q -t fitweek:test . >/dev/null
+docker image prune -f --filter label=app.fitweek.image=fitweek >/dev/null # solo le immagini FitWeek rimaste senza nome
 # App autonoma: le sue pagine sono servite da un'altra origine (come nell'APK), con un piccolo server statico.
 APP_PORT="${E2E_APP_PORT:-18090}"
 export E2E_APP_URL="http://127.0.0.1:$APP_PORT"
