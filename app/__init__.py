@@ -1,3 +1,3 @@
 """FitWeek backend package."""
 
-APP_VERSION = "1.27.19"
+APP_VERSION = "1.27.20"

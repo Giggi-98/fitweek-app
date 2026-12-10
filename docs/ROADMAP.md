@@ -93,6 +93,7 @@ Backlog centrale: `docs/EVOLUTION_PLAN.md`. Qui solo lo stato per fase e per inc
 | 2026-12-10 | Rilascio 1.27.18 e battito ritrovato: dopo l'installazione sul telefono, 9 sedute dal 13/11 al 7/12 hanno il battito della palestra da Health Connect | rilasciato, provato sul dispositivo | dal diario "Inviate 9 modifiche"; nel DB 9 righe `workout_heart` (24–83 campioni) |
 | 2026-12-10 | Correzione (1.27.19): battito per serie con campioni radi (tratti disgiunti, niente recupero negativo) (D-098) | implementato, verificato automaticamente e sui dati veri; non rilasciato | JS 211 (test che falliva prima); e2e `health` 27 PASS; calcolo sulle 9 sedute vere: 11–18 serie su ~21 con il battito |
 | 2026-12-10 | Rilascio 1.27.19: deploy dell'utente, APK installato sul telefono; battito di ogni serie visto sul telefono nella seduta del 7/12 | rilasciato, provato sul dispositivo | `/api/health` 1.27.19; serie 273, sedute 13, battito 9 prima e dopo; nessuna cartella temporanea né immagine FitWeek rimasta |
+| 2026-12-10 | 1.27.20: l'APK non chiede più i permessi biometria e impronta che il plugin SQLite aggiungeva (FitWeek non cifra il database con l'impronta) | implementato, verificato sull'APK compilato; non rilasciato | manifest dell'APK di verifica: nessun `USE_BIOMETRIC`/`USE_FINGERPRINT` |
 
 Prossimi passi di F1: le letture alimentari e calcoli dell'agenda si
 tolgono quando nessun client 1.22 è più in uso (D-051). Scheda, giorni A/B/C e 8 settimane escono dai default con i programmi generici (F3).

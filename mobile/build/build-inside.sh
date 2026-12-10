@@ -49,6 +49,10 @@ MANIFEST=android/app/src/main/AndroidManifest.xml
 sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$MANIFEST"
 sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' "$MANIFEST"
 grep -q 'REQUEST_INSTALL_PACKAGES' "$MANIFEST" || { echo "Manifest non riconosciuto: permesso di installazione non inserito" >&2; exit 1; }
+# Il plugin SQLite (D-096) dichiara biometria e impronta per i database cifrati, che FitWeek non usa: via dal manifest unito.
+sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android"#<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"#' "$MANIFEST"
+sed -i 's#</manifest>#    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />\n    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />\n</manifest>#' "$MANIFEST"
+grep -q 'xmlns:tools' "$MANIFEST" && grep -q 'USE_BIOMETRIC" tools:node="remove"' "$MANIFEST" || { echo "Manifest non riconosciuto: permessi biometrici non tolti" >&2; exit 1; }
 # L'aggiornamento dell'app (AppUpdatePlugin) consegna l'APK scaricato all'installatore di Android tramite il
 # FileProvider già dichiarato da Capacitor: deve esporre la cartella cache dell'app.
 grep -q 'fileprovider' "$MANIFEST" && grep -q '<cache-path' android/app/src/main/res/xml/file_paths.xml \
