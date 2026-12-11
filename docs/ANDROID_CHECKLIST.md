@@ -143,7 +143,7 @@ Prove che i test e2e non possono fare (simulano appunti, Wake Lock e vibrazione 
 
 Telefono: Samsung SM-S938B, Android 17 (SDK 37), WebView Chrome 158. App `next` 1.27.15 (12715), installata il 2026-11-10 e aggiornata più volte dall'app stessa. Comandi lanciati dal server; nessun dato di allenamento toccato.
 
-- **Prova dello storage** (`experiments/storage-probe`): passi 1–7 PASS, risultati in `docs/F0_CONTEXT.md` §6.
+- **Prova dello storage** (`experiments/storage-probe`, tolto dal repository il 2026-12-11: si recupera dalla storia di git): passi 1–7 PASS, risultati in `docs/F0_CONTEXT.md` §6.
 - **Permessi** (§1): notifiche ✓ e orari esatti ✓ (schermata App Android e `appops`); installazione di app sconosciute consentita. **[!] Batteria**: l'app non è tra le esenzioni dall'ottimizzazione (`dumpsys deviceidle`), quindi probabilmente non è su "Senza restrizioni": da impostare a mano.
 - **Notifiche** (§2): "Notifica di prova" con l'app in secondo piano (tasto Home) → arrivata ("Notifica di prova: funziona!"). 20 promemoria programmati come allarmi esatti dal 10 al 23 dicembre (`dumpsys alarm`). Nota: un arresto forzato cancella gli allarmi finché l'app non viene riaperta (comportamento di Android); alla riapertura sono stati riprogrammati.
 - **Aggiornamento in background** (§12, voce 1): dal diario e da `dumpsys notification`, la 1.27.15 è stata scaricata e verificata da `UpdateWorker` alle 19:23:56 con l'app chiusa, con la notifica sul canale `fitweek-update` pubblicata allo stesso istante; installata alle 19:24:57. Lavoro WorkManager presente in `dumpsys jobscheduler`; controlli orari nel diario ("nessuna versione nuova ×14").

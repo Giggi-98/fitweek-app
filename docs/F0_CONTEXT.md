@@ -73,7 +73,7 @@ quelli sotto restano rischi da riverificare quando il lavoro tocca quell'area, c
 ## 6. Prova di storage (piano §4.3)
 
 **Stato: provata sul dispositivo il 2026-12-10, tutti i passi PASS; scelta in D-096.** Sorgenti in
-`experiments/storage-probe/` (APK isolato, id `app.fitweek.storageprobe`, firma debug, mai in `mobile/dist`).
+`experiments/storage-probe/` (tolto il 2026-12-11 a fase chiusa, si recupera dalla storia di git; APK isolato, id `app.fitweek.storageprobe`, firma debug, mai in `mobile/dist`).
 
 Misurato (build del 2026-12-07 con l'immagine `fitweek-android-builder:1`):
 

@@ -124,7 +124,7 @@ Caratteristiche:
 - Rendering: ogni vista è una funzione che restituisce una stringa HTML; `render()` sostituisce `#content.innerHTML`; eventi gestiti per delega su `window`.
 - Auth: password unica da env, confronto a tempo costante, cookie HttpOnly SameSite=Lax, `Secure` opzionale (`COOKIE_SECURE`).
 
-Limiti strutturali: vedi `AUDIT-2026-11-09.md` (blob unico, nessuna validazione, file minificati, logica nel client).
+Limiti strutturali e debiti tecnici di oggi: `docs/PIANO_MIGLIORIE.md` §1.
 
 ### Obiettivo dichiarato il 2026-11-09 (in parte realizzato in altra forma)
 

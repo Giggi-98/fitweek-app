@@ -1,8 +1,7 @@
 // Rimozione con annullo della spesa mentre il salvataggio è in volo (verifica richiesta dalla review
 // e014e0d, in coordinamento con FW-UX-001/FW-REV-008): i PUT restano in serie, la fusione a tre vie
 // sull'errore 409 non crea doppioni, l'annullo non cancella le modifiche arrivate da un altro dispositivo
-// e una doppia rimozione non ne fa perdere nessuna. I meccanismi veri: persistState/store.js, mergeState/sync.js,
-// takeById/putBack/util.js (la sequenza delle rimozioni annullabili, es. gli esercizi della scheda).
+// e una doppia rimozione non ne fa perdere nessuna. I meccanismi veri: persistState/store.js, mergeState/sync.js.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fakeBrowser, deferredFetch, settle } from "./helpers.mjs";
@@ -20,12 +19,17 @@ globalThis.document.createElement = () => ({ className: "", textContent: "", add
 
 const net = deferredFetch();
 const { app, persistState } = await import("../../static/js/store.js");
-const { takeById, putBack } = await import("../../static/js/util.js");
 const { toast } = await import("../../static/js/ui.js");
 
 const X = { id: "x", name: "Pane", qty: "1" };
 const Y = { id: "y", name: "Latte", qty: "2" };
 const Z = { id: "z", name: "Mele", qty: "3" };
+// Rimozione e "Annulla" come li fa un elenco dell'interfaccia: la voce torna al suo posto, mai due volte.
+function takeById(list, id) {
+  const index = list.findIndex((x) => x.id === id);
+  return { list: list.filter((_, i) => i !== index), item: list[index], index };
+}
+const putBack = (list, item, index) => (list.some((x) => x.id === item.id) ? list : [...list.slice(0, index), item, ...list.slice(index)]);
 const groceriesOf = (call) => call.body.data.groceries.map((g) => g.id);
 
 /** Stato iniziale già sul server (versione 1): un PUT di bootstrap conferma baseState e versione. */

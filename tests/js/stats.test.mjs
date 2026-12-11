@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestLoads, consistency, exerciseHistory, isRecord, isTransient, missedDays, mondayOf, movingAverage, niceTicks, loadRecords, weeklyLoad } from "../../static/js/stats.js";
+  consistency, exerciseHistory, isTransient, missedDays, mondayOf, movingAverage, niceTicks, loadRecords, weeklyLoad } from "../../static/js/stats.js";
 import { DEFAULT_SCHEDULE, routineDays, scheduleOf } from "../../static/js/constants.js";
 
 const set = (exercise_id, kg, reps, completed = true) => ({ exercise_id, set_index: 1, kg, reps, completed });
@@ -48,19 +48,6 @@ test("storia esercizio: serie più pesante e volume per seduta, in ordine di dat
   assert.deepEqual(h.map((x) => [x.date, x.kg, x.reps, x.sets]), [["2026-11-09", 40, 10, 2], ["2026-11-16", 42.5, 10, 2]]);
   assert.equal(h[0].volume, 40 * 10 + 35 * 12);
   assert.deepEqual(exerciseHistory(sessions, "zz"), []);
-});
-
-test("record: serve un precedente, e la seduta in corso non conta contro se stessa", () => {
-  const sessions = [
-    session("s1", "2026-11-09", 1, "A", [set("a1", 40, 10), set("a2", null, 12)]),
-    session("s2", "2026-11-16", 2, "A", [set("a1", 45, 8)]),
-  ];
-  const best = bestLoads(sessions, "s2");
-  assert.equal(best.get("a1"), 40);
-  assert.equal(isRecord(best, "a1", 42.5), true);
-  assert.equal(isRecord(best, "a1", 40), false);
-  assert.equal(isRecord(best, "a2", 20), false); // nessun carico precedente: prima volta, non record
-  assert.equal(isRecord(best, "a1", null), false);
 });
 
 test("costanza: fatte, saltate, oggi e future; una seduta recuperata conta per la sua settimana", () => {

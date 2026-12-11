@@ -52,22 +52,6 @@ export function exerciseHistory(sessions, exerciseId) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Carico massimo per esercizio nelle sedute concluse, esclusa `exceptId`. Map exerciseId → kg. */
-export function bestLoads(sessions, exceptId = null) {
-  const best = new Map();
-  for (const s of sessions) {
-    if (s.status !== "done" || s.id === exceptId) continue;
-    for (const x of s.sets || []) {
-      if (!x.completed || x.kg == null || x.kind === "warmup") continue;
-      if (x.kg > (best.get(x.exercise_id) ?? 0)) best.set(x.exercise_id, x.kg);
-    }
-  }
-  return best;
-}
-
-/** Una serie è un record solo se esiste un precedente e lo supera (la prima volta non è un record). */
-export const isRecord = (best, exerciseId, kg) => kg != null && best.has(exerciseId) && kg > best.get(exerciseId);
-
 /**
  * Griglia della costanza: una cella per ogni seduta prevista dal programma.
  * @param schedule {weekdayIndex(0=lun): routine}
@@ -175,7 +159,7 @@ export function weeklyLoad(sessions, todayIso, weeks = 12) {
 }
 
 /** Record di carico nella storia di un esercizio (`exerciseHistory`): le sedute in cui la serie più pesante supera
- *  tutte quelle prima, con lo scarto. La prima seduta non è un record (come `isRecord`). */
+ *  tutte quelle prima, con lo scarto. La prima seduta non è un record. */
 export function loadRecords(hist) {
   const out = [];
   let best = null;

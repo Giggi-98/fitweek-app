@@ -52,60 +52,6 @@ export function countUp(root) {
   });
 }
 
-/** "Pop" elastico su un elemento (es. ✓ di una serie, valore cambiato con lo stepper). */
-export function pop(el, scale = 1.18) {
-  if (!el || reducedMotion() || !el.animate) return;
-  el.animate(
-    [{ transform: "scale(1)" }, { transform: `scale(${scale})` }, { transform: "scale(1)" }],
-    { duration: 320, easing: "cubic-bezier(.34,1.56,.64,1)" },
-  );
-}
-
-/** Piccolo sobbalzo verticale per un numero modificato. */
-export function bump(el, dir = 1) {
-  if (!el || reducedMotion() || !el.animate) return;
-  el.animate(
-    [{ transform: `translateY(${dir > 0 ? 6 : -6}px)`, opacity: 0.4 }, { transform: "translateY(0)", opacity: 1 }],
-    { duration: 220, easing: "cubic-bezier(.22,1,.36,1)" },
-  );
-}
-
-const CONFETTI_COLORS = ["#c8ff47", "#5eead4", "#fbbf24", "#f1f5f2", "#a3e635"];
-/** Coriandoli leggeri (DOM + WAAPI, nessuna libreria). origin: elemento o null = centro schermo. */
-export function confetti(origin = null, count = 36) {
-  if (reducedMotion() || !document.body.animate) return;
-  const r = origin?.getBoundingClientRect?.();
-  const x = r ? r.left + r.width / 2 : innerWidth / 2;
-  const y = r ? r.top + r.height / 2 : innerHeight / 3;
-  const layer = document.createElement("div");
-  layer.className = "confetti-layer";
-  document.body.append(layer);
-  let done = 0;
-  for (let i = 0; i < count; i++) {
-    const p = document.createElement("i");
-    p.style.left = `${x}px`;
-    p.style.top = `${y}px`;
-    p.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
-    if (i % 3 === 0) p.style.borderRadius = "50%";
-    layer.append(p);
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 80 + Math.random() * (origin ? 120 : 220);
-    const dx = Math.cos(angle) * dist;
-    const dy = Math.sin(angle) * dist - 60;
-    const rot = (Math.random() - 0.5) * 720;
-    p.animate(
-      [
-        { transform: "translate(-50%,-50%) scale(0.6) rotate(0deg)", opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy + 180}px)) scale(0.9) rotate(${rot}deg)`, opacity: 0 },
-      ],
-      { duration: 1100 + Math.random() * 500, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" },
-    ).onfinish = () => {
-      if (++done === count) layer.remove();
-    };
-  }
-}
-
 /** Anello di progresso SVG (valore 0..1). Il disegno parte da 0 grazie a CSS (@keyframes ring-draw). */
 export function ring(value, { size = 96, stroke = 9, label = "", sub = "", cls = "" } = {}) {
   const r = (size - stroke) / 2;

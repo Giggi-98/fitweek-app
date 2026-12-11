@@ -62,6 +62,7 @@ Programma e Impostazioni.
 
 **P1 — finire Adnixus** (incarico 02, incrementi 2–4)
 
+0. ~~Regressione della serie in più~~: corretta nella 1.32.1 ("Serie in più, solo oggi" sotto le serie e nel menu ⋯, con "Una serie in meno" finché non è registrata).
 5. Peso, Sonno e Orologio nello stile nuovo, con gli stessi grafici animati di Progressi. *M*
 6. "Giornata": decidere se torna (promemoria e agenda) o si fonde in Allenamento; oggi i promemoria si vedono solo
    da Impostazioni. *S per la decisione, M per il lavoro*

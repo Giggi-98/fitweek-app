@@ -11,7 +11,7 @@ import { choices, openModal, closeModal, toast } from "../ui.js";
 import { nextSet as savedSet, putBody } from "../workout/setrecord.js";
 import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, storage, uid } from "../util.js";
 import { commit, enqueue, flush, pendingCount } from "../workout/queue.js";
-import { addToday as addTodayChange, choicesOf, close, exerciseStatus, fromDeviceEdits, later, mergeLayout, move, nextExercise, ownSession, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
+import { addToday as addTodayChange, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, ownSession, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
 import { paintRest, prefs, restEnd, startRest, stopRest, stopRestFrom } from "../workout/timer.js";
 import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, previousFor, repRange, setRecords } from "../workout/calc.js";
 import { openExercisePage, openPicker, restLabel } from "../workout/exercise.js";
@@ -230,6 +230,7 @@ function exerciseBlock(session, ex, exs, c) {
     ${ex.notes ? `<p class="lg-instr">${icon("list-checks", "sm")}<span>${esc(ex.notes)}</span></p>` : ""}
     ${app.exNotes[ex.id] ? `<button type="button" class="lg-mynote" data-note-ex="${esc(ex.id)}">${icon("notebook-pen", "sm")}<span>${esc(app.exNotes[ex.id])}</span></button>` : ""}
     ${setList(session, ex)}
+    ${editable ? `<button type="button" class="link-btn lg-extra" data-extra-set="${esc(ex.id)}">${icon("plus", "sm")}Serie in più, solo oggi</button>` : ""}
     ${deletedNote(session, ex)}
     ${editable || ui.editing?.ex === ex.id ? editor(session, ex, ed) : closedNote(ex)}
     ${supersetHint(session, exs, ex)}
@@ -867,10 +868,14 @@ function openExerciseMenu(exId) {
   const at = list.indexOf(ex);
   const started = setsOf(s, ex.id).some((x) => x.completed);
   const open = isOpen(ex);
+  // Si toglie solo una serie prevista non ancora registrata (come fino alla 1.30).
+  const canDrop = ex.today > 1 && ex.today > Math.max(0, ...setsOf(s, ex.id).filter((x) => x.completed).map((x) => x.set_index));
   const item = (m, ic, label, sub = "") => `<button type="button" class="pick" data-m="${m}"><span>${icon(ic, "sm")} ${label}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
   openModal(
     `<h2 id="modal-title">${esc(ex.name)}</h2>
     <div class="pick-list">
+      ${open ? item("more", "plus", "Serie in più, solo oggi", `oggi ${ex.today + 1} invece di ${ex.today}`) : ""}
+      ${open && canDrop ? item("less", "minus", "Una serie in meno, solo oggi", `oggi ${ex.today - 1} invece di ${ex.today}`) : ""}
       ${item("late", "history", "Aggiungi una serie già fatta", "con l'orario, se lo ricordi")}
       ${open ? item("swap", "refresh-cw", "Sostituisci solo oggi", started ? "le serie fatte restano a questo esercizio" : "macchina occupata o diversa") : ""}
       ${open ? item("close", "circle-check", "Chiudi per oggi", started ? "il lavoro fatto resta" : "") : ""}
@@ -897,6 +902,7 @@ function openExerciseMenu(exId) {
       if (m === "page") return openExercisePage(ex.id), false;
       if (m === "plates") return openPlates(nextKg() || 20), false;
       if (m === "late") return openLateSet(ex), false;
+      if (m === "more" || m === "less") return changeLayout(extraSets(choicesFor(s), ex.id, m === "more" ? 1 : -1)), app.render(), true;
       if (t.dataset.rest !== undefined || t.dataset.kgstep !== undefined || t.dataset.unit || t.dataset.progression !== undefined) {
         const fields = t.dataset.progression !== undefined ? { progression: t.dataset.progression || null }
           : t.dataset.unit === "load" ? { load: ex.load === "perDumbbell" ? null : "perDumbbell" }
@@ -1001,6 +1007,7 @@ export async function onClick(t) {
   if (t.dataset.focus) return setFocus(s, t.dataset.focus), true;
   if (t.dataset.later) return markLater(s, exercisesOf(s).find((e) => e.id === t.dataset.later)), true;
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
+  if (t.dataset.extraSet) return changeLayout(extraSets(choicesFor(active()), t.dataset.extraSet, 1)), true;
   if (t.dataset.noteEx) return editExerciseNote(t.dataset.noteEx), false;
   if (t.dataset.editSet) {
     const exId = t.closest(".lg-ex").id.slice(3);

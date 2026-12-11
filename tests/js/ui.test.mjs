@@ -6,7 +6,6 @@ import { fakeBrowser } from "./helpers.mjs";
 
 fakeBrowser();
 const { choices, removalToast, tabs, tabKey, tabpanel, toast } = await import("../../static/js/ui.js");
-const { takeById, putBack } = await import("../../static/js/util.js");
 
 test("FW-UX-002: una sola scheda raggiungibile con Tab, quella attiva", () => {
   const html = tabs([["list", "Lista"], ["pantry", "Dispensa"], ["spend", "Spese"]], "pantry", "Spesa e dispensa");
@@ -62,28 +61,6 @@ test("FW-UX-002: le schede disattivate (giorni futuri del diario) si saltano", (
   assert.equal(tabKey(t[0], "End"), t[1]);
 });
 
-test("FW-UX-001: rimozione e ripristino riportano l'elenco com'era, nella stessa posizione", () => {
-  const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
-  const out = takeById(list, "b");
-  assert.deepEqual(out.list.map((x) => x.id), ["a", "c"]);
-  assert.deepEqual([out.item.id, out.index], ["b", 1]);
-  assert.deepEqual(putBack(out.list, out.item, out.index).map((x) => x.id), ["a", "b", "c"]);
-  assert.deepEqual(list.map((x) => x.id), ["a", "b", "c"], "l'elenco di partenza non viene modificato");
-});
-
-test("FW-UX-001: annullare due volte, o dopo che la voce è tornata da un altro dispositivo, non crea doppioni", () => {
-  const { list, item, index } = takeById([{ id: "a" }, { id: "b" }], "b");
-  const once = putBack(list, item, index);
-  assert.equal(putBack(once, item, index), once);
-  assert.deepEqual(putBack([{ id: "b", name: "modificata altrove" }], item, index), [{ id: "b", name: "modificata altrove" }]);
-});
-
-test("FW-UX-001: elenco cambiato nel frattempo → la voce torna comunque, in fondo se la posizione non esiste più", () => {
-  const { item, index } = takeById([{ id: "a" }, { id: "b" }, { id: "c" }], "c");
-  assert.deepEqual(putBack([], item, index).map((x) => x.id), ["c"]);
-  assert.deepEqual(takeById([{ id: "a" }], "zzz"), { list: [{ id: "a" }], item: null, index: -1 });
-});
-
 /** #toast finto: tiene il testo mostrato e il pulsante, che il test può "toccare". */
 function fakeToast() {
   const node = {
@@ -109,9 +86,10 @@ test("FW-UX-001: due rimozioni ravvicinate si annullano entrambe, con un solo to
   let list = [{ id: "pane" }, { id: "latte" }, { id: "uova" }];
   let saves = 0;
   const remove = (id) => {
-    const out = takeById(list, id);
-    list = out.list;
-    removalToast(`${id} rimosso dalla lista`, () => (list = putBack(list, out.item, out.index)), () => saves++);
+    const index = list.findIndex((x) => x.id === id);
+    const item = list[index];
+    list = list.filter((x) => x.id !== id);
+    removalToast(`${id} rimosso dalla lista`, () => (list = [...list.slice(0, index), item, ...list.slice(index)]), () => saves++);
   };
   remove("pane");
   assert.equal(node.text, "pane rimosso dalla lista");

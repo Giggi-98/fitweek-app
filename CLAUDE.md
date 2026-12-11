@@ -8,7 +8,7 @@ Guida operativa per Claude Code. Tienila coerente con il codice: se cambi archit
 
 Fuori dal prodotto (D-049): alimentazione, pasti, spesa, dispensa, proteine in polvere, codice a barre. Dalla 1.23 il frontend non li mostra più; API, tabelle e dati restano sul server come **legacy** (esportabili, mai cancellati in automatico) finché una fase del piano non li archivia.
 
-Dettagli: `docs/F0_CONTEXT.md` (verifica del piano sul codice, mappa dei dati, prova di storage), `docs/TRAINING_PROGRAM.md` (scheda dell'autore verificata sul PDF). `docs/PRODUCT_REQUIREMENTS.md` descrive ancora il prodotto personale fino alla 1.22.
+Dettagli: `docs/F0_CONTEXT.md` (verifica del piano sul codice, mappa dei dati, prova di storage), `docs/TRAINING_PROGRAM.md` (scheda dell'autore verificata sul PDF).
 
 ## Installazione esistente e dati dell'autore
 
@@ -82,7 +82,7 @@ static/js/backup.js  ripristino da backup JSON: cosa viene sostituito e cosa res
 static/js/reminders.js  motore promemoria in app + popup di inserimento rapido (pasto, pesata, altri)
 static/js/workout/   catalog.js (catalogo degli esercizi, video come ricerca su YouTube, D-109), programformat.js + programfile.js (formato fitweek.program, import/export), queue.js (coda offline), timer.js (recupero + preferenze), program.js (scheda: regole pure), calc.js (calcoli: regole pure), exercise.js (scheda dell'esercizio, editor, scelta)
 tests/               pytest; tests/e2e/ Playwright
-scripts/             app-logs.sh (diario dell'app dal DB live, sola lettura), backup.sh, backup-offsite.sh, restore.sh, check.sh, e2e.sh, deploy.sh, build-apk.sh [URL] [stable|next], bundle-www.sh (deploy-m1.sh: storico)
+scripts/             app-logs.sh (diario dell'app dal DB live, sola lettura), backup.sh, backup-offsite.sh, restore.sh, check.sh, e2e.sh, deploy.sh, build-apk.sh [URL] [stable|next], bundle-www.sh
 mobile/              progetto Capacitor: package.json (versioni esatte), www/offline.html, build/ (Dockerfile + build-inside.sh con i plugin SecureToken, AppUpdate, HealthConnect e WatchLink e le scorciatoie dall'icona), wear/ (app per l'orologio Wear OS)
 static/js/native.js  integrazione Android (no-op nel browser); static/js/schedule.js calcolo notifiche
 static/js/update.js  aggiornamento dell'app Android: versione installata contro APK sul server, avvio dell'installazione
@@ -92,7 +92,7 @@ docs/                documentazione (inclusi COMPATIBILITY.md, versioni e matric
 
 Design system v3 "sportivo premium, a schede": `docs/DESIGN_SYSTEM.md` (token, icone Lucide in `static/js/icons.js`, movimento in `static/js/motion.js`, grafici secondo la skill dataviz). **Orari sempre a 24 ore**: niente `type="time"`/`type="date"` nativi per i dati frequenti.
 
-Convenzioni frontend: ogni vista esporta `render()` e opzionalmente `onClick/onChange/onInput/onSubmit` (restituiscono `true` per ridisegnare) e `afterRender()` (misure sul DOM, es. puntatore della linea del tempo). I listener delle finestre vanno messi sugli elementi interni, mai su `#modal-body`, che è riusato da tutte le finestre. Ogni valore interpolato passa da `esc()`. Colori solo tramite token. Mai un `<button>` dentro una `<label>`: la label contiene solo il controllo e il suo testo, i pulsanti della riga sono fratelli (es. `.shoprow`). Una rimozione fatta con un solo tocco offre "Annulla" nel toast (`takeById`/`putBack` in `static/js/util.js` + `removalToast()` in `static/js/ui.js`, che tiene annullabili anche più rimozioni di fila), non una conferma.
+Convenzioni frontend: ogni vista esporta `render()` e opzionalmente `onClick/onChange/onInput/onSubmit` (restituiscono `true` per ridisegnare) e `afterRender()` (misure sul DOM, es. puntatore della linea del tempo). I listener delle finestre vanno messi sugli elementi interni, mai su `#modal-body`, che è riusato da tutte le finestre. Ogni valore interpolato passa da `esc()`. Colori solo tramite token. Mai un `<button>` dentro una `<label>`: la label contiene solo il controllo e il suo testo, i pulsanti della riga sono fratelli (es. `.shoprow`). Una rimozione fatta con un solo tocco offre "Annulla" nel toast (`removalToast()` in `static/js/ui.js`, che tiene annullabili anche più rimozioni di fila), non una conferma.
 
 ## Comandi
 
@@ -160,7 +160,6 @@ Il vecchio processo con revisori ChatGPT (D-025, D-027) è terminato: niente han
 
 ## Stato e roadmap
 
-- Audit iniziale: `docs/AUDIT-2026-11-09.md`.
 - Milestone e avanzamento: `docs/ROADMAP.md`.
 - Priorità da oggi (analisi del 2026-12-11): `docs/PIANO_MIGLIORIE.md` (P0 affidabilità, P1 fine di Adnixus, P2 funzioni, P3 distribuzione).
 - Piano di evoluzione: `docs/EVOLUTION_PLAN.md`; stato delle fasi e incrementi in `docs/ROADMAP.md`; verifica iniziale in `docs/F0_CONTEXT.md`. Review storiche (archivio): `origin/review/engineering`.

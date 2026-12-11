@@ -39,7 +39,6 @@ export const CARDIO_MIN = 10;
 export const cardioBpm = (week) => (week <= 4 ? "130–150" : "150–170");
 export const PROGRAM_WEEKS = 8; // scheda dell'autore: vale finché l'utente non sceglie una durata (D-055)
 export const weeksOf = (state) => state?.programWeeks || PROGRAM_WEEKS;
-export const todayName = () => DAYS[(new Date().getDay() + 6) % 7];
 
 // Promemoria di funzioni uscite dal prodotto (pasti e spesa, D-049): restano nei dati, ma l'app non li mostra,
 // non apre più i loro flussi e non li programma come notifiche.

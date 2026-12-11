@@ -499,8 +499,6 @@ td small { display: block; color: var(--color-text-muted); font-size: var(--text
 .modal-secondary button { border: 0; background: none; color: var(--color-text-muted); font-weight: 650; min-height: var(--tap); }
 
 /* coriandoli */
-.confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
-.confetti-layer i { position: absolute; width: 8px; height: 12px; border-radius: 2px; }
 
 /* ================================================================== impostazioni */
 .rem-row { display: grid; grid-template-columns: 92px 1fr; gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
