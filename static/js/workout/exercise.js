@@ -12,6 +12,7 @@ import { exerciseSessions, workSets } from "./calc.js";
 import { exerciseHeart, sameLoadHeart } from "../health.js";
 import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
+import { CATALOG, matches, videoSearch } from "./catalog.js";
 import { fmtW, massUnit, toUnit } from "../units.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
@@ -94,7 +95,7 @@ export function openExercisePage(id, routine = null) {
         ${linked.length ? `<ul class="ex-history">${linked.map((k) => `<li><span>${esc(exerciseName(k))}</span><button type="button" class="link-btn" data-unlink="${esc(k)}">Scollega</button></li>`).join("")}</ul>` : ""}
         <p class="subtle">${linked.length ? "Le serie di questi esercizi contano qui. Nessuna serie registrata viene modificata: scollegando tornano separate." : "Se in passato hai fatto lo stesso movimento con un altro nome, puoi unirne lo storico a questo. Nessuna serie registrata viene modificata."}</p>
         <button type="button" class="btn small" data-m="link">${icon("link", "sm")}Collega lo storico di un altro esercizio</button></div>
-      <div class="button-row">${routine ? `<button type="button" class="btn" data-m="edit">${icon("pencil", "sm")}Modifica esercizio</button>` : ""}${video ? `<a class="btn" href="${esc(video)}" target="_blank" rel="noopener noreferrer">${icon("circle-play", "sm")}Video</a>` : ""}</div>
+      <div class="button-row">${routine ? `<button type="button" class="btn" data-m="edit">${icon("pencil", "sm")}Modifica esercizio</button>` : ""}<a class="btn" href="${esc(video || videoSearch(ex.name))}" target="_blank" rel="noopener noreferrer">${icon("circle-play", "sm")}${video ? "Video" : "Cerca il video"}</a></div>
       <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
       (t) => {
         if (t.dataset.m === "close") return true;
@@ -238,17 +239,27 @@ export const newExerciseId = () => `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice
 export function openPicker({ title, hint = "", exclude = [], onPick, existingOnly = false, again = [], onAgain = null }) {
   const items = library(app.state, exclude);
   const where = (e) => (routinesOf(e.id).length ? routinesOf(e.id).map((d) => dayLabel(app.state, d)).join(", ") : "già usato");
+  // Dal catalogo solo i nomi che l'utente non ha già: il suo esercizio con lo stesso nome porta lo storico.
+  const catalog = existingOnly ? [] : CATALOG.map((c, i) => ({ ...c, i })).filter((c) => !sameName(app.state, c.name));
+  const groups = [...new Set(catalog.map((c) => c.muscle))];
   openModal(
     `<h2 id="modal-title">${esc(title)}</h2>
     ${hint ? `<p class="subtle">${esc(hint)}</p>` : ""}
-    ${existingOnly ? "" : `<div class="new-ex"><input id="xp-name" maxlength="120" placeholder="Nuovo esercizio: scrivi il nome" aria-label="Nome del nuovo esercizio"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>`}
-    ${items.length ? `<div class="pick-group"><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    ${existingOnly ? "" : `<div class="new-ex"><input id="xp-name" type="search" maxlength="120" placeholder="Cerca o scrivi un nome" aria-label="Cerca un esercizio o scrivi il nome di uno nuovo" autocomplete="off"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>`}
+    ${items.length ? `<div class="pick-group" data-own><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}" data-q="${esc(`${e.name} ${muscleOf(e)}`)}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    ${catalog.length ? `<div class="pick-group catalog" data-catalog><span class="eyebrow">Catalogo · ${catalog.length} esercizi, ognuno con il video</span>
+      ${groups.map((g) => `<details class="cat-group"><summary>${esc(g === "Altro" ? "Cardio e altro" : g)}<small>${catalog.filter((c) => c.muscle === g).length}</small></summary><div class="pick-list">${catalog.filter((c) => c.muscle === g).map((c) => `<button type="button" class="pick" data-cat="${c.i}" data-q="${esc(`${c.name} ${c.muscle}`)}"><span>${esc(c.name)}</span><small>${esc(c.muscle)}</small></button>`).join("")}</div></details>`).join("")}
+      <p class="subtle" data-no-match hidden>Nessun esercizio trovato: tocca «Crea» per aggiungerlo con questo nome.</p></div>` : ""}
     ${again.length ? `<div class="pick-group"><span class="eyebrow">Un'altra volta nella giornata</span><div class="pick-list">${again.map((e) => `<button type="button" class="pick" data-again="${esc(e.id)}"><span>${esc(e.name)}</span><small>serie e storico separati</small></button>`).join("")}</div></div>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
       if (t.dataset.pick) return !onPick({ ...items.find((e) => e.id === t.dataset.pick) }, false);
       if (t.dataset.again) return !onAgain(again.find((e) => e.id === t.dataset.again));
+      if (t.dataset.cat) {
+        const c = CATALOG[Number(t.dataset.cat)];
+        return !onPick({ id: newExerciseId(), name: c.name, muscle: c.muscle, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: videoSearch(c.name) }, true);
+      }
       if (t.dataset.m !== "new") return false;
       const name = $("#xp-name").value.trim();
       if (!name) return toast("Scrivi il nome dell'esercizio"), false;
@@ -262,4 +273,20 @@ export function openPicker({ title, hint = "", exclude = [], onPick, existingOnl
       return !onPick({ id: newExerciseId(), name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
     },
   );
+  $("#xp-name")?.addEventListener("input", (e) => filterPicker(e.target.value));
+}
+
+/** Filtra la finestra di scelta mentre si scrive: i gruppi del catalogo con risultati si aprono, gli altri spariscono. */
+function filterPicker(query) {
+  const q = query.trim();
+  for (const b of $$("#modal-body [data-q]")) b.hidden = Boolean(q) && !matches({ name: b.dataset.q }, q);
+  for (const d of $$("#modal-body .cat-group")) {
+    const any = [...d.querySelectorAll("[data-q]")].some((b) => !b.hidden);
+    d.hidden = !any;
+    d.open = Boolean(q) && any;
+  }
+  const own = $("#modal-body [data-own]");
+  if (own) own.hidden = Boolean(q) && !own.querySelector("[data-q]:not([hidden])");
+  const none = $("#modal-body [data-no-match]");
+  if (none) none.hidden = !q || Boolean($("#modal-body [data-q]:not([hidden])"));
 }

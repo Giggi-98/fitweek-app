@@ -789,15 +789,20 @@ function cancelSession() {
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m !== "delete") return t.dataset.m === "close";
-      enqueue("DELETE", sessionPath(s), undefined, `delete:${s.id}`);
-      app.today.active_session = null;
-      storage.remove(EDITS_KEY);
-      storage.remove(FOCUS_KEY);
-      stopRest();
+      dropSession(s);
       location.hash = "#training";
       return true;
     },
   );
+}
+
+/** Toglie la seduta aperta con le sue bozze; da Allenamento senza conferma solo se non ha serie registrate. */
+export function dropSession(s) {
+  enqueue("DELETE", sessionPath(s), undefined, `delete:${s.id}`);
+  app.today.active_session = null;
+  storage.remove(EDITS_KEY);
+  storage.remove(FOCUS_KEY);
+  stopRest();
 }
 
 /** Un esercizio scelto per oggi: se è nuovo entra tra "i tuoi esercizi", così lo storico avrà il suo nome. */

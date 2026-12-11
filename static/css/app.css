@@ -1161,3 +1161,15 @@ table.cons thead th.current { color: var(--color-accent-text); }
   .pgrid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .vbars { height: 240px; }
 }
+
+/* Catalogo degli esercizi nella finestra di scelta */
+.pick[hidden], .pick-group[hidden], .cat-group[hidden] { display: none; }
+.catalog { gap: var(--space-1); }
+.cat-group { border-bottom: 1px solid var(--color-border); }
+.cat-group summary { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); cursor: pointer; font-weight: 650; list-style: none; }
+.cat-group summary::-webkit-details-marker { display: none; }
+.cat-group summary small { margin-left: auto; color: var(--color-text-muted); font-weight: 500; }
+.cat-group summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--color-text-muted); border-bottom: 2px solid var(--color-text-muted); transform: rotate(45deg); margin: 0 4px 4px var(--space-2); transition: transform var(--motion-fast); }
+.cat-group[open] summary::after { transform: rotate(-135deg); margin-bottom: -2px; }
+.cat-group .pick-list { padding-bottom: var(--space-3); }
+.pick small { color: var(--color-text-muted); }

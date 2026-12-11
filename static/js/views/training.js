@@ -14,7 +14,7 @@ import { plannedSets, programNameOf } from "../workout/program.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { openImport } from "./programio.js";
 import { editSession } from "./progress.js";
-import { active, addToday, lastDone, progressOf, startSession, writeSet } from "./logger.js";
+import { active, addToday, dropSession, lastDone, progressOf, startSession, writeSet } from "./logger.js";
 
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
 const ui = { routine: null, week: null };
@@ -39,6 +39,7 @@ function resumeCard(s) {
     <h2>${esc(sessionLabel(app.state, s))}</h2>
     <p class="muted">${esc(since)} · ${done} di ${planned} serie</p>
     <a class="btn primary xl full" href="#log">${icon("play")}Riprendi</a>
+    ${s.sets.some((x) => x.completed) ? "" : `<div class="hero-actions"><button type="button" class="btn ghost" data-drop-empty>Annulla seduta</button></div>`}
   </section>
   ${othersNote()}`;
 }
@@ -214,6 +215,13 @@ export async function onClick(t) {
     location.hash = "#log";
     addToday();
     return false;
+  }
+  if (t.matches("[data-drop-empty]")) {
+    const s = active();
+    if (!s || s.sets.some((x) => x.completed)) return true; // nel frattempo è arrivata una serie (altro dispositivo): resta "Riprendi"
+    dropSession(s);
+    toast("Seduta annullata: nessuna serie era registrata");
+    return true;
   }
   if (t.matches("[data-change-day]")) return openDayPicker(), false;
   if (t.matches("[data-first-import]")) return openImport(), false;
