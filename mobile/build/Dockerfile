@@ -9,5 +9,6 @@ RUN mkdir -p $ANDROID_SDK_ROOT/cmdline-tools \
     && unzip -q /tmp/tools.zip -d $ANDROID_SDK_ROOT/cmdline-tools && mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest \
     && rm /tmp/tools.zip
 ENV PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/build-tools/37.0.0
-RUN yes | sdkmanager --licenses >/dev/null && sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+# build-tools 36.0.0: quella che AGP 9.4 chiede da sé; preinstallata per non scaricarla a ogni build
+RUN yes | sdkmanager --licenses >/dev/null && sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" >/dev/null
 WORKDIR /work
