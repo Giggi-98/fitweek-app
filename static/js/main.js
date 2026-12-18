@@ -17,7 +17,6 @@ import { $, $$, fmtDate, normalizeTime } from "./util.js";
 import { tracks } from "./constants.js";
 import { brandMark, icon } from "./icons.js";
 import { enter, transition } from "./motion.js";
-import * as dashboard from "./views/dashboard.js";
 import * as progress from "./views/progress.js";
 import * as settings from "./views/settings.js";
 import * as training from "./views/training.js";
@@ -36,15 +35,13 @@ initAppLog({ platform: standalone ? "app" : globalThis.Capacitor?.isNativePlatfo
 settings.applyTheme();
 
 // Tre destinazioni (Allenamento, Progressi, Programma) più Impostazioni dalla testata; la seduta (#log) è una vista
-// a sé, senza navigazione globale. "Giornata" (#dashboard) resta raggiungibile finché le sue parti non hanno un posto
-// in Progressi e Impostazioni (FITWEEK_02 §4, incremento 3).
+// a sé, senza navigazione globale. I promemoria di oggi stanno in Allenamento (D-110): #dashboard apre Allenamento.
 const VIEWS = {
   training: { title: "Allenamento", mod: training, eyebrow: () => fmtDate(app.today?.date || "") },
   log: { title: "Seduta", mod: logger, immersive: true },
   progress: { title: "Progressi", mod: progress },
   program: { title: "Programma", mod: program },
   settings: { title: "Impostazioni", mod: settings },
-  dashboard: { title: "Giornata", mod: dashboard, eyebrow: () => fmtDate(app.today?.date || "") },
 };
 const current = () => VIEWS[app.view].mod;
 

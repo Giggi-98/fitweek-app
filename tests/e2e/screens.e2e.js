@@ -15,7 +15,6 @@ const PAGES = [
   ['progress', ['training', 'weight', 'sleep', 'heart']],
   ['program', [null]],
   ['settings', [null, 's:reminders', 's:data']],
-  ['dashboard', [null]],
 ];
 
 async function seed(request) {
@@ -26,6 +25,8 @@ async function seed(request) {
   for (const r of (await call('/api/v1/reminders')).items) {
     await call(`/api/v1/reminders/${r.id}`, 'PUT', { weekday: r.weekday, time: r.time, kind: r.kind, slot: r.slot, title: r.title, action: r.action, enabled: false });
   }
+  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  await call('/api/v1/reminders/screens-r1', 'PUT', { weekday, time: '21:30', kind: 'custom', slot: null, title: 'Stretching', action: 'none', enabled: true });
   const s = await call('/api/state');
   s.data.weights = [90.1, 89.8, 89.9, 89.5, 89.4, 89.2].map((w, i) => ({ id: `w${i}`, date: day(-12 + i * 2), weight: w }));
   await call('/api/state', 'PUT', s);

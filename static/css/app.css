@@ -819,6 +819,9 @@ details.more[open] { display: grid; gap: var(--space-3); }
 .row-main strong { font-weight: 600; }
 .row-main small { color: var(--color-text-muted); font-size: var(--text-sm); }
 .row-static .button-row { flex-wrap: nowrap; }
+.row-time { flex: 0 0 auto; min-width: 3.2em; font-weight: 700; color: var(--color-text-muted); }
+.row.is-done .row-main strong { color: var(--color-text-muted); }
+.row.is-done > .icon { color: var(--color-accent-text); }
 
 /* ================================================================== Allenamento (home) */
 .home { display: grid; gap: var(--space-4); }

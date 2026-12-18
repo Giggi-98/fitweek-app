@@ -1,12 +1,14 @@
 // Allenamento (FITWEEK_02 §6): entrare in ciò che serve adesso. Una seduta aperta si riprende; altrimenti la giornata
 // proposta e "Inizia allenamento"; "Cambia giornata" e "Allenamento libero" restano a un tocco. La seduta vive in
 // views/logger.js (#log); la modifica del programma in views/program.js (#program).
-import { FREE_ROUTINE, dayLabel, firstRoutine, routineDays, scheduleOf, sessionLabel, weeksOf } from "../constants.js";
+import { FREE_ROUTINE, dayLabel, firstRoutine, routineDays, scheduleOf, sessionLabel, tracks, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { app, loadAll, persistState } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
-import { esc, fmtDate, fmtTime, isoDate, num, storage, uid } from "../util.js";
+import { esc, fmtDate, fmtDuration, fmtTime, isoDate, num, storage, uid } from "../util.js";
+import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
+import { fmtW, massUnit } from "../units.js";
 import { enqueue } from "../workout/queue.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
@@ -27,7 +29,32 @@ const emptyProgram = () => Object.values(app.state.routines).every((l) => !l.len
 // ---- render -------------------------------------------------------------------------------
 export function render() {
   const s = active();
-  return `${legacyDraftBanner()}<div class="home">${s ? resumeCard(s) : emptyProgram() ? emptyCard() : startCard()}</div>`;
+  return `${legacyDraftBanner()}<div class="home">${s ? resumeCard(s) : emptyProgram() ? emptyCard() : startCard()}${todayList()}</div>`;
+}
+
+// ---- oggi: promemoria della giornata e registrazioni rapide (al posto della vista Giornata, D-110) ----------
+const STATE_TEXT = { snoozed: "Posticipato", skipped: "Non oggi", done: "Fatto" };
+function todayList() {
+  const items = app.agenda
+    .filter((i) => i.action !== "start_workout") // l'allenamento ha già la sua scheda qui sopra
+    .map((i) => ({ ...i, shown: i.state === "snoozed" ? fmtTime(i.due_at) : i.time }))
+    .sort((a, b) => a.shown.localeCompare(b.shown));
+  const row = (attrs, time, title, sub, open) =>
+    `<li><button type="button" class="row ${open ? "" : "is-done"}" ${attrs}>${time ? `<span class="row-time num">${esc(time)}</span>` : ""}<span class="row-main"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${icon(open ? "chevron-right" : "circle-check", "sm")}</button></li>`;
+  const rows = items.map((i) => {
+    const open = i.state === "pending" || i.state === "snoozed";
+    return row(`data-agenda="${esc(i.id)}"`, i.shown, i.title, i.detail || STATE_TEXT[i.state] || (i.due ? "Da fare" : ""), open);
+  });
+  const has = (kind) => items.some((i) => i.kind === kind);
+  if (tracks(app.state.features, "weight") && !has("weigh_in")) {
+    const w = app.state.weights.find((x) => x.date === app.today.date);
+    rows.push(row("data-weigh", "", "Peso", w ? `${fmtW(w.weight)} ${massUnit()}` : "Non ancora registrato oggi", !w));
+  }
+  if (tracks(app.state.features, "sleep") && !has("sleep")) {
+    const n = app.sleep.items.find((x) => x.date === app.today.date);
+    rows.push(row("data-sleep", "", "Sonno di stanotte", n ? `${fmtDuration(n.duration_min)} · ${n.bed_time}–${n.wake_time}` : "Non ancora registrato", !n));
+  }
+  return rows.length ? `<section class="plan-preview today-list" aria-labelledby="today-title"><h3 id="today-title">Oggi</h3><ul class="rows">${rows.join("")}</ul></section>` : "";
 }
 
 /** Seduta aperta: "Riprendi" è l'azione principale, con la data se non è di oggi. */
@@ -224,6 +251,13 @@ export async function onClick(t) {
     return true;
   }
   if (t.matches("[data-change-day]")) return openDayPicker(), false;
+  if (t.dataset.agenda) {
+    const item = app.agenda.find((i) => i.id === t.dataset.agenda);
+    if (item) openReminder(item);
+    return false;
+  }
+  if (t.matches("[data-weigh]")) return openWeighIn(), false;
+  if (t.matches("[data-sleep]")) return openSleepLog({ date: app.today.date }), false;
   if (t.matches("[data-first-import]")) return openImport(), false;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, startRoutine()), false;
   if (t.dataset.missedDo) return (ui.routine = t.dataset.missedDo), true;
@@ -243,18 +277,3 @@ export async function onClick(t) {
   }
   return false;
 }
-
-/** Per la vista Giornata: sintesi dello stato allenamento di oggi. */
-export function todayStatus() {
-  const t = app.today;
-  const s = active();
-  if (s) {
-    const { planned, done } = progressOf(s);
-    return { kind: "active", routine: s.routine, week: s.week, done, planned };
-  }
-  const doneToday = t.done_today[0] || app.sessions.find((x) => x.date === t.date && x.status === "done");
-  if (doneToday) return { kind: "done", routine: doneToday.routine, week: doneToday.week };
-  if (t.routine) return { kind: "planned", routine: t.routine, week: t.program_week };
-  return { kind: "rest", week: t.program_week };
-}
-

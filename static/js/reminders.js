@@ -146,7 +146,7 @@ function openSimple(item) {
   );
 }
 
-/** Apre il flusso giusto per un elemento dell'agenda (anche a mano, dalla dashboard). */
+/** Apre il flusso giusto per un elemento dell'agenda (anche a mano, dalla sezione Oggi di Allenamento). */
 export function openReminder(item) {
   shownThisSession.add(item.id);
   if (item.action === "log_weight") return openWeighIn({ reminderId: item.id });
@@ -164,7 +164,7 @@ async function tick() {
   }
   if (modalOpen() || app.today?.active_session) return; // non disturbare durante l'allenamento
   // Solo l'evento scaduto più recente e non più vecchio di 3 ore: gli arretrati restano
-  // nell'agenda della dashboard, senza una raffica di popup all'apertura dell'app.
+  // nella sezione Oggi di Allenamento, senza una raffica di popup all'apertura dell'app.
   const horizon = Date.now() - 3 * 3600_000;
   const due = app.agenda
     .filter((i) => i.due && !shownThisSession.has(i.id) && new Date(i.due_at).getTime() >= horizon)
