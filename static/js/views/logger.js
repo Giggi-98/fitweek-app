@@ -13,7 +13,8 @@ import { $, esc, fmtClock, fmtDate, fmtNum, isoDate, num, storage, uid } from ".
 import { commit, enqueue, flush, pendingCount } from "../workout/queue.js";
 import { addToday as addTodayChange, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, ownSession, plannedToday, progressOf as sessionProgress, skipToday, swap, unskip } from "../workout/session.js";
 import { paintRest, prefs, restEnd, startRest, stopRest, stopRestFrom } from "../workout/timer.js";
-import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, previousFor, repRange, setRecords } from "../workout/calc.js";
+import { PLATES, platesPerSide, RECORD_LABEL, exerciseBests, exerciseSummary, goalFor, previousFor, repRange, setRecords, warmupSets } from "../workout/calc.js";
+import { equipmentOf } from "../workout/catalog.js";
 import { openExercisePage, openPicker, restLabel } from "../workout/exercise.js";
 import { canReadHealth, heartLive, importHealth } from "../watch.js";
 import { setHeart } from "../health.js";
@@ -81,10 +82,20 @@ function setFocus(session, exId) {
   ui.rir = false;
 }
 
-/** La prossima serie da registrare: la prima prevista non ancora fatta, poi una in più. */
+/** Posizioni delle serie di riscaldamento di un esercizio, registrate o in bozza: non tolgono posto alle previste. */
+function warmIndexes(session, ex, ed = edits(session.id)) {
+  const out = new Set(setsOf(session, ex.id).filter((x) => x.kind === "warmup").map((x) => x.set_index));
+  for (const [key, kind] of Object.entries(ed.kinds)) if (kind === "warmup" && key.startsWith(`${ex.id}:`)) out.add(num(key.slice(ex.id.length + 1)));
+  return out;
+}
+/** Numero della serie di lavoro in posizione `idx` (le serie dell'ultima volta non contano il riscaldamento). */
+const workIndex = (session, ex, idx) => idx - [...warmIndexes(session, ex)].filter((i) => i < idx).length;
+
+/** La prossima serie da registrare: la prima prevista (riscaldamento compreso) non ancora fatta, poi una in più. */
 function draftIndex(session, ex) {
-  for (let i = 1; i <= ex.today; i++) if (!logged(session, ex.id, i)?.completed) return i;
-  return Math.max(ex.today, 0, ...setsOf(session, ex.id).map((x) => x.set_index)) + 1;
+  const last = ex.today + warmIndexes(session, ex).size;
+  for (let i = 1; i <= last; i++) if (!logged(session, ex.id, i)?.completed) return i;
+  return Math.max(last, 0, ...setsOf(session, ex.id).map((x) => x.set_index)) + 1;
 }
 
 /** Valori proposti e da dove vengono (§7 "Provenienza delle proposte"): bozza scritta, serie di prima in questa
@@ -98,7 +109,7 @@ function proposal(session, ex, idx, ed) {
   const before = setsOf(session, ex.id).filter((x) => x.completed && x.set_index < idx && x.kind !== "warmup").pop();
   if (before) return { kg: before.kg, reps: before.reps, from: `Come la serie ${before.set_index}` };
   const last = lastTime(session, ex.id);
-  const p = last?.sets[idx - 1] || last?.sets.at(-1);
+  const p = last?.sets[workIndex(session, ex, idx) - 1] || last?.sets.at(-1);
   if (p) return { kg: p.kg, reps: p.reps, from: `Come l'ultima volta · ${fmtDate(last.date)}` };
   const fixed = /^\d{1,3}$/.test(String(ex.reps).trim()) ? Number(ex.reps) : null;
   return { kg: null, reps: fixed, from: fixed != null ? "Ripetizioni dal programma" : "" };
@@ -229,6 +240,7 @@ function exerciseBlock(session, ex, exs, c) {
     ${reference(session, ex)}
     ${ex.notes ? `<p class="lg-instr">${icon("list-checks", "sm")}<span>${esc(ex.notes)}</span></p>` : ""}
     ${app.exNotes[ex.id] ? `<button type="button" class="lg-mynote" data-note-ex="${esc(ex.id)}">${icon("notebook-pen", "sm")}<span>${esc(app.exNotes[ex.id])}</span></button>` : ""}
+    ${editable ? warmupOffer(session, ex, ed) : ""}
     ${setList(session, ex)}
     ${editable ? `<button type="button" class="link-btn lg-extra" data-extra-set="${esc(ex.id)}">${icon("plus", "sm")}Serie in più, solo oggi</button>` : ""}
     ${deletedNote(session, ex)}
@@ -237,11 +249,47 @@ function exerciseBlock(session, ex, exs, c) {
   </section>`;
 }
 
+/** Riscaldamento proposto (P2.13) prima della prima serie di un esercizio con carico: si aggiunge con un tocco come
+ *  bozze di tipo riscaldamento, da confermare una per una; non conta in volume e record (`isWork`). */
+function warmupFor(session, ex, ed) {
+  const last = lastTime(session, ex.id);
+  const goal = prefs().goals && last ? goalFor(ex.progression, last.sets, 1, repRange(ex.reps), kgStepOf(ex.id)) : null;
+  const work = goal?.kg ?? proposal(session, ex, 1, ed).kg;
+  const bar = ex.load !== "perDumbbell" && equipmentOf(ex.name) === "Bilanciere" ? BARS[0] : 0;
+  return { bar, sets: warmupSets(work, kgStepOf(ex.id), bar) };
+}
+function warmupOffer(session, ex, ed) {
+  if (ui.editing || setsOf(session, ex.id).length || warmIndexes(session, ex, ed).size) return "";
+  const { bar, sets } = warmupFor(session, ex, ed);
+  if (!sets.length) return "";
+  const plates = (kg) => {
+    if (!bar || massUnit() !== "kg") return "";
+    const r = platesPerSide(kg, bar);
+    return r.perSide.length ? `${r.perSide.map((p) => fmtNum(p)).join(" + ")} per lato` : "solo bilanciere";
+  };
+  return `<div class="lg-warm">
+    <div class="lg-warm-head"><span class="eyebrow">Riscaldamento proposto</span><button type="button" class="btn small" data-warmup="${esc(ex.id)}">${icon("plus", "sm")}Aggiungi</button></div>
+    <ol class="lg-warm-list">${sets.map((w) => `<li><strong class="num">${esc(fmtW(w.kg))} ${massUnit()} × ${w.reps}</strong>${plates(w.kg) ? `<small>${esc(plates(w.kg))}</small>` : ""}</li>`).join("")}</ol>
+  </div>`;
+}
+function addWarmup(s, exId) {
+  const ex = exercisesOf(s).find((e) => e.id === exId);
+  const ed = edits(s.id);
+  const before = structuredClone(ed);
+  const { sets } = warmupFor(s, ex, ed);
+  sets.forEach((w, i) => {
+    ed.values[`${exId}:${i + 1}`] = { kg: w.kg, reps: w.reps };
+    ed.kinds[`${exId}:${i + 1}`] = "warmup";
+  });
+  saveEdits(ed);
+  toast(`${sets.length} ${sets.length === 1 ? "serie" : "serie"} di riscaldamento da confermare`, { action: "Annulla", onAction: () => (saveEdits(before), app.render()) });
+}
+
 /** Precedente: contesto, non consiglio. Dichiara da quale giornata viene. */
 function reference(session, ex) {
   const last = lastTime(session, ex.id);
   if (!last) return `<p class="lg-ref">Nessun precedente: il primo riferimento sarà questa seduta.</p>`;
-  const idx = ui.editing?.ex === ex.id ? ui.editing.idx : draftIndex(session, ex);
+  const idx = workIndex(session, ex, ui.editing?.ex === ex.id ? ui.editing.idx : draftIndex(session, ex));
   const p = last.sets[idx - 1] || last.sets.at(-1);
   const where = last.routine === session.routine ? "Ultima nella stessa giornata" : `Ultima volta · ${dayLabel(app.state, last.routine)}`;
   return `<p class="lg-ref">${esc(where)} · <strong>${esc(fmtSet(p))}</strong> <span class="muted">${esc(fmtDate(last.date))}</span></p>`;
@@ -297,8 +345,8 @@ function editor(session, ex, ed) {
   const v = own ? { kg: own.kg, reps: own.reps, from: "" } : proposal(session, ex, idx, ed);
   const kind = own?.kind || ed.kinds[key] || "normal";
   const rir = own ? own.rir : ed.rirs[key] ?? null;
-  const extra = !editing && idx > ex.today;
-  const head = editing ? `Modifica serie ${idx}` : `Serie ${idx}${extra ? " · in più" : ""} · bozza`;
+  const extra = !editing && idx > ex.today + warmIndexes(session, ex, ed).size;
+  const head = editing ? `Modifica serie ${idx}` : `Serie ${idx}${kind === "warmup" ? " · riscaldamento" : extra ? " · in più" : ""} · bozza`;
   const units = unitsOf(ex);
   const kgLabel = `${massUnit()}${ex.load === "perDumbbell" ? " · per manubrio" : ""}`;
   const repsLabel = ex.perSide ? "ripetizioni per lato" : "ripetizioni";
@@ -306,7 +354,7 @@ function editor(session, ex, ed) {
   const step = fmtW(kgStepOf(ex.id), 2);
   return `<form class="lg-editor ${editing ? "is-editing" : ""}" id="lg-editor" data-ex="${esc(ex.id)}" data-idx="${idx}" novalidate aria-label="${esc(head)}">
     <div class="lg-editor-head"><span class="eyebrow">${esc(head)}</span>${v.from ? `<span class="lg-source">${esc(v.from)}</span>` : ""}</div>
-    ${goalLine(session, ex, idx, editing)}
+    ${kind === "warmup" ? "" : goalLine(session, ex, idx, editing)}
     <div class="lg-fields">
       <div class="lg-field">
         <label for="lg-kg">${esc(kgLabel)}</label>
@@ -333,7 +381,7 @@ function editor(session, ex, ed) {
 function goalLine(session, ex, idx, editing) {
   if (editing || !prefs().goals) return "";
   const last = lastTime(session, ex.id);
-  const goal = last && goalFor(ex.progression, last.sets, idx, repRange(ex.reps), kgStepOf(ex.id));
+  const goal = last && goalFor(ex.progression, last.sets, workIndex(session, ex, idx), repRange(ex.reps), kgStepOf(ex.id));
   const typed = edits(session.id).values[`${ex.id}:${idx}`];
   if (!goal || (typed && typed.kg === goal.kg && typed.reps === goal.reps)) return "";
   return `<div class="lg-goal"><span>Obiettivo dalla progressione: <strong class="num">${fmtW(goal.kg)} ${massUnit()} × ${goal.reps}</strong></span><button type="button" class="btn small" data-goal="${esc(ex.id)}:${idx}" data-kg="${goal.kg}" data-reps="${goal.reps}">Usa</button></div>`;
@@ -1007,6 +1055,7 @@ export async function onClick(t) {
   if (t.dataset.focus) return setFocus(s, t.dataset.focus), true;
   if (t.dataset.later) return markLater(s, exercisesOf(s).find((e) => e.id === t.dataset.later)), true;
   if (t.dataset.exMenu) return openExerciseMenu(t.dataset.exMenu), false;
+  if (t.dataset.warmup) return addWarmup(active(), t.dataset.warmup), true;
   if (t.dataset.extraSet) return changeLayout(extraSets(choicesFor(active()), t.dataset.extraSet, 1)), true;
   if (t.dataset.noteEx) return editExerciseNote(t.dataset.noteEx), false;
   if (t.dataset.editSet) {

@@ -153,6 +153,22 @@ export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
  * che ci sta. @returns {perSide: [kg…], rest} con `rest` = kg per lato che i dischi non riescono a fare
  * (0 se il carico è esatto); null se il carico è sotto il bilanciere.
  */
+/** Riscaldamento proposto (P2.13): percentuale del carico di lavoro × ripetizioni. Scelta dell'autore, 2026-12-18. */
+export const WARMUP = [[0.4, 8], [0.6, 5], [0.8, 3]];
+export const WARMUP_MIN_KG = 20; // sotto questo carico di lavoro non si propone
+
+/** Serie di riscaldamento per un carico di lavoro: arrotondate al passo, mai sotto il bilanciere (`bar`, 0 se non
+ *  c'è) né uguali tra loro o al lavoro. @returns [{kg, reps}], vuoto sotto WARMUP_MIN_KG. */
+export function warmupSets(workKg, step = 2.5, bar = 0) {
+  if (!(workKg >= WARMUP_MIN_KG) || !(step > 0)) return [];
+  const out = [];
+  for (const [pct, reps] of WARMUP) {
+    const kg = Math.max(bar, Math.round(Math.round((workKg * pct) / step) * step * 100) / 100);
+    if (kg > 0 && kg < workKg && !out.some((w) => w.kg === kg)) out.push({ kg, reps });
+  }
+  return out;
+}
+
 export function platesPerSide(total, bar = 20, plates = PLATES) {
   if (!(total >= bar)) return null;
   let side = Math.round(((total - bar) / 2) * 100) / 100;

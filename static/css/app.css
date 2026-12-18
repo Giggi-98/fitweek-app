@@ -970,3 +970,9 @@ table.cons thead th.current { color: var(--color-accent-text); }
 .deload-row small { color: var(--color-text-muted); font-size: var(--text-sm); }
 .deload-row.on { border-color: var(--color-accent); }
 .deload-row .btn { flex: none; }
+/* riscaldamento proposto (P2.13) nella seduta */
+.lg-warm { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); border: 1px dashed var(--color-border); }
+.lg-warm-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.lg-warm-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.lg-warm-list li { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); }
+.lg-warm-list small { color: var(--color-text-muted); }

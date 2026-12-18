@@ -37,10 +37,29 @@ async function seed(request) {
   }
   const sid = 'screens-1';
   await call('/api/v1/workout-sessions', 'POST', { id: sid, routine: 'A', week, date: day(-2) });
-  for (const [ex, idx, kg, reps] of [['a1', 1, 40, 10], ['a1', 2, 40, 9], ['a2', 1, 22.5, 12]]) {
+  for (const [ex, idx, kg, reps] of [['a1', 1, 40, 10], ['a1', 2, 40, 9], ['a2', 1, 22.5, 12], ...['A', 'B', 'C'].map((r) => [`cat-${r}`, 1, 40, 10])]) {
     await call(`/api/v1/workout-sessions/${sid}/sets/${ex}/${idx}`, 'PUT', { kg, reps, rir: 2, completed: true, kind: 'normal' });
   }
   await call(`/api/v1/workout-sessions/${sid}`, 'PATCH', { status: 'done', ended_at: new Date().toISOString(), duration_min: 68 });
+}
+
+/** Riscaldamento proposto in seduta (P2.13): obiettivo 42,5 kg dopo 40 × 10 → 17,5 × 8, 25 × 5, 35 × 3 come bozze
+ *  da confermare. Ultimo passo del giro, a 390 px: la seduta resta aperta. */
+async function warmupFlow(page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { location.hash = '#training'; });
+  await page.waitForTimeout(300);
+  await page.click('#content [data-start]:not([disabled])');
+  await page.waitForSelector('.lg-warm');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/screens-390-light-warmup.png` });
+  check('riscaldamento proposto dal carico dell\'ultima volta', (await page.textContent('.lg-warm-list')).replace(/\s+/g, ' ').includes('17,5 kg × 8'));
+  await page.click('[data-warmup]');
+  await page.waitForSelector('.lg-warm', { state: 'detached' });
+  check('prima bozza di riscaldamento', (await page.textContent('.lg-editor-head')).includes('riscaldamento') && (await page.inputValue('#lg-kg')) === '17,5');
+  await page.click('[data-record]');
+  await page.waitForSelector('.lg-editor[data-idx="2"]');
+  check('poi la seconda di riscaldamento', (await page.textContent('.lg-editor-head')).includes('riscaldamento') && (await page.inputValue('#lg-kg')) === '25');
 }
 
 /** Promemoria: modifica dalla finestra, interruttore, eliminazione con "Annulla". */
@@ -167,6 +186,7 @@ async function modalShots(page, tag) {
       }
     }
     await modalShots(page, `${width}-${scheme}`);
+    if (width === 1280 && scheme === 'light') await warmupFlow(page); // ultimo: lascia la seduta aperta
     check(`${width} px ${scheme}: nessuna vista scorre in orizzontale`, !wide.length, wide.join(', '));
     await ctx.close();
   }

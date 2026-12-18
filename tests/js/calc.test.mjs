@@ -112,3 +112,14 @@ test("regola di progressione dell'esercizio: serie per serie, tutte in cima, nes
   assert.equal(goalFor("none", top, 1, [8, 10], 2.5), null);
   assert.equal(goalFor("set", [], 1, [8, 10], 2.5), null);
 });
+
+test("riscaldamento proposto: 40/60/80 % al passo, mai sotto il bilanciere, niente doppioni, niente sotto 20 kg", async () => {
+  const { warmupSets } = await import("../../static/js/workout/calc.js");
+  assert.deepEqual(warmupSets(100, 2.5, 20), [{ kg: 40, reps: 8 }, { kg: 60, reps: 5 }, { kg: 80, reps: 3 }]);
+  assert.deepEqual(warmupSets(62.5, 2.5, 20), [{ kg: 25, reps: 8 }, { kg: 37.5, reps: 5 }, { kg: 50, reps: 3 }]);
+  assert.deepEqual(warmupSets(40, 2.5, 20), [{ kg: 20, reps: 8 }, { kg: 25, reps: 5 }, { kg: 32.5, reps: 3 }], "il 40 % di 40 sale al bilanciere");
+  assert.deepEqual(warmupSets(25, 2.5, 20), [{ kg: 20, reps: 8 }], "bilanciere solo una volta, mai pari al lavoro");
+  assert.deepEqual(warmupSets(24, 2), [{ kg: 10, reps: 8 }, { kg: 14, reps: 5 }, { kg: 20, reps: 3 }]);
+  assert.deepEqual(warmupSets(17.5), [], "carico leggero: nessuna proposta");
+  assert.deepEqual(warmupSets(null), []);
+});
