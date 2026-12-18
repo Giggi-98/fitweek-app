@@ -70,23 +70,16 @@ Programma e Impostazioni.
 
 **P2 — allenamento più utile** (funzioni nuove, in ordine di valore per chi si allena)
 
-10. **Scheda dell'esercizio dal catalogo**: gruppo muscolare secondario, attrezzo, due righe di tecnica scritte da
-    noi (mai copiate), immagine o animazione solo con licenza chiara. Filtri per attrezzo nella ricerca. *M*
-11. **Video preferito**: dalla pagina dell'esercizio "Usa questo video" incollando il link scelto su YouTube, al
-    posto della ricerca. *S*
-12. **Settimana di scarico** proposta dal programma (non automatica): un tocco per ridurre serie o carichi di una
-    settimana, con la regola scritta e reversibile. *M*
-13. **Riscaldamento proposto** per gli esercizi pesanti (percentuali del carico di lavoro, dischi per lato già
-    calcolati). *S*
+10. ~~Scheda dell'esercizio dal catalogo~~: fatto nella 1.34.0 (tecnica scritta da noi, nessuna immagine).
+11. ~~Video preferito~~: fatto nella 1.34.0.
+12. ~~Settimana di scarico~~: fatto nella 1.34.0: metà serie per eccesso, stesso carico (D-111).
+13. ~~Riscaldamento proposto~~: fatto nella 1.34.0: 40/60/80 %, bozze da confermare.
 14. **Promemoria del recupero a schermo spento** affidabile anche senza orologio (notifica già presente: da provare
     sul telefono, punto 2). *S*
-15. **Riepilogo della settimana** la domenica sera: sedute, volume, record, cosa propone la settimana dopo. Tono
-    neutro, mai rimproveri. *S*
-16. **Misure corporee** oltre a peso e vita (braccio, petto, coscia), facoltative, con lo storico che non si
-    sovrascrive mai. *M*
-17. **Libreria di programmi di esempio** generici (full body 3 giorni, upper/lower, push/pull/legs) da duplicare e
-    modificare; scritti da noi, mai copiati da libri o app. *M*
-18. **Note vocali** o note rapide per serie (già c'è la nota per esercizio). *S*
+15. ~~Riepilogo della settimana~~: fatto nella 1.34.0: scheda in Allenamento la domenica sera e il lunedì.
+16. ~~Misure corporee~~: fatto nella 1.34.0.
+17. ~~Libreria di programmi di esempio~~: fatto nella 1.34.0: full body, upper/lower, push/pull/legs.
+18. ~~Note vocali~~: nota rapida per serie fatta nella 1.34.0 (D-112); note vocali scartate.
 
 **P3 — usabile da altre persone** (F6–F7)
 

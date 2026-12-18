@@ -30,7 +30,15 @@ test("il momento della serie: segnata, dichiarata, stimata o sconosciuta", () =>
 
 test("il corpo del PUT rimanda id e tempi, così il server non li azzera", () => {
   const s = nextSet(undefined, { kg: 40, reps: 10, set_id: "s-9", performed_at: t(1), time_basis: "declared" }, t(30), slot);
-  assert.deepEqual(putBody(s), { kg: 40, reps: 10, rir: null, completed: true, kind: "normal", set_id: "s-9", logged_at: t(30), performed_at: t(1), time_basis: "declared" });
+  assert.deepEqual(putBody(s), { kg: 40, reps: 10, rir: null, completed: true, kind: "normal", set_id: "s-9", logged_at: t(30), performed_at: t(1), time_basis: "declared", note: "" });
+});
+
+test("nota della serie (P2.18): un corpo senza nota la lascia, una vuota la toglie", () => {
+  const first = nextSet(undefined, { kg: 40, reps: 10, note: "presa larga" }, t(1), slot);
+  const kept = nextSet(first, { kg: 42.5, reps: 10 }, t(2), slot);
+  assert.equal(kept.note, "presa larga");
+  assert.equal(nextSet(kept, { kg: 42.5, reps: 10, note: "" }, t(3), slot).note, "");
+  assert.equal(putBody(kept).note, "presa larga");
 });
 
 test("battito: una correzione fatta più tardi non sposta la serie su un altro tratto della curva", () => {

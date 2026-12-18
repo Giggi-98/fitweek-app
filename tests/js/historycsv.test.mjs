@@ -15,11 +15,11 @@ test("una riga per serie delle sedute concluse, dalla più vecchia, con nomi e t
     { id: "s3", date: "2026-12-09", status: "in_progress", routine: "A", week: 2, sets: [set("a1", 1, 45, 8)] },
   ];
   const lines = historyCsv(state, sessions).split("\r\n");
-  assert.equal(lines[0], "﻿Data;Programma;Giornata;Settimana;Durata (min);Esercizio;Serie;Tipo;Kg;Ripetizioni;RIR;Confermata");
+  assert.equal(lines[0], "﻿Data;Programma;Giornata;Settimana;Durata (min);Esercizio;Serie;Tipo;Kg;Ripetizioni;RIR;Confermata;Nota");
   assert.deepEqual(lines.slice(1), [
-    "2026-12-01;;Tirata;1;;Lat machine;1;riscaldamento;20;12;;no",
-    "2026-12-01;;Tirata;1;;Lat machine;2;normale;40;10;;sì",
-    '2026-12-08;Forza;Tirata pesante;2;50;"Lat machine; presa stretta";1;normale;42,5;8;2;sì',
+    "2026-12-01;;Tirata;1;;Lat machine;1;riscaldamento;20;12;;no;",
+    "2026-12-01;;Tirata;1;;Lat machine;2;normale;40;10;;sì;",
+    '2026-12-08;Forza;Tirata pesante;2;50;"Lat machine; presa stretta";1;normale;42,5;8;2;sì;',
     "",
   ]);
 });

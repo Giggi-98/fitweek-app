@@ -983,3 +983,6 @@ table.cons thead th.current { color: var(--color-accent-text); }
 .recap-line { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .recap-line svg { color: var(--color-accent); flex: none; }
 .kpi-grid.recap-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* nota della serie (P2.18) */
+.lg-set-note { grid-column: 2 / -1; padding-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 500; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.lg-setnote { margin: 0; }

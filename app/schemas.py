@@ -435,6 +435,7 @@ class SetLogPut(Strict):
     logged_at: Optional[IsoDateTime] = None  # quando è stata segnata la prima volta (anche se arriva dalla coda)
     performed_at: Optional[IsoDateTime] = None
     time_basis: TimeBasis = "logged"
+    note: Optional[Text(200)] = None  # P2.18; assente (client fino alla 1.33) = resta quella salvata, "" = tolta
 
 
 class ProgramWeekPut(Strict):
@@ -483,6 +484,7 @@ class BackupSet(Strict):
     time_basis: TimeBasis = "logged"
     updated_at: Optional[Text(40)] = None
     rev: int = Field(default=1, ge=1)
+    note: Text(200) = ""
 
 
 class BackupSession(Strict):

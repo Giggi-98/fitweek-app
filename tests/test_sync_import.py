@@ -41,7 +41,7 @@ def test_import_into_an_empty_server_keeps_ids_revisions_times_and_choices(auth_
     assert body["ok"] is True and body["sessions"] == 1 and body["server_id"] == auth_client.get("/api/v1/sync/info").json()["server_id"]
     s = auth_client.get("/api/v1/workout-sessions/ph-1").json()
     assert s["layout"] == PHONE_SESSION["layout"] and s["rev"] == 9 and s["notes"] == "dal telefono"
-    assert s["sets"][0] | {} == {**PHONE_SESSION["sets"][0], "completed": True}
+    assert s["sets"][0] | {} == {**PHONE_SESSION["sets"][0], "completed": True, "note": ""}
     assert auth_client.get("/api/state").json()["data"]["routines"]["A"][0]["name"] == "Panca"
     assert auth_client.get("/api/v1/exercise-notes").json()["items"][0]["note"] == "sedile 4"
     assert auth_client.get("/api/v1/sync/info").json()["empty"] is False

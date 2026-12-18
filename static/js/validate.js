@@ -38,6 +38,7 @@ const SET = {
   set_id: opt((v) => typeof v === "string" && SET_ID.test(v)),
   logged_at: opt((v) => typeof v === "string" && DATETIME.test(v)), performed_at: opt((v) => typeof v === "string" && DATETIME.test(v)),
   time_basis: (v) => BASES.includes(v),
+  note: opt((v) => typeof v === "string" && v.length <= 200),
 };
 const CREATE = {
   id: (v) => typeof v === "string" && ID.test(v), routine: (v) => typeof v === "string" && v.length >= 1 && v.length <= 20,

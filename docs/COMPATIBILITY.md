@@ -8,7 +8,7 @@ prove sul telefono mancano ancora (stato in `docs/ROADMAP.md`).
 | Parte | Dove | Regola |
 |---|---|---|
 | Versione | `APP_VERSION` in `app/__init__.py` | uguale per server, webapp e APK della stessa build |
-| Schema del DB | `MIGRATIONS` in `app/migrations.py` (18 alla 1.30.0) | solo in avanti, additivo e idempotente; backup automatico prima di ogni migrazione |
+| Schema del DB | `MIGRATIONS` in `app/migrations.py` (19 alla 1.34.0: `set_logs.note`; 18 alla 1.30.0) | solo in avanti, additivo e idempotente; backup automatico prima di ogni migrazione |
 | Protocollo di collegamento | `PROTOCOL` in `app/sync.py` e `static/js/pairing.js` (1 dalla 1.30.0) | cambia solo se un'app più vecchia non può più capire `/api/v1/sync/*` |
 | Archivio del telefono | `MIGRATIONS` in `static/js/archive.js` (3 dalla 1.29.1) | solo in avanti, sul telefono |
 | Bozza del primo avvio | `WIZARD_VERSION` in `static/js/wizard.js` (1) | una bozza più nuova non si prosegue: resta intera (`unrecoverable`) |

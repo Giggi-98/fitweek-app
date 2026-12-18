@@ -95,3 +95,30 @@ def test_migration_17_backfills_set_identity_and_times(tmp_path):
     row = c.execute("SELECT set_id, logged_at, updated_at, rev, time_basis, performed_at, kg FROM set_logs").fetchone()
     assert row == ("a1.2", "2026-11-09T18:00:00+01:00", "2026-11-09T18:00:00+01:00", 1, "logged", None, 50)
     c.close()
+
+
+def test_set_note_is_kept_by_old_clients_cleared_with_empty_and_in_the_backup(auth_client):
+    """P2.18: nota rapida per serie. Un client senza il campo (fino alla 1.33) non la cancella; "" la toglie."""
+    new_session(auth_client)
+    auth_client.put(SET, json={"kg": 40, "reps": 10, "note": "presa larga"})
+    auth_client.put(SET, json={"kg": 42.5, "reps": 10})
+    assert the_set(auth_client)["note"] == "presa larga"
+    backup = auth_client.get("/api/backup").json()
+    auth_client.put(SET, json={"kg": 42.5, "reps": 10, "note": ""})
+    assert the_set(auth_client)["note"] == ""
+    assert auth_client.post("/api/v1/restore", json=backup).status_code == 200
+    assert the_set(auth_client)["note"] == "presa larga"
+    assert auth_client.put(SET, json={"kg": 40, "reps": 10, "note": "x" * 201}).status_code == 422
+
+
+def test_migration_19_adds_an_empty_note_to_existing_sets(tmp_path):
+    db = tmp_path / "f.sqlite"
+    legacy_db(db)
+    run_migrations(db, tmp_path / "backups")
+    with sqlite3.connect(db) as c:
+        c.execute("INSERT INTO workout_sessions (id, routine, week, date, status, created_at, updated_at)"
+                  " VALUES ('s1', 'A', 3, '2026-11-09', 'done', 't', 't')")
+        c.execute("INSERT INTO set_logs (session_id, exercise_id, set_index, kg, reps, logged_at) VALUES ('s1', 'a1', 1, 50, 8, 't')")
+        assert "note" in {r[1] for r in c.execute("PRAGMA table_info(set_logs)")}
+        assert c.execute("SELECT count(*) FROM set_logs WHERE note != ''").fetchone()[0] == 0
+    run_migrations(db, tmp_path / "backups")  # idempotente

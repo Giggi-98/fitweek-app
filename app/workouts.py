@@ -21,7 +21,7 @@ SESSION_COLS = (
 )
 EMPTY_LAYOUT = {"v": {}, "at": {}}
 
-SET_COLS = "exercise_id, set_index, kg, reps, rir, completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev"
+SET_COLS = "exercise_id, set_index, kg, reps, rir, completed, kind, logged_at, set_id, performed_at, time_basis, updated_at, rev, note"
 
 
 def now_iso() -> str:
@@ -291,7 +291,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
 
     def _saved_set(c: sqlite3.Connection, sid: str, exercise_id: str, set_index: int) -> sqlite3.Row | None:
         c.row_factory = sqlite3.Row
-        return c.execute("SELECT logged_at, updated_at, set_id, rev, completed FROM set_logs"
+        return c.execute("SELECT logged_at, updated_at, set_id, rev, completed, note FROM set_logs"
                          " WHERE session_id=? AND exercise_id=? AND set_index=?", (sid, exercise_id, set_index)).fetchone()
 
     def _set_time(c: sqlite3.Connection, sid: str, exercise_id: str, set_index: int) -> str | None:
@@ -339,15 +339,16 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
             logged = body.logged_at or (saved["logged_at"] if saved and not recompleted else edited)
             set_id = saved["set_id"] if saved else body.set_id or f"{exercise_id}.{set_index}"
             rev = saved["rev"] + 1 if saved else 1
+            note = body.note if body.note is not None else (saved["note"] if saved else "")
             c.execute(
                 "INSERT INTO set_logs (session_id, exercise_id, set_index, kg, reps, rir, completed, kind, logged_at,"
-                " set_id, performed_at, time_basis, updated_at, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " set_id, performed_at, time_basis, updated_at, rev, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(session_id, exercise_id, set_index) DO UPDATE SET"
                 " kg=excluded.kg, reps=excluded.reps, rir=excluded.rir, completed=excluded.completed, kind=excluded.kind,"
                 " logged_at=excluded.logged_at, performed_at=excluded.performed_at, time_basis=excluded.time_basis,"
-                " updated_at=excluded.updated_at, rev=excluded.rev",
+                " updated_at=excluded.updated_at, rev=excluded.rev, note=excluded.note",
                 (sid, exercise_id, set_index, body.kg, body.reps, body.rir, int(body.completed), body.kind, logged,
-                 set_id, body.performed_at, body.time_basis, edited, rev),
+                 set_id, body.performed_at, body.time_basis, edited, rev, note),
             )
             c.execute("UPDATE workout_sessions SET updated_at=?, rev=rev+1 WHERE id=?", (now_iso(), sid))
         return {"ok": True, "set_id": set_id, "rev": rev}

@@ -31,6 +31,7 @@ export function nextSet(saved, body, at, { exercise_id, set_index }) {
     time_basis: body.time_basis || "logged",
     updated_at: at,
     rev: saved ? (saved.rev || 1) + 1 : 1,
+    note: body.note ?? saved?.note ?? "", // assente = resta quella salvata, come sul server (P2.18)
   };
 }
 
@@ -38,4 +39,5 @@ export function nextSet(saved, body, at, { exercise_id, set_index }) {
 export const putBody = (s) => ({
   kg: s.kg, reps: s.reps, rir: s.rir, completed: s.completed, kind: s.kind,
   set_id: s.set_id, logged_at: s.logged_at, performed_at: s.performed_at ?? null, time_basis: s.time_basis || "logged",
+  note: s.note || "",
 });

@@ -556,6 +556,13 @@ def _m018_server_identity(c: sqlite3.Connection) -> None:
     )
 
 
+def _m019_set_notes(c: sqlite3.Connection) -> None:
+    """Nota rapida per serie (1.34.0, P2.18): solo una colonna nuova, vuota per le serie di prima."""
+    cols = {row[1] for row in c.execute("PRAGMA table_info(set_logs)")}
+    if "note" not in cols:
+        c.execute("ALTER TABLE set_logs ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -575,6 +582,7 @@ MIGRATIONS: list[Migration] = [
     (16, "client_logs", _m016_client_logs),
     (17, "set_times_and_session_layout", _m017_set_times_and_session_layout),
     (18, "server_identity", _m018_server_identity),
+    (19, "set_notes", _m019_set_notes),
 ]
 
 

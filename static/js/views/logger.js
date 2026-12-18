@@ -31,7 +31,7 @@ const COOLDOWN_MS = 700; // dopo una registrazione: un secondo tocco involontari
 
 // editing: {ex, idx} serie registrata in modifica · saving: chiave → "saving"|"error" · errors: campo → testo
 // summary: seduta appena conclusa · rir: la riga RIR della bozza è aperta
-const ui = { editing: null, saving: new Map(), errors: {}, summary: null, rir: false, busy: false, cooldown: 0, justDone: null };
+const ui = { editing: null, saving: new Map(), errors: {}, summary: null, rir: false, note: false, busy: false, cooldown: 0, justDone: null };
 
 // ---- dati derivati ------------------------------------------------------------------------
 export const active = () => app.today?.active_session || null;
@@ -80,6 +80,7 @@ function setFocus(session, exId) {
   ui.editing = null;
   ui.errors = {};
   ui.rir = false;
+  ui.note = false;
 }
 
 /** Posizioni delle serie di riscaldamento di un esercizio, registrate o in bozza: non tolgono posto alle previste. */
@@ -305,12 +306,12 @@ function setList(session, ex) {
     const records = s.completed ? setRecords(bests, s) : [];
     const editing = ui.editing?.ex === ex.id && ui.editing.idx === s.set_index;
     const mark = records.length ? icon("trophy", "sm") : KIND_MARK[s.kind] || s.set_index;
-    const what = `Serie ${s.set_index}${s.kind !== "normal" ? `, ${KIND_NAME[s.kind].toLowerCase()}` : ""}: ${fmtSet(s)}${s.rir != null ? `, RIR ${s.rir}` : ""}${records.length ? `, record di ${records.map((r) => RECORD_LABEL[r]).join(" e ")}` : ""}`;
+    const what = `Serie ${s.set_index}${s.kind !== "normal" ? `, ${KIND_NAME[s.kind].toLowerCase()}` : ""}: ${fmtSet(s)}${s.rir != null ? `, RIR ${s.rir}` : ""}${s.note ? `, nota: ${s.note}` : ""}${records.length ? `, record di ${records.map((r) => RECORD_LABEL[r]).join(" e ")}` : ""}`;
     const right = state === "saving" ? `<span class="lg-set-state">Salvataggio…</span>`
       : state === "error" ? `<span class="lg-set-state bad">Non salvata</span>`
       : `<span class="lg-set-state ok" aria-hidden="true">${icon("check", "sm")}</span>`;
     return `<li><button type="button" class="lg-set ${editing ? "editing" : ""} ${state || ""} ${ui.justDone === key ? "just" : ""} ${records.length ? "pr" : ""}" data-edit-set="${s.set_index}" aria-label="${esc(what)}. ${state === "error" ? "Non salvata sul telefono: tocca per riprovare" : "Tocca per modificare"}">
-      <span class="lg-set-n">${mark}</span><span class="num">${s.kg == null ? "—" : `${fmtW(s.kg)} ${massUnit()}`}</span><span class="num">${esc(s.reps ?? "—")}${s.rir != null ? `<small> · RIR ${esc(s.rir)}</small>` : ""}</span>${right}
+      <span class="lg-set-n">${mark}</span><span class="num">${s.kg == null ? "—" : `${fmtW(s.kg)} ${massUnit()}`}</span><span class="num">${esc(s.reps ?? "—")}${s.rir != null ? `<small> · RIR ${esc(s.rir)}</small>` : ""}</span>${right}${s.note ? `<span class="lg-set-note">${esc(s.note)}</span>` : ""}
     </button></li>`;
   };
   return `<div class="lg-sets"><div class="lg-sets-head" aria-hidden="true"><span>Serie</span><span>Carico</span><span>Rip.</span><span></span></div><ol aria-label="Serie registrate">${sets.map(row).join("")}</ol></div>`;
@@ -345,6 +346,7 @@ function editor(session, ex, ed) {
   const v = own ? { kg: own.kg, reps: own.reps, from: "" } : proposal(session, ex, idx, ed);
   const kind = own?.kind || ed.kinds[key] || "normal";
   const rir = own ? own.rir : ed.rirs[key] ?? null;
+  const note = own ? own.note || "" : ed.values[key]?.note ?? logged(session, ex.id, idx)?.note ?? "";
   const extra = !editing && idx > ex.today + warmIndexes(session, ex, ed).size;
   const head = editing ? `Modifica serie ${idx}` : `Serie ${idx}${kind === "warmup" ? " · riscaldamento" : extra ? " · in più" : ""} · bozza`;
   const units = unitsOf(ex);
@@ -370,9 +372,10 @@ function editor(session, ex, ed) {
     <div class="lg-extra">
       <button type="button" class="link-btn small" data-kind aria-label="Tipo di serie: ${esc(KIND_NAME[kind])}. Tocca per cambiarlo">Tipo · ${esc(KIND_NAME[kind])}</button>
       <button type="button" class="link-btn small" data-rir-toggle aria-expanded="${ui.rir}">RIR${rir != null ? ` · ${rir === 4 ? "4+" : rir}` : ""}</button>
-      <button type="button" class="link-btn small" data-note-ex="${esc(ex.id)}">Nota</button>
+      <button type="button" class="link-btn small" data-setnote-toggle aria-expanded="${ui.note || Boolean(note)}">Nota${note ? " · scritta" : ""}</button>
       ${editing ? `<button type="button" class="link-btn small danger" data-delete-set="${idx}">Elimina serie</button>` : ""}
     </div>
+    ${ui.note || note ? `<div class="field lg-setnote"><label for="lg-note">Nota della serie</label><input id="lg-note" data-field="note" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(note)}" placeholder="es. presa larga, gomito sensibile"></div>` : ""}
     ${ui.rir ? `<div class="lg-rir" role="group" aria-label="Ripetizioni di riserva (facoltativo)">${RIR_CHOICES.map(([val, l]) => `<button type="button" class="chip ${rir === val ? "active" : ""}" aria-pressed="${rir === val}" data-rir="${val}">${l}</button>`).join("")}</div>` : ""}
   </form>`;
 }
@@ -580,7 +583,7 @@ export function writeSet(session, exId, idx, values, completed, opts = {}) {
   const saved = logged(session, exId, idx);
   const { rir = saved?.rir ?? null, kind = saved?.kind || "normal", performed_at = saved?.performed_at, time_basis = saved?.time_basis } = opts;
   const at = new Date().toISOString();
-  const item = savedSet(saved, { kg: values.kg, reps: values.reps, rir, completed, kind, set_id: saved?.set_id || `s-${uid().slice(0, 12)}`, performed_at, time_basis }, at, { exercise_id: exId, set_index: idx });
+  const item = savedSet(saved, { kg: values.kg, reps: values.reps, rir, completed, kind, set_id: saved?.set_id || `s-${uid().slice(0, 12)}`, performed_at, time_basis, note: values.note }, at, { exercise_id: exId, set_index: idx });
   session.sets = [...session.sets.filter((x) => x !== saved), item];
   return enqueue("PUT", setPath(session, exId, idx), putBody(item), `set:${exId}:${idx}:${session.id}`).then((r) => {
     if (!r.ok) session.sets = [...session.sets.filter((x) => x !== item), ...(saved ? [saved] : [])]; // rifiutata: nulla è cambiato
@@ -598,7 +601,8 @@ function restOrNext(session, exId, idx) {
 function readEditor(form) {
   const kg = form.querySelector("[data-field=kg]");
   const reps = form.querySelector("[data-field=reps]");
-  return { kg: typedKg(parseNum(kg.value), kg.dataset.kg === "" ? null : Number(kg.dataset.kg)), reps: parseNum(reps.value) };
+  const note = form.querySelector("[data-field=note]");
+  return { kg: typedKg(parseNum(kg.value), kg.dataset.kg === "" ? null : Number(kg.dataset.kg)), reps: parseNum(reps.value), ...(note ? { note: note.value.trim().slice(0, 200) } : {}) };
 }
 function validate(v) {
   const errors = {};
@@ -660,6 +664,7 @@ async function record(form) {
     announce(`Serie ${idx} registrata: ${fmtSet(logged(s, exId, idx))}`);
   }
   ui.rir = false;
+  ui.note = false;
   app.render();
   return false;
 }
@@ -930,6 +935,7 @@ function openExerciseMenu(exId) {
       ${open ? (ex.added && !started ? item("skip", "x", "Togli da questa seduta") : item("skip", "skip-forward", "Salta oggi", started ? "le serie fatte restano" : "")) : ""}
       ${at > 0 ? item("up", "arrow-up", "Sposta prima, solo oggi") : ""}${at < list.length - 1 ? item("down", "arrow-down", "Sposta dopo, solo oggi") : ""}
       ${item("page", "chart-line", "Storia e record")}
+      ${item("note", "notebook-pen", "Nota dell'esercizio", "resta per le prossime sedute")}
       ${ex.load === "perDumbbell" || massUnit() === "lb" ? "" : item("plates", "dumbbell", "Dischi da caricare")}
     </div>
     <details class="more"><summary>Impostazioni dell'esercizio</summary>
@@ -948,6 +954,7 @@ function openExerciseMenu(exId) {
       const m = t.dataset.m;
       if (m === "cancel") return true;
       if (m === "page") return openExercisePage(ex.id), false;
+      if (m === "note") return editExerciseNote(ex.id), false;
       if (m === "plates") return openPlates(nextKg() || 20), false;
       if (m === "late") return openLateSet(ex), false;
       if (m === "more" || m === "less") return changeLayout(extraSets(choicesFor(s), ex.id, m === "more" ? 1 : -1)), app.render(), true;
@@ -1083,6 +1090,13 @@ export async function onClick(t) {
     return true;
   }
   if (t.matches("[data-rir-toggle]")) return rememberDraft(t.closest("form")), (ui.rir = !ui.rir), true;
+  if (t.matches("[data-setnote-toggle]")) {
+    rememberDraft(t.closest("form"));
+    ui.note = !ui.note;
+    app.render();
+    if (ui.note) document.getElementById("lg-note")?.focus();
+    return false;
+  }
   if (t.dataset.rir !== undefined) {
     const form = t.closest("form");
     const key = `${form.dataset.ex}:${form.dataset.idx}`;

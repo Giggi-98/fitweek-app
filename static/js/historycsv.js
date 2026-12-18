@@ -4,7 +4,7 @@
 import { findExercise } from "./workout/program.js";
 import { sessionLabel } from "./constants.js";
 
-const HEAD = ["Data", "Programma", "Giornata", "Settimana", "Durata (min)", "Esercizio", "Serie", "Tipo", "Kg", "Ripetizioni", "RIR", "Confermata"];
+const HEAD = ["Data", "Programma", "Giornata", "Settimana", "Durata (min)", "Esercizio", "Serie", "Tipo", "Kg", "Ripetizioni", "RIR", "Confermata", "Nota"];
 const KIND = { normal: "normale", warmup: "riscaldamento", drop: "drop", failure: "cedimento" };
 
 const cell = (v) => {
@@ -22,7 +22,7 @@ export function historyCsv(state, sessions) {
       const names = new Map((s.plan?.exercises || []).map((e) => [e.id, e.name]));
       return [...s.sets]
         .sort((a, b) => String(a.logged_at || "").localeCompare(String(b.logged_at || "")) || a.set_index - b.set_index)
-        .map((x) => [s.date, s.plan?.program || "", sessionLabel(state, s), s.week, s.duration_min, names.get(x.exercise_id) || findExercise(state, x.exercise_id)?.name || x.exercise_id, x.set_index, KIND[x.kind] || x.kind, x.kg, x.reps, x.rir, x.completed ? "sì" : "no"]);
+        .map((x) => [s.date, s.plan?.program || "", sessionLabel(state, s), s.week, s.duration_min, names.get(x.exercise_id) || findExercise(state, x.exercise_id)?.name || x.exercise_id, x.set_index, KIND[x.kind] || x.kind, x.kg, x.reps, x.rir, x.completed ? "sì" : "no", x.note || ""]);
     });
   return `﻿${[HEAD, ...rows].map((r) => r.map(cell).join(";")).join("\r\n")}\r\n`;
 }
