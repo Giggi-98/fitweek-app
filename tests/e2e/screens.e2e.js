@@ -9,11 +9,13 @@ const SHOTS = process.env.E2E_SHOTS || __dirname;
 const out = [];
 const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`);
 
+// [vista, schede (data-tab) o pagine di Impostazioni (data-section, prefisso "s:")]
 const PAGES = [
-  ['dashboard', ['day', 'week']],
   ['training', [null]],
-  ['progress', ['weight', 'training', 'sleep', 'heart']],
-  ['settings', ['general', 'reminders', 'data']],
+  ['progress', ['training', 'weight', 'sleep', 'heart']],
+  ['program', [null]],
+  ['settings', [null, 's:reminders', 's:data']],
+  ['dashboard', [null]],
 ];
 
 async function seed(request) {
@@ -64,6 +66,16 @@ async function seed(request) {
       await page.evaluate((v) => (location.hash = `#${v}`), view);
       await page.waitForTimeout(400); // transizione tra le viste
       for (const tab of tabs) {
+        if (tab?.startsWith('s:')) {
+          await page.evaluate((v) => (location.hash = `#${v}`), 'training');
+          await page.waitForTimeout(300);
+          await page.evaluate((v) => (location.hash = `#${v}`), view);
+          await page.waitForTimeout(300);
+          await page.click(`#content [data-section=${tab.slice(2)}]`);
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/screens-${width}-${scheme}-${view}-${tab.slice(2)}.png`, fullPage: true });
+          continue;
+        }
         const tabEl = page.locator(`#content [role=tab][data-tab=${tab}]`);
         // su schermo largo alcune schede sono affiancate, non scelte: una sola schermata, con il nome della prima
         const hidden = tab && !(await tabEl.isVisible());

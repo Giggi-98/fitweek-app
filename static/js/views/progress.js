@@ -6,17 +6,17 @@ import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
 import { consistency, exerciseHistory, loadRecords, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth, weeklyLoad } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
-import { closeModal, dayOptions, empty, openModal, panel, stat, tabpanel, tabs, toast } from "../ui.js";
+import { dayOptions, empty, openModal, panel, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
 import { icon } from "../icons.js";
 import { weeklyMuscleSets } from "../workout/calc.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
 import { addDays } from "../stats.js";
-import { esc, fmtDate, fmtDuration, fmtNum, isoDate, num } from "../util.js";
-import { fmtW, fromUnit, inputW, massUnit, toUnit, typedKg } from "../units.js";
+import { esc, fmtDate, fmtDuration, fmtNum, num } from "../util.js";
+import { fmtW, inputW, massUnit, toUnit, typedKg } from "../units.js";
 
-const ui = { exercise: null, tab: "training", list: "readings", month: null };
+const ui = { exercise: null, tab: "training", month: null };
 
 const readings = () =>
   [...app.state.weights].filter((a) => num(a.weight) > 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -32,22 +32,31 @@ function weeklyAverages() {
     .map(([week, vals]) => ({ week, avg: vals.reduce((a, b) => a + b, 0) / vals.length, n: vals.length }));
 }
 
+/** Riquadro numerico (stile Adnixus): etichetta, valore grande, riga sotto (scarto o contesto). */
+const kpiTile = (label, value, sub = "") => `<div class="kpi"><span class="kpi-label">${label}</span><strong class="kpi-value num">${value}</strong>${sub}</div>`;
+const kpiSub = (text) => `<span class="kpi-sub">${text}</span>`;
+/** Riga toccabile di un elenco: titolo, dettaglio, valore a destra. */
+const listRow = (attrs, title, sub, value) =>
+  `<li><button type="button" class="record" ${attrs}><span class="record-main"><strong>${title}</strong>${sub ? `<small>${sub}</small>` : ""}</span><span class="record-val num">${value}</span></button></li>`;
+
 const signed = (n, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNum(Math.abs(n), digits)}`;
 
-function weightTiles(arr) {
+function weightKpis(arr) {
   const avg = movingAverage(arr);
   const last = arr[arr.length - 1];
   const nowAvg = avg[avg.length - 1];
   const change = nowAvg.value - avg[0].value;
-  return `<div class="tiles three">
-      ${stat(`${icon("scale", "sm")}Ultima pesata`, `${fmtW(last.weight)}<small> ${massUnit()}</small>`, esc(fmtDate(last.date)))}
-      ${stat(`${icon("chart-line", "sm")}Media 7 giorni`, `${fmtW(nowAvg.value)}<small> ${massUnit()}</small>`, `su ${nowAvg.n} ${nowAvg.n === 1 ? "pesata" : "pesate"}`, { calc: true })}
-      ${stat(`${icon("trending-up", "sm")}Dall'inizio`, arr.length > 1 ? `${signed(toUnit(change))}<small> ${massUnit()}</small>` : "—", arr.length > 1 ? `media, dal ${esc(fmtDate(arr[0].date))}` : "serve una seconda pesata", { calc: true })}
+  const u = `<small> ${massUnit()}</small>`;
+  return `<div class="kpi-grid three">
+      ${kpiTile("Ultima pesata", `${fmtW(last.weight)}${u}`, kpiSub(esc(fmtDate(last.date))))}
+      ${kpiTile("Media 7 giorni", `${fmtW(nowAvg.value)}${u}`, kpiSub(`calcolata su ${nowAvg.n} ${nowAvg.n === 1 ? "pesata" : "pesate"}`))}
+      ${kpiTile("Dall'inizio", arr.length > 1 ? `${signed(toUnit(change))}${u}` : "—", kpiSub(arr.length > 1 ? `media, dal ${esc(fmtDate(arr[0].date))}` : "serve una seconda pesata"))}
     </div>`;
 }
 
-function weightPanel(arr) {
-  if (!arr.length) return empty("Ancora nessuna pesata", "Inserisci il primo peso per vedere l'andamento.");
+function weightChart(arr) {
+  if (!arr.length) return empty("Ancora nessuna pesata", "Registra il primo peso per vedere l'andamento.");
+  if (arr.length < 2) return '<p class="subtle">La linea compare dalla seconda pesata.</p>';
   const avg = movingAverage(arr);
   const withAvg = arr.length >= 3; // con una o due pesate la media coincide con i punti: non aggiunge nulla
   const last = arr[arr.length - 1];
@@ -56,8 +65,8 @@ function weightPanel(arr) {
       overlay: withAvg ? { name: "media 7 gg", points: avg.map((p) => ({ ...p, value: toUnit(p.value) })) } : null,
       dots: withAvg ? "raw" : "series",
       unit: massUnit(),
-      label: `Peso da ${fmtW(arr[0].weight)} a ${fmtW(last.weight)} ${massUnit()} in ${arr.length} pesate. Valori nella tabella accanto.`,
-      legend: withAvg ? [["raw", "Pesata"], ["line", 'Media mobile 7 giorni <span class="badge-calc">calcolata</span>']] : [],
+      label: `Peso da ${fmtW(arr[0].weight)} a ${fmtW(last.weight)} ${massUnit()} in ${arr.length} pesate. Valori nell'elenco.`,
+      legend: withAvg ? [["raw", "Pesata"], ["line", "Media mobile 7 giorni"]] : [],
     })}
     <p class="subtle">Le oscillazioni da un giorno all'altro sono normali (acqua, sale, orario): guarda la media.</p>`;
 }
@@ -76,9 +85,9 @@ const STAGE_NAMES = [["deep_min", "profondo"], ["light_min", "leggero"], ["rem_m
 const stagesText = (n) => STAGE_NAMES.filter(([k]) => n[k] != null).map(([k, name]) => `${name} ${minutesText(n[k])}`).join(" · ");
 
 function sleepTab() {
-  const add = `<button class="btn small" data-add-sleep>${icon("plus", "sm")}Notte</button>`;
+  const add = `<button type="button" class="btn primary full add-btn" data-add-sleep>${icon("plus", "sm")}Registra notte</button>`;
   const nights = app.sleep.items;
-  if (!nights.length) return panel(`${icon("moon")}Sonno`, empty("Nessuna notte registrata", "Aggiungi quando sei andato a letto e quando ti sei svegliato: bastano orari indicativi."), add);
+  if (!nights.length) return `${add}${panel("Sonno", empty("Nessuna notte registrata", "Bastano orari indicativi: quando sei andato a letto e quando ti sei svegliato."))}`;
   const sum = app.sleep.summary;
   const values = nights.map((n) => eveningMinutes(n.bed_time));
   const lo = Math.floor(Math.min(...values) / 60) * 60;
@@ -86,31 +95,33 @@ function sleepTab() {
   const ticks = [];
   for (let v = lo; v <= hi; v += hi - lo > 240 ? 120 : 60) ticks.push(v);
   const last = nights[nights.length - 1];
-  const staged = [...nights].reverse().find((n) => stagesText(n));
-  return `<div class="tiles three">
-      ${stat(`${icon("clock", "sm")}Durata media`, esc(fmtDuration(sum.duration_avg_min)), `${sum.nights} ${sum.nights === 1 ? "notte" : "notti"}`, { calc: true })}
-      ${stat(`${icon("moon", "sm")}A letto in media`, esc(sum.bedtime_avg), "ultimi 60 giorni", { calc: true })}
-      ${stat(`${icon("bed-double", "sm")}Ultima notte`, esc(fmtDuration(last.duration_min)), esc(fmtDate(last.date)))}
-    </div>
-    <div class="split wide-left">${panel(
-      `${icon("moon")}Orario in cui vai a letto`,
-      nights.length > 1
-        ? lineChart({
-            points: nights.map((n, i) => ({ date: n.date, value: values[i], tip: [`sveglia ${n.wake_time} · ${fmtDuration(n.duration_min)}`, stagesText(n)].filter(Boolean).join(" · ") })),
-            ticks, format: eveningClock, area: false, // un orario non è una quantità: niente area sotto la linea
-            label: `Orario in cui sei andato a letto in ${nights.length} notti, in media alle ${sum.bedtime_avg}. Valori nell'elenco accanto.`,
-          })
-        : empty("Serve una seconda notte", "Il grafico compare con almeno due notti registrate."),
-      add,
-    )}${panel(
-      `${icon("list-checks")}Ultime notti`,
-      `<div class="table-scroll"><table><thead><tr><th>Risveglio</th><th>A letto</th><th>Sveglia</th><th>Durata</th></tr></thead><tbody>${[...nights].reverse().slice(0, 7).map((n) => `<tr class="clickable" role="button" tabindex="0" data-edit-sleep="${esc(n.date)}" aria-label="Modifica la notte del ${esc(fmtDate(n.date))}"><td>${esc(fmtDate(n.date))}${n.source === "health_connect" ? ` <span class="subtle" title="Dall'orologio" aria-label="dall'orologio">${icon("watch", "sm")}</span>` : ""}</td><td>${esc(n.bed_time)}</td><td>${esc(n.wake_time)}</td><td>${esc(fmtDuration(n.duration_min))}</td></tr>`).join("")}</tbody></table></div>${staged ? `<p class="subtle">Fasi della notte del ${esc(fmtDate(staged.date))}: ${esc(stagesText(staged))}.</p>` : ""}`,
-    )}</div>`;
+  const hm = (m) => esc(fmtDuration(m)).replace(/(\d+) ?(h|min)/g, "$1<small> $2 </small>");
+  const chart = nights.length > 1
+    ? lineChart({
+        points: nights.map((n, i) => ({ date: n.date, value: values[i], tip: [`sveglia ${n.wake_time} · ${fmtDuration(n.duration_min)}`, stagesText(n)].filter(Boolean).join(" · ") })),
+        ticks, format: eveningClock, area: false, // un orario non è una quantità: niente area sotto la linea
+        label: `Orario in cui sei andato a letto in ${nights.length} notti, in media alle ${sum.bedtime_avg}. Valori nell'elenco.`,
+      })
+    : '<p class="subtle">Il grafico compare dalla seconda notte.</p>';
+  const list = `<ul class="records">${[...nights].reverse().slice(0, 7).map((n) => listRow(
+    `data-edit-sleep="${esc(n.date)}" aria-label="Modifica la notte del ${esc(fmtDate(n.date))}"`,
+    esc(fmtDate(n.date)),
+    [`${esc(n.bed_time)}–${esc(n.wake_time)}`, n.source === "health_connect" ? "dall'orologio" : "", esc(stagesText(n))].filter(Boolean).join(" · "),
+    hm(n.duration_min))).join("")}</ul>`;
+  return `<div class="kpi-grid three">
+      ${kpiTile("Durata media", hm(sum.duration_avg_min), kpiSub(`calcolata su ${sum.nights} ${sum.nights === 1 ? "notte" : "notti"}`))}
+      ${kpiTile("A letto in media", esc(sum.bedtime_avg), kpiSub("ultimi 60 giorni"))}
+      ${kpiTile("Ultima notte", hm(last.duration_min), kpiSub(esc(fmtDate(last.date))))}
+    </div>${add}
+    <div class="pgrid">
+      <div class="pcol">${panel("Orario in cui vai a letto", chart)}</div>
+      <div class="pcol">${panel("Ultime notti", list)}</div>
+    </div>`;
 }
 
 // ---- dati dall'orologio (Health Connect, D-040): solo letti e mostrati, nessuna soglia né obiettivo -------
 /** Andamento di un valore giornaliero dell'orologio, con la media mobile da 3 giorni in su; "" con meno di 2 giorni. */
-function dailyChart(rows, key, ic, title, unit) {
+function dailyChart(rows, key, title, unit) {
   if (rows.length < 2) return "";
   const withAvg = rows.length >= 3;
   // tacche intere: battito e HRV non hanno decimali
@@ -120,14 +131,14 @@ function dailyChart(rows, key, ic, title, unit) {
   const ticks = [];
   for (let v = Math.floor(lo / step) * step; v <= hi; v += step) ticks.push(v);
   const last = rows[rows.length - 1];
-  return panel(`${icon(ic)}${title}`, lineChart({
+  return panel(title, lineChart({
     points: rows.map((d) => ({ date: d.date, value: d[key] })),
     overlay: withAvg ? { name: "media 7 gg", points: movingAverage(rows.map((d) => ({ date: d.date, weight: d[key] }))) } : null,
     dots: withAvg ? "raw" : "series",
     unit,
     ticks, format: (v) => String(Math.round(v)),
     label: `${title} in ${rows.length} giorni, l'ultimo ${last[key]} ${unit}.`,
-    legend: withAvg ? [["raw", "Valore del giorno"], ["line", 'Media mobile 7 giorni <span class="badge-calc">calcolata</span>']] : [],
+    legend: withAvg ? [["raw", "Valore del giorno"], ["line", "Media mobile 7 giorni"]] : [],
   }));
 }
 
@@ -137,7 +148,7 @@ function heartTab() {
   const latest = (k) => [...app.health].reverse().find((d) => d[k] != null);
   const [hrv, spo2] = [latest("hrv_ms"), latest("spo2")];
   if (!steps.length && !resting.length && !hrv && !spo2) {
-    return panel(`${icon("watch")}Dall'orologio`, empty("Nessun dato dall'orologio", "Arrivano dall'app Android: Impostazioni → App Android → Dati dall'orologio."));
+    return panel("Dall'orologio", empty("Nessun dato dall'orologio", "Arrivano dall'app Android: Impostazioni → Dati dall'orologio."));
   }
   const today = app.today.date;
   const todaySteps = steps.find((d) => d.date === today)?.steps;
@@ -145,16 +156,17 @@ function heartTab() {
   const weekAvg = week.length ? Math.round(week.reduce((a, d) => a + d.steps, 0) / week.length) : null;
   const last = resting[resting.length - 1];
   const tiles = [
-    steps.length && stat(`${icon("footprints", "sm")}Passi oggi`, todaySteps == null ? "—" : esc(fmtNum(todaySteps, 0)), todaySteps == null ? "nessun dato di oggi" : "fino all'ultima lettura"),
-    weekAvg != null && stat(`${icon("chart-line", "sm")}Passi in media`, esc(fmtNum(weekAvg, 0)), `${week.length} ${week.length === 1 ? "giorno" : "giorni"}, oggi escluso`, { calc: true }),
-    last && stat(`${icon("heart-pulse", "sm")}Battito a riposo`, `${esc(last.resting_hr)}<small> bpm</small>`, esc(fmtDate(last.date))),
-    hrv && stat(`${icon("activity", "sm")}HRV`, `${esc(hrv.hrv_ms)}<small> ms</small>`, `media del ${esc(fmtDate(hrv.date))}`),
-    spo2 && stat(`${icon("droplet", "sm")}SpO2`, `${esc(spo2.spo2)}<small> %</small>`, `media del ${esc(fmtDate(spo2.date))}`),
+    steps.length && kpiTile("Passi oggi", todaySteps == null ? "—" : esc(fmtNum(todaySteps, 0)), kpiSub(todaySteps == null ? "nessun dato di oggi" : "fino all'ultima lettura")),
+    weekAvg != null && kpiTile("Passi in media", esc(fmtNum(weekAvg, 0)), kpiSub(`calcolata su ${week.length} ${week.length === 1 ? "giorno" : "giorni"}, oggi escluso`)),
+    last && kpiTile("Battito a riposo", `${esc(last.resting_hr)}<small> bpm</small>`, kpiSub(esc(fmtDate(last.date)))),
+    hrv && kpiTile("HRV", `${esc(hrv.hrv_ms)}<small> ms</small>`, kpiSub(`media del ${esc(fmtDate(hrv.date))}`)),
+    spo2 && kpiTile("SpO2", `${esc(spo2.spo2)}<small> %</small>`, kpiSub(`media del ${esc(fmtDate(spo2.date))}`)),
   ].filter(Boolean);
   const hrvDays = app.health.filter((d) => d.hrv_ms != null);
-  const chart = dailyChart(resting, "resting_hr", "heart-pulse", "Battito a riposo", "bpm") + dailyChart(hrvDays, "hrv_ms", "activity", "HRV", "ms");
-  return `<div class="tiles ${tiles.length % 3 === 0 ? "three" : "pair"}">${tiles.join("")}</div>${chart}
-    <p class="subtle">Valori letti dall'orologio tramite Health Connect.</p>`;
+  const charts = [dailyChart(resting, "resting_hr", "Battito a riposo", "bpm"), dailyChart(hrvDays, "hrv_ms", "HRV", "ms")].filter(Boolean);
+  return `<div class="kpi-grid ${tiles.length === 3 ? "three" : tiles.length > 4 ? "fit" : ""}">${tiles.join("")}</div>
+    ${charts.length ? `<div class="pgrid even">${charts.map((c) => `<div class="pcol">${c}</div>`).join("")}</div>` : ""}
+    <p class="subtle">Valori letti dall'orologio tramite Health Connect, senza soglie né obiettivi.</p>`;
 }
 
 /** In rotazione (D-054) le sedute non hanno un giorno fisso: si contano per settimana del programma. */
@@ -187,20 +199,22 @@ function weightTab() {
   const arr = readings();
   const weigh = [...app.state.weights].sort((a, b) => b.date.localeCompare(a.date));
   const weekly = weeklyAverages();
-  return `${arr.length ? weightTiles(arr) : ""}
-  <div class="split wide-left">${panel(`${icon("scale")}Andamento del peso`, weightPanel(arr), "", "chart-panel")}
-  ${panel(
-    `${icon("pencil")}Pesate`,
-    `${tabs([["readings", "Misurazioni", null, weigh.length], ["weekly", "Medie settimanali"]], ui.list, "Elenco", "list", "progress-list-panel")}
-    ${tabpanel("progress-list-panel", "Elenco", ui.list, ui.list === "weekly"
-      ? weekly.length
-        ? `<div class="table-scroll"><table><thead><tr><th>Settimana dal</th><th>Media <span class="badge-calc">calc.</span></th><th>Pesate</th></tr></thead><tbody>${weekly.slice(0, 8).map((w) => `<tr><td>${esc(fmtDate(w.week))}</td><td>${fmtW(w.avg)} ${massUnit()}</td><td>${w.n}</td></tr>`).join("")}</tbody></table></div>`
-        : empty("Nessuna media", "Servono alcune pesate.")
-      : weigh.length
-        ? `<div class="table-scroll"><table><thead><tr><th>Data</th><th>Peso</th><th>Vita</th><th></th></tr></thead><tbody>${weigh.slice(0, 7).map((a) => `<tr class="clickable" role="button" tabindex="0" data-edit-weight="${esc(a.id)}" aria-label="Modifica pesata del ${esc(fmtDate(a.date))}"><td>${esc(fmtDate(a.date))}${a.source === "health_connect" ? ` <span class="subtle" title="Dalla bilancia" aria-label="dalla bilancia">${icon("watch", "sm")}</span>` : ""}</td><td>${fmtW(a.weight)} ${massUnit()}</td><td>${a.waist ? fmtNum(a.waist) + " cm" : "—"}</td><td class="cell-action"><button type="button" class="icon-btn" data-del-weight="${esc(a.id)}" aria-label="Elimina misurazione">${icon("trash-2", "sm")}</button></td></tr>`).join("")}</tbody></table></div>${weigh.length > 7 ? `<p class="subtle">Ultime 7 di ${weigh.length} misurazioni.</p>` : ""}`
-        : empty("Ancora nessuna pesata", "Registra la prima qui sotto."))}
-    <details class="free"><summary>${icon("plus", "sm")}Registra peso e girovita</summary><form id="weight-form" class="stack"><div class="form-grid"><div class="field"><label for="w-date">Giorno</label><select id="w-date" name="date">${dayOptions()}</select></div><div class="field"><label for="w-kg">Peso (${massUnit()})</label><input id="w-kg" type="number" name="weight" min="${Math.floor(toUnit(20))}" max="${Math.ceil(toUnit(500))}" step="0.1" required inputmode="decimal" placeholder="es. ${massUnit() === "lb" ? "197,1" : "89,4"}"></div><div class="field"><label for="w-waist">Girovita (cm) · facoltativo</label><input id="w-waist" type="number" name="waist" min="20" max="250" step="0.1" inputmode="decimal"></div><div class="field"><label for="w-note">Nota · facoltativa</label><input id="w-note" name="note" maxlength="500" placeholder="es. mattina a digiuno"></div></div><button class="btn primary" type="submit">${icon("scale", "sm")}Registra misurazione</button></form></details>`,
-  )}</div>`;
+  const add = `<button type="button" class="btn primary full add-btn" data-add-weight>${icon("plus", "sm")}Registra pesata</button>`;
+  const list = weigh.length
+    ? `<ul class="records">${weigh.slice(0, 7).map((a) => listRow(
+        `data-edit-weight="${esc(a.id)}" aria-label="Modifica la pesata del ${esc(fmtDate(a.date))}"`,
+        esc(fmtDate(a.date)),
+        [a.waist ? `vita ${esc(fmtNum(a.waist))} cm` : "", a.source === "health_connect" ? "dalla bilancia" : "", esc(a.note || "")].filter(Boolean).join(" · "),
+        `${fmtW(a.weight)}<small> ${massUnit()}</small>`)).join("")}</ul>${weigh.length > 7 ? `<p class="subtle">Ultime 7 di ${weigh.length}.</p>` : ""}`
+    : empty("Ancora nessuna pesata", "Le pesate compaiono qui, dalla più recente.");
+  const weeks = weekly.length > 1
+    ? panel("Medie settimanali", `<ul class="records">${weekly.slice(0, 8).map((w) => `<li><div class="record"><span class="record-main"><strong>dal ${esc(fmtDate(w.week))}</strong><small>${w.n} ${w.n === 1 ? "pesata" : "pesate"}</small></span><span class="record-val num">${fmtW(w.avg)}<small> ${massUnit()}</small></span></div></li>`).join("")}</ul><p class="subtle">Media calcolata delle pesate di ogni settimana.</p>`)
+    : "";
+  return `${arr.length ? weightKpis(arr) : ""}${add}
+  <div class="pgrid">
+    <div class="pcol">${panel("Andamento del peso", weightChart(arr), "", "chart-panel")}</div>
+    <div class="pcol">${panel("Pesate", list)}${weeks}</div>
+  </div>`;
 }
 
 const nameOf = (id) => findExercise(app.state, id)?.name || planExercise(app.sessions, id)?.name;
@@ -270,14 +284,13 @@ function kpis() {
   const { current: c, previous: p } = periodCompare(app.sessions, app.today.date);
   if (!c && !p) return "";
   const minutes = (m) => (m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)}<small> h </small>${Math.round(m % 60)}<small> min</small>` : `${Math.round(m)}<small> min</small>`);
-  const tile = (label, value, d) => `<div class="kpi"><span class="kpi-label">${label}</span><strong class="kpi-value num">${value}</strong>${d}</div>`;
   return `<section class="kpis" aria-labelledby="kpi-title">
     <h2 id="kpi-title" class="sec-title">Ultime ${PERIOD_DAYS / 7} settimane <small>rispetto alle ${PERIOD_DAYS / 7} prima</small></h2>
     <div class="kpi-grid">
-      ${tile("Sedute", c ? c.sessions : 0, delta(c?.sessions ?? 0, p?.sessions))}
-      ${tile("Serie di lavoro", c ? c.sets : 0, delta(c?.sets ?? 0, p?.sets))}
-      ${tile("Volume", c ? fmtVolume(c.volume).replace(/ (t|kg|lb|k lb)$/, "<small> $1</small>") : "—", delta(c?.volume, p?.volume, fmtVolume))}
-      ${tile("Tempo", minutes(c?.minutes), delta(c?.minutes, p?.minutes, (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`)))}
+      ${kpiTile("Sedute", c ? c.sessions : 0, delta(c?.sessions ?? 0, p?.sessions))}
+      ${kpiTile("Serie di lavoro", c ? c.sets : 0, delta(c?.sets ?? 0, p?.sets))}
+      ${kpiTile("Volume", c ? fmtVolume(c.volume).replace(/ (t|kg|lb|k lb)$/, "<small> $1</small>") : "—", delta(c?.volume, p?.volume, fmtVolume))}
+      ${kpiTile("Tempo", minutes(c?.minutes), delta(c?.minutes, p?.minutes, (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`)))}
     </div>
   </section>`;
 }
@@ -379,36 +392,42 @@ export function render() {
 // ---- modifica successiva -------------------------------------------------------------------
 const parse = (v) => (String(v ?? "").trim() === "" ? null : num(String(v).replace(",", "."), null));
 
-function editWeight(w) {
+/** Registra (w assente) o modifica una pesata, con girovita e nota facoltativi. */
+function weightForm(w = null) {
   openModal(
-    `<div class="modal-ic">${icon("scale")}</div><h2 id="modal-title">Modifica pesata</h2>
+    `<h2 id="modal-title">${w ? "Modifica pesata" : "Registra pesata"}</h2>
     <div class="form-grid">
-      <div class="field"><label for="ew-date">Giorno</label><select id="ew-date">${dayOptions(w.date, 60)}</select></div>
-      <div class="field"><label for="ew-kg">Peso (${massUnit()})</label><input id="ew-kg" inputmode="decimal" value="${esc(inputW(w.weight))}"></div>
-      <div class="field"><label for="ew-waist">Girovita (cm)</label><input id="ew-waist" inputmode="decimal" value="${esc(w.waist == null ? "" : String(w.waist).replace(".", ","))}"></div>
-      <div class="field"><label for="ew-note">Nota</label><input id="ew-note" maxlength="500" value="${esc(w.note || "")}"></div>
+      <div class="field"><label for="ew-date">Giorno</label><select id="ew-date">${dayOptions(w?.date, 60)}</select></div>
+      <div class="field"><label for="ew-kg">Peso (${massUnit()})</label><input id="ew-kg" inputmode="decimal" value="${w ? esc(inputW(w.weight)) : ""}" placeholder="${massUnit() === "lb" ? "es. 197,1" : "es. 89,4"}"></div>
+      <div class="field"><label for="ew-waist">Girovita (cm) · facoltativo</label><input id="ew-waist" inputmode="decimal" value="${esc(w?.waist == null ? "" : String(w.waist).replace(".", ","))}"></div>
+      <div class="field"><label for="ew-note">Nota · facoltativa</label><input id="ew-note" maxlength="500" value="${esc(w?.note || "")}" placeholder="es. mattina a digiuno"></div>
     </div>
     <button type="button" class="btn primary xl full" data-m="save">${icon("check")}Salva</button>
-    <div class="modal-secondary"><button type="button" data-m="delete">Elimina</button><button type="button" data-m="close">Annulla</button></div>`,
+    <div class="modal-secondary">${w ? '<button type="button" data-m="delete">Elimina</button>' : ""}<button type="button" data-m="close">Annulla</button></div>`,
     async (t) => {
       if (t.dataset.m === "close") return true;
+      let message = "Pesata aggiornata";
       if (t.dataset.m === "delete") {
         if (!confirm("Eliminare questa pesata?")) return false;
         app.state.weights = app.state.weights.filter((x) => x.id !== w.id);
+        message = "Pesata eliminata";
       } else if (t.dataset.m === "save") {
-        const kg = typedKg(parse(document.getElementById("ew-kg").value), w.weight);
+        const kg = typedKg(parse(document.getElementById("ew-kg").value), w?.weight ?? null);
         if (!kg || kg < 20 || kg > 500) return toast("Peso non valido"), false;
-        Object.assign(w, {
+        const values = {
           date: document.getElementById("ew-date").value, weight: kg,
           waist: parse(document.getElementById("ew-waist").value), note: document.getElementById("ew-note").value,
-        });
+        };
+        if (w) Object.assign(w, values);
+        else message = recordWeight(values) ? "Pesata di quel giorno aggiornata" : "Pesata registrata";
       } else return false;
-      if (await persistState()) toast("Pesata aggiornata");
+      if (await persistState()) toast(message);
       refreshDaily().then(() => app.render()).catch(() => {});
       app.render();
       return true;
     },
   );
+  if (!w) document.getElementById("ew-kg")?.focus();
 }
 
 export function editSession(s) {
@@ -477,12 +496,12 @@ export function editSession(s) {
 export async function onClick(t) {
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage), false;
   if (t.dataset.tab) return (ui.tab = t.dataset.tab), true;
-  if (t.dataset.list) return (ui.list = t.dataset.list), true;
+  if (t.matches("[data-add-weight]")) return weightForm(), false;
   if (t.matches("[data-add-sleep]")) return openSleepLog({ date: app.today.date }), false;
   if (t.dataset.editSleep) return openSleepLog({ date: t.dataset.editSleep }), false;
   if (t.dataset.editWeight) {
     const w = app.state.weights.find((x) => x.id === t.dataset.editWeight);
-    if (w) editWeight(w);
+    if (w) weightForm(w);
     return false;
   }
   if (t.dataset.calMonth) return (ui.month = shiftMonth(ui.month || app.today.date.slice(0, 7), num(t.dataset.calMonth))), true;
@@ -490,13 +509,6 @@ export async function onClick(t) {
     const s = app.sessions.find((x) => x.id === t.dataset.editSession);
     if (s) editSession(s);
     return false;
-  }
-  if (t.dataset.delWeight) {
-    if (!confirm("Eliminare questa misurazione?")) return false;
-    closeModal();
-    app.state.weights = app.state.weights.filter((w) => w.id !== t.dataset.delWeight);
-    persistState();
-    return true;
   }
   if (t.dataset.delSession) {
     if (!confirm("Eliminare questa seduta dallo storico?")) return false;
@@ -515,17 +527,5 @@ export async function onClick(t) {
 export function onChange(t) {
   if (!t.matches("[data-ex-pick]")) return false;
   ui.exercise = t.value;
-  return true;
-}
-
-export async function onSubmit(form, data) {
-  if (form.id !== "weight-form") return false;
-  const weight = fromUnit(num(String(data.weight).replace(",", ".")));
-  if (weight <= 0) {
-    toast("Inserisci un peso valido");
-    return false;
-  }
-  const updated = recordWeight({ date: data.date || isoDate(), weight, waist: data.waist ? num(data.waist) : null, note: data.note || "" });
-  if (await persistState()) toast(updated ? "Pesata di quel giorno aggiornata" : "Misurazione salvata");
   return true;
 }
