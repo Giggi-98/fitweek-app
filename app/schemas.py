@@ -180,6 +180,9 @@ class ProgramFileInfo(Strict):
     checks: list[Text(300)] = Field(default_factory=list, max_length=200)  # come MAX_CHECKS in programfile.js
 
 
+DeloadWeeks = Annotated[list[Annotated[int, Field(ge=1, le=52)]], Field(max_length=52)]
+
+
 class SavedProgram(Strict):
     """Programma messo da parte (D-060): le stesse parti del programma attivo, da ricaricare quando si torna a lui."""
     id: Key
@@ -189,6 +192,7 @@ class SavedProgram(Strict):
     schedule: Optional[dict[Weekday, Key]] = None
     rotation: Optional[bool] = None
     programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
+    deloadWeeks: Optional[DeloadWeeks] = None
     authorProgram: Optional[bool] = None
     savedAt: Optional[IsoDate] = None
     programFile: Optional[ProgramFileInfo] = None
@@ -224,6 +228,8 @@ class AppState(Strict):
     authorProgram: Optional[bool] = None
     # Durata del programma in settimane (D-055); assente = 8, la scheda dell'autore.
     programWeeks: Optional[int] = Field(default=None, ge=1, le=52)
+    # Settimane di scarico scelte dall'utente (D-111): metà delle serie previste, stesso carico.
+    deloadWeeks: Optional[DeloadWeeks] = None
     # Rotazione libera (D-054): ogni giorno propone la giornata dopo l'ultima fatta; il calendario conta le sedute.
     rotation: Optional[bool] = None
     schedule: Optional[dict[Weekday, Key]] = None

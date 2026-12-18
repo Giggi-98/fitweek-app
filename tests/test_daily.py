@@ -129,3 +129,26 @@ def test_weekly_summary_counts_a_day_redone_once(auth_client):
     w = auth_client.get("/api/v1/weekly-summary?week_start=2026-11-11").json()
     assert sorted((x["routine"], x["sets_done"]) for x in w["days"][0]["workouts"]) == [("A", 2), ("B", 1)]
     assert w["totals"]["workouts_done"] == 2 and w["totals"]["sets_done"] == 3
+
+
+def test_weekly_summary_deload_week_halves_planned_sets(auth_client):
+    """Settimana di scarico (D-111): le serie previste sono la metà, per eccesso; uguale a weekSets in constants.js."""
+    from math import ceil
+    state = auth_client.get("/api/state").json()
+    data = state["data"]
+    data["routines"]["A"] = [{"id": "d1", "name": "Panca", "reps": "8", "sets": [3] * 8, "video": ""},
+                             {"id": "d2", "name": "Rematore", "reps": "8", "sets": [4] * 8, "video": ""}]
+    week = auth_client.get("/api/v1/weekly-summary?week_start=2026-11-11").json()["program_week"]
+    data["deloadWeeks"] = [week]
+    assert auth_client.put("/api/state", json=state).status_code == 200
+    auth_client.post("/api/v1/workout-sessions", json={"id": "s1", "routine": "A", "week": week, "date": MON})
+    auth_client.patch("/api/v1/workout-sessions/s1", json={"status": "done"})
+    w = auth_client.get("/api/v1/weekly-summary?week_start=2026-11-11").json()
+    assert w["days"][0]["workouts"][0]["sets_planned"] == ceil(3 / 2) + ceil(4 / 2)
+    data["deloadWeeks"] = []
+    assert auth_client.put("/api/state", json=auth_client.get("/api/state").json() | {"data": data}).status_code == 200
+    w = auth_client.get("/api/v1/weekly-summary?week_start=2026-11-11").json()
+    assert w["days"][0]["workouts"][0]["sets_planned"] == 3 + 4
+    bad = auth_client.get("/api/state").json()
+    bad["data"]["deloadWeeks"] = [0]
+    assert auth_client.put("/api/state", json=bad).status_code == 422

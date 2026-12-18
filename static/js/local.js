@@ -3,7 +3,7 @@
 // `applyWrite` riproduce ciò che il server farà di ogni scrittura, `readLocal` risponde alle letture quando il
 // server non è raggiungibile. Le regole sono le stesse di app/daily.py, app/tracking.py e app/domain.py: se
 // cambiano lì cambiano qui (tests/e2e/localfirst.e2e.js confronta le due risposte sugli stessi dati).
-import { scheduleOf, weeksOf } from "./constants.js";
+import { scheduleOf, weekSets, weeksOf } from "./constants.js";
 import { addDays, mondayOf, onePerDay } from "./stats.js";
 import { programClock, programWeek } from "./sync.js";
 
@@ -92,7 +92,7 @@ function weeklySummary(db, ctx, weekStart) {
   const sessions = onePerDay(ctx.sessions.filter((s) => s.status === "done" && inWeek(s.date)), setsDone);
   const week = programWeek(profile.startDate, programClock(profile, weekStart), weeksOf(ctx.state));
   const planned = Object.fromEntries(
-    Object.entries(ctx.state.routines).map(([r, exs]) => [r, exs.reduce((n, ex) => n + (ex.sets.length ? ex.sets[Math.min(week, ex.sets.length) - 1] : 0), 0)]),
+    Object.entries(ctx.state.routines).map(([r, exs]) => [r, exs.reduce((n, ex) => n + weekSets(ctx.state, ex, week), 0)]), // come planned_sets in app/domain.py
   );
   const nights = sleepRows(db, first, last);
   const outDays = days.map((iso) => {

@@ -3,7 +3,7 @@
 // Le regole sono in program.js e calc.js; qui si salva lo stato e si disegna.
 import { request } from "../api.js";
 import { lineChart, mountCharts } from "../chart.js";
-import { dayLabel, isAuthorProgram, weeksOf } from "../constants.js";
+import { dayLabel, isAuthorProgram, weekSets, weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, removalToast, toast } from "../ui.js";
@@ -77,7 +77,7 @@ export function openExercisePage(id, routine = null) {
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
     openModal(
       `<h2 id="modal-title">${esc(ex.name)}</h2>
-      <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", ex.of ? `un'altra volta di ${exerciseName(ex.of)}` : "", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
+      <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", ex.of ? `un'altra volta di ${exerciseName(ex.of)}` : "", `${weekSets(app.state, ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
       ${techniqueBlock(ex.name)}
       ${hist.length
         ? `<div class="metrics three">

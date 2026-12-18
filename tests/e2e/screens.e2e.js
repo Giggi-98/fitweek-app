@@ -94,6 +94,21 @@ async function modalShots(page, tag) {
   await page.click('#content [role=tab][data-tab=training]');
   await shot('session', () => page.click('#content [data-edit-session] >> nth=0'));
   await go('program');
+  if (tag === '390-dark') { // settimana di scarico: metà serie in Allenamento, poi di nuovo normale
+    const before = await page.textContent('#content .prows small >> nth=0');
+    await page.click('#content [data-deload]');
+    await page.waitForSelector('#content .deload-row.on');
+    await page.waitForTimeout(600);
+    await settle();
+    await page.screenshot({ path: `${SHOTS}/screens-${tag}-program-deload.png` });
+    const after = await page.textContent('#content .prows small >> nth=0');
+    check('scarico: metà serie in Programma', parseInt(after) === Math.ceil(parseInt(before) / 2), `${before} → ${after}`);
+    await go('training');
+    check('scarico indicato in Allenamento', (await page.textContent('#content .hero-card')).includes('scarico'));
+    await go('program');
+    await page.click('#content [data-deload]');
+    await page.waitForSelector('#content .deload-row:not(.on)');
+  }
   await page.click('#content [data-edit-program]');
   await shot('picker', async () => {
     await page.click('#content [data-add-ex] >> nth=0');

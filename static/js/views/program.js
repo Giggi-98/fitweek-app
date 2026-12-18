@@ -1,13 +1,13 @@
 // Programma (FITWEEK_02 §4, §11): il programma in uso, le sue giornate e l'editor. Aprire una giornata non avvia
 // nulla; le modifiche diventano una revisione (withRevision in persistState, D-064) e non toccano la seduta aperta.
 // Elenco dei programmi salvati, import ed export restano per ora in Impostazioni → Programma (incremento 3).
-import { cardioBpm, CARDIO_MIN, dayLabel, firstRoutine, isAuthorProgram, routineDays, routineInfo, scheduleOf, weeksOf } from "../constants.js";
+import { cardioBpm, CARDIO_MIN, dayLabel, firstRoutine, isAuthorProgram, isDeload, routineDays, routineInfo, scheduleOf, weekSets, weeksOf } from "../constants.js";
 import { icon } from "../icons.js";
 import { standalone } from "../platform.js";
 import { app, persistState } from "../store.js";
 import { choices, openModal, toast } from "../ui.js";
 import { $, esc, num, uid } from "../util.js";
-import { copyWeek, duplicateDay, freeDayKey, groupRun, moveDay, moveExercise, plannedSets, programNameOf, repeatExercise, restoreRoutine, routineChanges, toggleSuperset } from "../workout/program.js";
+import { copyWeek, duplicateDay, freeDayKey, groupRun, moveDay, moveExercise, programNameOf, repeatExercise, restoreRoutine, routineChanges, toggleSuperset } from "../workout/program.js";
 import { dropDraft, exerciseDraft, newExerciseId, openExerciseEditor, openExercisePage, openPicker, originalProgram } from "../workout/exercise.js";
 import { openImport } from "./programio.js";
 
@@ -23,6 +23,7 @@ export function render() {
       <p class="muted">${esc(programNameOf(app.state))} · ${keys.length} ${keys.length === 1 ? "giornata" : "giornate"}${weeksOf(app.state) > 1 ? ` · ${weeksOf(app.state)} settimane` : ""}</p>
       <div class="button-row"><button type="button" class="btn small ghost" data-program-import>${icon("upload", "sm")}Importa</button><a class="btn small ghost" href="#settings">Tutti i programmi</a></div>
     </section>
+    ${empty ? "" : deloadRow()}
     ${keys.length > 1 ? choices(keys.map((r) => [r, dayLabel(app.state, r), null, routineDays(scheduleOf(app.state), r)]), routine, "Giornata", "pick-routine") : ""}
     ${empty && !ui.editing ? `<div class="note">${icon("info")}<div><p>Il programma è vuoto: aggiungi gli esercizi della prima giornata.</p><button type="button" class="btn small primary" data-add-ex>${icon("plus", "sm")}Aggiungi esercizio</button></div></div>` : ""}
     ${dayPanel(routine, exs)}`;
@@ -35,15 +36,23 @@ const supersetMark = (exs, i) => {
   return a === b ? "" : ` <span class="tag">superserie ${i - a + 1}/${b - a + 1}</span>`;
 };
 
+/** Settimana di scarico (D-111): scelta dall'utente per la settimana in corso, mai proposta da sola. */
+function deloadRow() {
+  const week = app.today.program_week;
+  const on = isDeload(app.state, week);
+  return `<div class="deload-row ${on ? "on" : ""}"><div><strong>${on ? `Settimana ${week}: scarico` : `Settimana ${week} di ${weeksOf(app.state)}`}</strong><small>${on ? "Metà delle serie previste, arrotondate per eccesso, con lo stesso carico." : "Serie previste per questa settimana. Se ti serve recuperare, puoi farne una settimana di scarico."}</small></div>
+    <button type="button" class="btn small ${on ? "" : "ghost"}" data-deload aria-pressed="${on}">${on ? "Togli lo scarico" : "Settimana di scarico"}</button></div>`;
+}
+
 function dayPanel(routine, exs) {
-  const week = 1;
+  const week = app.today.program_week;
   const info = routineInfo(app.state, routine);
   const pdf = originalProgram()?.[routine];
   const diff = pdf ? routineChanges(exs, pdf) : null;
   const mark = (ex) => ({ changed: "modificato", added: "aggiunto" }[diff?.status.get(ex.id)] || "");
   const line = (ex, i) => `<li class="prow">
       <span class="prow-n num" aria-hidden="true">${i + 1}</span>
-      <button type="button" class="prow-main" data-ex-page="${esc(ex.id)}"><strong>${esc(ex.name)}${mark(ex) ? ` <span class="tag">${mark(ex)}</span>` : ""}${supersetMark(exs, i)}</strong><small class="num">${plannedSets(ex, week)} × ${esc(ex.reps)}${ex.rest ? ` · ${esc(ex.rest)} s` : ""}</small></button>
+      <button type="button" class="prow-main" data-ex-page="${esc(ex.id)}"><strong>${esc(ex.name)}${mark(ex) ? ` <span class="tag">${mark(ex)}</span>` : ""}${supersetMark(exs, i)}</strong><small class="num">${weekSets(app.state, ex, week)} × ${esc(ex.reps)}${ex.rest ? ` · ${esc(ex.rest)} s` : ""}</small></button>
       ${ui.editing ? `<span class="prow-tools"><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="-1" aria-label="Sposta su ${esc(ex.name)}" ${i ? "" : "disabled"}>${icon("arrow-up", "sm")}</button><button type="button" class="icon-btn" data-move-ex="${esc(ex.id)}" data-dir="1" aria-label="Sposta giù ${esc(ex.name)}" ${i < exs.length - 1 ? "" : "disabled"}>${icon("arrow-down", "sm")}</button><button type="button" class="icon-btn" data-link-ex="${i}" aria-pressed="${joinedNext(exs, i)}" aria-label="Superserie con ${esc(exs[i + 1]?.name || "")}" ${i < exs.length - 1 ? "" : "disabled"}>${icon("link", "sm")}</button><button type="button" class="icon-btn" data-edit-ex="${esc(ex.id)}" aria-label="Modifica ${esc(ex.name)}">${icon("pencil", "sm")}</button></span>` : ""}
     </li>`;
   return `<section class="day-panel" id="program-panel" aria-labelledby="day-title">
@@ -187,6 +196,7 @@ export async function onClick(t) {
   if (t.dataset.pickRoutine) return (ui.routine = t.dataset.pickRoutine), true;
   if (t.matches("[data-program-import]")) return openImport(), false;
   if (t.matches("[data-edit-program]")) return (ui.editing = !ui.editing), true;
+  if (t.matches("[data-deload]")) return toggleDeload(), true;
   if (t.dataset.exPage) return openExercisePage(t.dataset.exPage, current()), false;
   if (t.matches("[data-add-day]")) return addDay();
   if (t.matches("[data-copy-day]")) return copyDay();
@@ -222,3 +232,18 @@ export const openEditing = (routine = null) => {
   ui.routine = routine;
   ui.editing = ui.keep = true;
 };
+
+function toggleDeload() {
+  const week = app.today.program_week;
+  const before = app.state.deloadWeeks || [];
+  const on = !before.includes(week);
+  app.state.deloadWeeks = on ? [...before, week].sort((a, b) => a - b) : before.filter((w) => w !== week);
+  persistState().then(() => app.render());
+  toast(on ? `Settimana ${week} di scarico: metà serie` : `Settimana ${week} di nuovo normale`, {
+    action: "Annulla",
+    onAction: () => {
+      app.state.deloadWeeks = before;
+      persistState().then(() => app.render());
+    },
+  });
+}

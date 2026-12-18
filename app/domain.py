@@ -54,10 +54,17 @@ def routine_for(day: date, schedule: dict[int, str] = DEFAULT_SCHEDULE) -> str |
     return schedule.get(day.weekday())
 
 
-def planned_sets(sets_by_week: list[int], week: int) -> int:
+def planned_sets(sets_by_week: list[int], week: int, deload: bool = False) -> int:
+    """Serie previste nella settimana; in una settimana di scarico (D-111) la metà, arrotondata per eccesso."""
     if not sets_by_week:
         return 0
-    return sets_by_week[min(week, len(sets_by_week)) - 1]
+    n = sets_by_week[min(week, len(sets_by_week)) - 1]
+    return -(-n // 2) if deload else n
+
+
+def is_deload(state: dict, week: int) -> bool:
+    """Settimana di scarico scelta dall'utente per il programma in uso (`deloadWeeks`, D-111)."""
+    return week in (state.get("deloadWeeks") or [])
 
 
 def _minutes(hhmm: str) -> int:

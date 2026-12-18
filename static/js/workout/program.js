@@ -4,7 +4,7 @@
 // Un esercizio tolto o sostituito finisce in `exerciseArchive`: lo storico delle sedute continua ad avere un
 // nome e l'esercizio si può riprendere quando se ne aggiunge uno.
 
-import { dayLabel } from "../constants.js";
+import { dayLabel, weekSets } from "../constants.js";
 
 export const MUSCLES = ["Petto", "Dorsali", "Spalle", "Bicipiti", "Tricipiti", "Quadricipiti", "Femorali", "Glutei", "Polpacci", "Lombari", "Addome", "Altro"];
 // Gruppo principale degli esercizi della scheda, usato finché l'utente non ne sceglie uno nell'editor.
@@ -233,11 +233,11 @@ export function sessionExercises(state, routine, week, plan = {}, loggedIds = []
   const out = [];
   for (const ex of state.routines[routine] || []) {
     const swap = plan.swapped?.[ex.id];
-    if (swap) out.push({ ...stub(swap), planned: plannedSets(ex, week), swappedFor: ex.id });
-    else if (!plan.skipped?.[ex.id] || loggedIds.includes(ex.id)) out.push({ ...ex, planned: plannedSets(ex, week) });
+    if (swap) out.push({ ...stub(swap), planned: weekSets(state, ex, week), swappedFor: ex.id });
+    else if (!plan.skipped?.[ex.id] || loggedIds.includes(ex.id)) out.push({ ...ex, planned: weekSets(state, ex, week) });
   }
   for (const id of [...(plan.added || []), ...loggedIds]) {
-    if (!out.some((e) => e.id === id)) out.push({ ...stub(id), planned: plannedSets(stub(id), week), added: true });
+    if (!out.some((e) => e.id === id)) out.push({ ...stub(id), planned: weekSets(state, stub(id), week), added: true });
   }
   const order = plan.order || [];
   const rank = (e) => (order.includes(e.id) ? order.indexOf(e.id) : order.length + out.indexOf(e));
@@ -245,7 +245,7 @@ export function sessionExercises(state, routine, week, plan = {}, loggedIds = []
 }
 
 // ---- più programmi (D-060): uno attivo nelle parti di sempre dello stato, gli altri in `programs` ----
-const PROGRAM_PARTS = ["routines", "dayNames", "schedule", "rotation", "programWeeks", "programFile"];
+const PROGRAM_PARTS = ["routines", "dayNames", "schedule", "rotation", "programWeeks", "programFile", "deloadWeeks"];
 export const EMPTY_PROGRAM = { routines: { A: [] }, authorProgram: false, rotation: true, schedule: {} };
 
 export const programNameOf = (state) => state.programName || (state.authorProgram === false ? "Il mio programma" : "Programma del PDF");
@@ -293,7 +293,7 @@ export function sessionPlan(state, routine, week) {
     program: programNameOf(state).slice(0, 60),
     day: dayLabel(state, routine).slice(0, 40),
     exercises: (state.routines[routine] || []).slice(0, 60).map((e) => ({
-      id: e.id, name: e.name, reps: e.reps, sets: plannedSets(e, week), rest: e.rest ?? null, muscle: muscleOf(e).slice(0, 30),
+      id: e.id, name: e.name, reps: e.reps, sets: weekSets(state, e, week), rest: e.rest ?? null, muscle: muscleOf(e).slice(0, 30),
     })),
   };
 }

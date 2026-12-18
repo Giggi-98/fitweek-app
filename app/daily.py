@@ -109,7 +109,8 @@ def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
     start = date.fromisoformat(blob["profile"]["startDate"])
     pweek = domain.program_week(start, domain.program_clock(blob, week_start), domain.weeks_of(blob))
     routines = blob.get("routines", {})
-    planned_by_routine = {r: sum(domain.planned_sets(ex["sets"], pweek) for ex in exs) for r, exs in routines.items()}
+    deload = domain.is_deload(blob, pweek)
+    planned_by_routine = {r: sum(domain.planned_sets(ex["sets"], pweek, deload) for ex in exs) for r, exs in routines.items()}
 
     out_days = []
     for d in days:

@@ -964,3 +964,9 @@ table.cons thead th.current { color: var(--color-accent-text); }
 .eq-filter { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .eq-filter::-webkit-scrollbar { display: none; }
 .eq-filter .chip { min-height: 38px; }
+/* settimana di scarico (D-111) in Programma */
+.deload-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); }
+.deload-row > div { display: grid; gap: 2px; min-width: 0; }
+.deload-row small { color: var(--color-text-muted); font-size: var(--text-sm); }
+.deload-row.on { border-color: var(--color-accent); }
+.deload-row .btn { flex: none; }

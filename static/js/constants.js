@@ -39,6 +39,13 @@ export const CARDIO_MIN = 10;
 export const cardioBpm = (week) => (week <= 4 ? "130–150" : "150–170");
 export const PROGRAM_WEEKS = 8; // scheda dell'autore: vale finché l'utente non sceglie una durata (D-055)
 export const weeksOf = (state) => state?.programWeeks || PROGRAM_WEEKS;
+/** Settimana di scarico scelta dall'utente per il programma in uso (`deloadWeeks`, D-111). */
+export const isDeload = (state, week) => (state?.deloadWeeks || []).includes(week);
+/** Serie previste di un esercizio nella settimana; in scarico la metà, per eccesso. Uguale a planned_sets in app/domain.py. */
+export function weekSets(state, ex, week) {
+  const n = Number(ex.sets[Math.min(Math.max(week, 1), ex.sets.length) - 1]) || 0;
+  return isDeload(state, week) ? Math.ceil(n / 2) : n;
+}
 
 // Promemoria di funzioni uscite dal prodotto (pasti e spesa, D-049): restano nei dati, ma l'app non li mostra,
 // non apre più i loro flussi e non li programma come notifiche.

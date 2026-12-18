@@ -299,7 +299,7 @@ def test_saved_programs_are_kept_in_the_state_and_validated(auth_client):
     s["data"].update(programs=[saved], programId="p-2", programName="Ipertrofia")
     assert auth_client.put("/api/state", json=s).status_code == 200
     s = auth_client.get("/api/state").json()
-    assert (s["data"]["programs"], s["data"]["programName"]) == ([{**saved, "programFile": None}], "Ipertrofia")
+    assert (s["data"]["programs"], s["data"]["programName"]) == ([{**saved, "programFile": None, "deloadWeeks": None}], "Ipertrofia")
     s["data"]["programs"][0]["schedule"] = {"0": "C"}
     assert auth_client.put("/api/state", json=s).status_code == 422
 

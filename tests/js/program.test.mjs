@@ -287,3 +287,16 @@ test("video scelto: cambia l'esercizio ovunque compaia (giornate, archivio, altr
   assert.equal(state.routines.A[0].video, "", "lo stato di partenza non cambia");
   assert.equal(setVideo(state, "a1", "").routines.A[0].video, "");
 });
+
+test("settimana di scarico: metà serie per eccesso nella seduta e nella fotografia del programma, le altre settimane intatte", async () => {
+  const { isDeload, weekSets } = await import("../../static/js/constants.js");
+  const { sessionPlan } = await import("../../static/js/workout/program.js");
+  const state = { routines: { A: [ex("a1", "Lat machine", { sets: [3, 4, 5] }), ex("a2", "Face pull", { sets: [1, 1, 1] })] }, deloadWeeks: [2] };
+  assert.ok(isDeload(state, 2) && !isDeload(state, 1) && !isDeload({ routines: {} }, 2));
+  assert.equal(weekSets(state, state.routines.A[0], 2), 2);
+  assert.equal(weekSets(state, state.routines.A[1], 2), 1, "una serie resta una");
+  assert.equal(weekSets(state, state.routines.A[0], 3), 5);
+  assert.deepEqual(sessionExercises(state, "A", 2).map((e) => e.planned), [2, 1]);
+  assert.deepEqual(sessionPlan(state, "A", 2).exercises.map((e) => e.sets), [2, 1]);
+  assert.deepEqual(sessionExercises(state, "A", 1).map((e) => e.planned), [3, 1]);
+});

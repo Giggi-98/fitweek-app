@@ -1,7 +1,7 @@
 // Allenamento (FITWEEK_02 §6): entrare in ciò che serve adesso. Una seduta aperta si riprende; altrimenti la giornata
 // proposta e "Inizia allenamento"; "Cambia giornata" e "Allenamento libero" restano a un tocco. La seduta vive in
 // views/logger.js (#log); la modifica del programma in views/program.js (#program).
-import { FREE_ROUTINE, dayLabel, firstRoutine, routineDays, scheduleOf, sessionLabel, tracks, weeksOf } from "../constants.js";
+import { FREE_ROUTINE, dayLabel, firstRoutine, isDeload, routineDays, scheduleOf, sessionLabel, tracks, weekSets, weeksOf } from "../constants.js";
 import { request } from "../api.js";
 import { icon } from "../icons.js";
 import { app, loadAll, persistState } from "../store.js";
@@ -12,7 +12,7 @@ import { fmtW, massUnit } from "../units.js";
 import { enqueue } from "../workout/queue.js";
 import { missedDays } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { plannedSets, programNameOf } from "../workout/program.js";
+import { programNameOf } from "../workout/program.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { openImport } from "./programio.js";
 import { editSession } from "./progress.js";
@@ -95,7 +95,7 @@ function startCard() {
   const rest = !t.routine && !ui.routine && !app.state.rotation;
   const prev = lastDone(routine);
   const tag = t.paused ? "Programma in pausa" : rest ? "Oggi nessuna giornata in calendario" : scheduled && !ui.routine ? "Pronta per te" : "Giornata scelta";
-  const sub = [weeksOf(app.state) > 1 ? `Settimana ${week} di ${weeksOf(app.state)}` : "", `${exs.length} ${exs.length === 1 ? "esercizio" : "esercizi"}`].filter(Boolean).join(" · ");
+  const sub = [weeksOf(app.state) > 1 ? `Settimana ${week} di ${weeksOf(app.state)}` : "", isDeload(app.state, week) ? "scarico, metà serie" : "", `${exs.length} ${exs.length === 1 ? "esercizio" : "esercizi"}`].filter(Boolean).join(" · ");
   return `<section class="hero-card">
     <span class="tag ${rest || t.paused ? "" : "accent"}">${esc(tag)}</span>
     <p class="hero-program">${esc(programNameOf(app.state))}</p>
@@ -108,7 +108,7 @@ function startCard() {
   ${t.program_over ? programEndNote(t) : ""}
   ${t.paused ? `<p class="muted">Le settimane non avanzano finché il programma è in pausa. Puoi comunque allenarti; per riprendere vai in Impostazioni.</p>` : ""}
   ${missedNote(t)}
-  ${exs.length ? `<section class="plan-preview" aria-labelledby="plan-title"><h3 id="plan-title">In programma</h3><ul class="rows">${exs.map((ex) => `<li><button type="button" class="row" data-ex-page="${esc(ex.id)}"><span class="row-main"><strong>${esc(ex.name)}</strong><small class="num">${plannedSets(ex, week)} × ${esc(ex.reps)}</small></span>${icon("chevron-right", "sm")}</button></li>`).join("")}</ul></section>` : ""}
+  ${exs.length ? `<section class="plan-preview" aria-labelledby="plan-title"><h3 id="plan-title">In programma</h3><ul class="rows">${exs.map((ex) => `<li><button type="button" class="row" data-ex-page="${esc(ex.id)}"><span class="row-main"><strong>${esc(ex.name)}</strong><small class="num">${weekSets(app.state, ex, week)} × ${esc(ex.reps)}</small></span>${icon("chevron-right", "sm")}</button></li>`).join("")}</ul></section>` : ""}
   ${prev ? `<p class="muted context">Ultima volta: ${esc(fmtDate(prev.date))} · ${prev.sets.filter((x) => x.completed).length} serie${prev.duration_min ? ` · ${Math.round(prev.duration_min)} min` : ""}</p>` : ""}`;
 }
 

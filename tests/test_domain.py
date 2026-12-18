@@ -58,3 +58,12 @@ def test_program_clock_stops_during_a_pause():
     paused = {"profile": {"pausedSince": "2026-11-20"}}
     assert domain.program_clock(paused, date(2026, 12, 8)) == date(2026, 11, 20)
     assert domain.program_clock(paused, date(2026, 11, 16)) == date(2026, 11, 16)  # settimane prima della pausa
+
+
+def test_planned_sets_deload_is_half_rounded_up():
+    from app.domain import is_deload, planned_sets
+    assert planned_sets([3, 4, 5], 2, deload=True) == 2
+    assert planned_sets([3, 4, 5], 3, deload=True) == 3
+    assert planned_sets([1], 1, deload=True) == 1
+    assert planned_sets([3, 4, 5], 2) == 4
+    assert is_deload({"deloadWeeks": [2, 5]}, 5) and not is_deload({}, 1)
