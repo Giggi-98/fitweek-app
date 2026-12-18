@@ -54,8 +54,7 @@ Programma e Impostazioni.
 
 **P0 — affidabilità prima di tutto il resto** (senza questi, ogni rilascio è alla cieca)
 
-1. Aggiornare i 13 file e2e alla nuova interfaccia e farli girare tutti; aggiungere i casi nuovi (catalogo,
-   "Annulla seduta", Progressi). *M*
+1. Aggiornare gli e2e alla nuova interfaccia. **Rimandato dall'autore (2026-12-18)**: prima l'app completa, poi la rifinitura; nel frattempo gira solo il giro di schermate (`E2E_ONLY=screens`). Prima di distribuire: set ridotto (seduta, `localfirst`, `nosrv`, `pairing`/`merge`). *M*
 2. Completare la checklist Android sul telefono dell'autore, una sezione alla volta, segnando l'esito. *M, serve l'autore*
 3. Configurare `OFFSITE_DEST` (chiavetta o disco di rete) e un backup automatico notturno. *S, serve l'autore*
 4. Esportazione automatica di un backup sul telefono nell'uso senza server (una copia a settimana in Download). *S*
@@ -63,12 +62,11 @@ Programma e Impostazioni.
 **P1 — finire Adnixus** (incarico 02, incrementi 2–4)
 
 0. ~~Regressione della serie in più~~: corretta nella 1.32.1 ("Serie in più, solo oggi" sotto le serie e nel menu ⋯, con "Una serie in meno" finché non è registrata).
-5. Peso, Sonno e Orologio nello stile nuovo, con gli stessi grafici animati di Progressi. *M*
-6. "Giornata": decidere se torna (promemoria e agenda) o si fonde in Allenamento; oggi i promemoria si vedono solo
-   da Impostazioni. *S per la decisione, M per il lavoro*
-7. Pagina Promemoria e finestre secondarie nello stile nuovo. *M*
-8. Computer: Programma e Impostazioni su due colonne; scorciatoie da tastiera aggiornate alle tre aree. *S*
-9. Pulizia di `app.css`: via le regole v3 sostituite, una sezione per componente. *M*
+5. ~~Peso, Sonno e Orologio nello stile nuovo~~: fatto nella 1.33.0.
+6. ~~"Giornata"~~: i promemoria di oggi stanno in Allenamento, la vista è tolta (1.33.0, D-110).
+7. ~~Pagina Promemoria e finestre secondarie~~: fatto nella 1.33.0.
+8. ~~Computer~~: Impostazioni su due colonne (1.33.0); le scorciatoie 1–4 erano già sulle tre aree. Programma resta a una colonna con le giornate a schede.
+9. ~~Pulizia di `app.css`~~: tolte le regole delle viste sparite (1.193 → 959 righe, 1.33.0); il riordino per componente resta da fare.
 
 **P2 — allenamento più utile** (funzioni nuove, in ordine di valore per chi si allena)
 
