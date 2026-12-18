@@ -957,3 +957,10 @@ table.cons thead th.current { color: var(--color-accent-text); }
 .cat-group[open] summary::after { transform: rotate(-135deg); margin-bottom: -2px; }
 .cat-group .pick-list { padding-bottom: var(--space-3); }
 .pick small { color: var(--color-text-muted); }
+/* scheda dell'esercizio dal catalogo (P2.10): tecnica e attrezzo; filtro per attrezzo nella scelta */
+.ex-tech { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.ex-tech p { margin: 0; }
+.ex-tech small { color: var(--color-text-muted); font-size: var(--text-sm); }
+.eq-filter { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.eq-filter::-webkit-scrollbar { display: none; }
+.eq-filter .chip { min-height: 38px; }

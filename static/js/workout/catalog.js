@@ -3,6 +3,7 @@
 // del nome, non un video scelto da noi: funziona sempre e non porta indirizzi inventati (regola 9 di CLAUDE.md).
 // I gruppi sono quelli di MUSCLES in program.js; "Altro" raccoglie cardio, movimenti completi e trasporti.
 import { MUSCLES } from "./program.js";
+import { INFO } from "./catalog-info.js";
 
 const GROUPS = {
   Petto: [
@@ -84,4 +85,31 @@ export function matches(entry, query) {
   const words = fold(query).split(" ").filter(Boolean);
   const hay = fold(`${entry.name} ${entry.muscle || ""}`);
   return words.every((w) => hay.includes(w));
+}
+
+// ---- attrezzo e scheda dell'esercizio (P2.10) ------------------------------------------------------------
+export const EQUIPMENT = ["Bilanciere", "Manubri", "Cavi", "Macchina", "Corpo libero", "Cardio", "Altro"];
+// Regole sul nome, in ordine: la prima che corrisponde vince ("Panca piana al multipower" è Macchina, non Bilanciere).
+const EQUIPMENT_RULES = [
+  ["Cardio", /tapis|cyclette|ellittica|vogatore|stair climber|assault bike|ski erg|salto con la corda/],
+  ["Corpo libero", /inverso alla sbarra|trazioni(?! assistite)|piegamenti|dip|sissy|pistol/],
+  ["Altro", /kettlebell|slitta|battle rope|box jump|turkish|wall ball|farmer|fitball|ruota|svend|trap bar|landmine|meadows|t bar/],
+  ["Cavi", /cav|pulley|face pull|push down|pallof/],
+  ["Macchina", /macchina|machine|assistite|multipower|leg press|leg extension|leg curl|hack squat|pendulum|belt squat|chest press|pectoral|calf alla|glute ham|captains|abductor|adductor|calf raise seduto|reverse hyperextension|shoulder press/],
+  ["Manubri", /manubri|goblet|arnold|alzate laterali|alzate posteriori|curl a martello|curl concentrato|curl su panca|kickback|spider|zottman|y raise|seal row|affondi|step up|split squat|pullover|su una gamba/],
+  ["Bilanciere", /bilanciere|ez|squat|stacco|rematore|pendlay|lento avanti|push press|panca|rack pull|good morning|thruster|power clean|tirate|yates|hip thrust|zercher|scott/],
+];
+/** Attrezzo di un esercizio del catalogo, dal nome; "Corpo libero" se nessuna regola corrisponde. */
+export function equipmentOf(name) {
+  const n = fold(name);
+  return EQUIPMENT_RULES.find(([, re]) => re.test(n))?.[0] || "Corpo libero";
+}
+
+const BY_NAME = new Map(CATALOG.map((c) => [fold(c.name), c]));
+/** Scheda di un esercizio con lo stesso nome di uno del catalogo: gruppo, attrezzo, secondari, tecnica; null altrimenti. */
+export function catalogInfo(name) {
+  const c = BY_NAME.get(fold(name));
+  if (!c) return null;
+  const [secondary, technique] = INFO[c.name];
+  return { ...c, equipment: equipmentOf(c.name), secondary: secondary ? secondary.split(", ") : [], technique };
 }

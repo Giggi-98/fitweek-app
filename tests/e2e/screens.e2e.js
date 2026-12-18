@@ -28,6 +28,7 @@ async function seed(request) {
   const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
   await call('/api/v1/reminders/screens-r1', 'PUT', { weekday, time: '21:30', kind: 'custom', slot: null, title: 'Stretching', action: 'none', enabled: true });
   const s = await call('/api/state');
+  for (const [r, list] of Object.entries(s.data.routines)) list.unshift({ ...list[0], id: `cat-${r}`, name: 'Face pull', video: '' }); // un esercizio del catalogo: scheda con la tecnica
   s.data.weights = [90.1, 89.8, 89.9, 89.5, 89.4, 89.2].map((w, i) => ({ id: `w${i}`, date: day(-12 + i * 2), weight: w }));
   await call('/api/state', 'PUT', s);
   for (let i = 1; i <= 5; i++) {
@@ -76,6 +77,12 @@ async function modalShots(page, tag) {
   await page.click('#content [role=tab][data-tab=training]');
   await shot('session', () => page.click('#content [data-edit-session] >> nth=0'));
   await go('program');
+  await page.click('#content [data-edit-program]');
+  await shot('picker', async () => {
+    await page.click('#content [data-add-ex] >> nth=0');
+    await page.click('#modal-body [data-eq=Cavi]');
+  });
+  await page.click('#content [data-edit-program]');
   const imp = page.locator('#content [data-import], #content [data-first-import], #content [data-program-import]').first();
   if (await imp.count()) await shot('import', () => imp.click());
 }

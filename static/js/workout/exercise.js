@@ -12,7 +12,7 @@ import { exerciseSessions, workSets } from "./calc.js";
 import { exerciseHeart, sameLoadHeart } from "../health.js";
 import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
-import { CATALOG, matches, videoSearch } from "./catalog.js";
+import { CATALOG, EQUIPMENT, catalogInfo, equipmentOf, matches, videoSearch } from "./catalog.js";
 import { fmtW, massUnit, toUnit } from "../units.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
@@ -76,6 +76,7 @@ export function openExercisePage(id, routine = null) {
     openModal(
       `<h2 id="modal-title">${esc(ex.name)}</h2>
       <p class="subtle">${[days.length ? days.map((d) => dayLabel(app.state, d)).join(", ") : "Non in scheda", ex.of ? `un'altra volta di ${exerciseName(ex.of)}` : "", `${plannedSets(ex, app.today.program_week)} × ${ex.reps || "—"}`, `recupero ${restLabel(ex)}`, muscleOf(ex)].filter(Boolean).map(esc).join(" · ")}</p>
+      ${techniqueBlock(ex.name)}
       ${hist.length
         ? `<div class="metrics three">
             ${tile("Carico massimo", `${fmtW(best((h) => h.top.kg))}<small> ${massUnit()}</small>`, `${hist.length} ${hist.length === 1 ? "seduta" : "sedute"}`)}
@@ -229,6 +230,14 @@ export function openExerciseEditor(routine, given) {
   $("#modal").addEventListener("close", () => app.render(), { once: true }); // "Riprendi" compare o sparisce subito
 }
 
+/** Attrezzo, muscoli coinvolti e tecnica per gli esercizi con il nome di uno del catalogo (P2.10). */
+function techniqueBlock(name) {
+  const info = catalogInfo(name);
+  if (!info) return "";
+  const parts = [info.equipment, info.secondary.length ? `lavora anche: ${info.secondary.join(", ").toLowerCase()}` : ""].filter(Boolean);
+  return `<div class="ex-tech"><span class="eyebrow">Tecnica</span><p>${esc(info.technique)}</p><small>${esc(parts.join(" · "))}. Indicazioni generali: per un dubbio sulla tua esecuzione chiedi a un istruttore.</small></div>`;
+}
+
 // ---- scelta di un esercizio ------------------------------------------------------------------
 export const newExerciseId = () => `x-${uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`;
 
@@ -242,18 +251,26 @@ export function openPicker({ title, hint = "", exclude = [], onPick, existingOnl
   // Dal catalogo solo i nomi che l'utente non ha già: il suo esercizio con lo stesso nome porta lo storico.
   const catalog = existingOnly ? [] : CATALOG.map((c, i) => ({ ...c, i })).filter((c) => !sameName(app.state, c.name));
   const groups = [...new Set(catalog.map((c) => c.muscle))];
+  let equipment = "";
   openModal(
     `<h2 id="modal-title">${esc(title)}</h2>
     ${hint ? `<p class="subtle">${esc(hint)}</p>` : ""}
     ${existingOnly ? "" : `<div class="new-ex"><input id="xp-name" type="search" maxlength="120" placeholder="Cerca o scrivi un nome" aria-label="Cerca un esercizio o scrivi il nome di uno nuovo" autocomplete="off"><button type="button" class="btn" data-m="new">${icon("plus", "sm")}Crea</button></div>`}
-    ${items.length ? `<div class="pick-group" data-own><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}" data-q="${esc(`${e.name} ${muscleOf(e)}`)}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    ${items.length ? `<div class="pick-group" data-own><span class="eyebrow">Dai tuoi esercizi</span><div class="pick-list">${items.map((e) => `<button type="button" class="pick" data-pick="${esc(e.id)}" data-q="${esc(`${e.name} ${muscleOf(e)}`)}" data-equip="${esc(equipmentOf(e.name))}"><span>${esc(e.name)}</span><small>${esc(where(e))}${e.reps ? ` · ${esc(e.reps)}` : ""}</small></button>`).join("")}</div></div>` : ""}
+    ${catalog.length ? `<div class="eq-filter" role="group" aria-label="Attrezzo">${["", ...EQUIPMENT].map((e) => `<button type="button" class="chip ${e ? "" : "active"}" data-eq="${esc(e)}" aria-pressed="${e ? "false" : "true"}">${esc(e || "Tutti")}</button>`).join("")}</div>` : ""}
     ${catalog.length ? `<div class="pick-group catalog" data-catalog><span class="eyebrow">Catalogo · ${catalog.length} esercizi, ognuno con il video</span>
-      ${groups.map((g) => `<details class="cat-group"><summary>${esc(g === "Altro" ? "Cardio e altro" : g)}<small>${catalog.filter((c) => c.muscle === g).length}</small></summary><div class="pick-list">${catalog.filter((c) => c.muscle === g).map((c) => `<button type="button" class="pick" data-cat="${c.i}" data-q="${esc(`${c.name} ${c.muscle}`)}"><span>${esc(c.name)}</span><small>${esc(c.muscle)}</small></button>`).join("")}</div></details>`).join("")}
+      ${groups.map((g) => `<details class="cat-group"><summary>${esc(g === "Altro" ? "Cardio e altro" : g)}<small>${catalog.filter((c) => c.muscle === g).length}</small></summary><div class="pick-list">${catalog.filter((c) => c.muscle === g).map((c) => `<button type="button" class="pick" data-cat="${c.i}" data-q="${esc(`${c.name} ${c.muscle}`)}" data-equip="${esc(equipmentOf(c.name))}"><span>${esc(c.name)}</span><small>${esc(`${c.muscle} · ${equipmentOf(c.name)}`)}</small></button>`).join("")}</div></details>`).join("")}
       <p class="subtle" data-no-match hidden>Nessun esercizio trovato: tocca «Crea» per aggiungerlo con questo nome.</p></div>` : ""}
     ${again.length ? `<div class="pick-group"><span class="eyebrow">Un'altra volta nella giornata</span><div class="pick-list">${again.map((e) => `<button type="button" class="pick" data-again="${esc(e.id)}"><span>${esc(e.name)}</span><small>serie e storico separati</small></button>`).join("")}</div></div>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
       if (t.dataset.m === "close") return true;
+      if (t.dataset.eq !== undefined) {
+        for (const b of $$("#modal-body [data-eq]")) b.setAttribute("aria-pressed", String(b === t)), b.classList.toggle("active", b === t);
+        equipment = t.dataset.eq;
+        filterPicker($("#xp-name")?.value || "", equipment);
+        return false;
+      }
       if (t.dataset.pick) return !onPick({ ...items.find((e) => e.id === t.dataset.pick) }, false);
       if (t.dataset.again) return !onAgain(again.find((e) => e.id === t.dataset.again));
       if (t.dataset.cat) {
@@ -273,20 +290,23 @@ export function openPicker({ title, hint = "", exclude = [], onPick, existingOnl
       return !onPick({ id: newExerciseId(), name, reps: NEW_REPS, sets: Array(weeksOf(app.state)).fill(NEW_SETS), video: "" }, true);
     },
   );
-  $("#xp-name")?.addEventListener("input", (e) => filterPicker(e.target.value));
+  $("#xp-name")?.addEventListener("input", (e) => filterPicker(e.target.value, equipment));
 }
 
-/** Filtra la finestra di scelta mentre si scrive: i gruppi del catalogo con risultati si aprono, gli altri spariscono. */
-function filterPicker(query) {
+/** Filtra la finestra di scelta per nome e attrezzo: i gruppi del catalogo con risultati si aprono, gli altri spariscono. */
+function filterPicker(query, equipment = "") {
   const q = query.trim();
-  for (const b of $$("#modal-body [data-q]")) b.hidden = Boolean(q) && !matches({ name: b.dataset.q }, q);
+  const narrowed = Boolean(q || equipment);
+  for (const b of $$("#modal-body [data-q]")) b.hidden = (Boolean(q) && !matches({ name: b.dataset.q }, q)) || (Boolean(equipment) && b.dataset.equip !== equipment);
   for (const d of $$("#modal-body .cat-group")) {
-    const any = [...d.querySelectorAll("[data-q]")].some((b) => !b.hidden);
+    const shown = [...d.querySelectorAll("[data-q]")].filter((b) => !b.hidden).length;
+    const any = shown > 0;
+    d.querySelector("summary small").textContent = shown;
     d.hidden = !any;
-    d.open = Boolean(q) && any;
+    d.open = narrowed && any;
   }
   const own = $("#modal-body [data-own]");
-  if (own) own.hidden = Boolean(q) && !own.querySelector("[data-q]:not([hidden])");
+  if (own) own.hidden = narrowed && !own.querySelector("[data-q]:not([hidden])");
   const none = $("#modal-body [data-no-match]");
-  if (none) none.hidden = !q || Boolean($("#modal-body [data-q]:not([hidden])"));
+  if (none) none.hidden = !narrowed || Boolean($("#modal-body [data-q]:not([hidden])"));
 }
