@@ -28,7 +28,12 @@ python3 -m http.server "$APP_PORT" --bind 127.0.0.1 --directory "$BUNDLE" >/dev/
 STATIC_PID=$!
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true; kill "$STATIC_PID" 2>/dev/null || true; [[ -d "$BUNDLE" ]] && rm -rf -- "$BUNDLE"' EXIT
 failed=0
-for test in tests/e2e/${E2E_ONLY:-*}.e2e.js; do   # E2E_ONLY=native per un solo file
+# E2E_ONLY=native per un solo file, "nosrv pairing" per più file, core per il set essenziale (seduta, dati, sync)
+CORE="screens workout logger localfirst nosrv pairing merge"
+ONLY="${E2E_ONLY:-*}"; [[ "$ONLY" == core ]] && ONLY="$CORE"
+set -f; NAMES=($ONLY); set +f   # "*" resta un modello, non i file della cartella
+TESTS=(); for name in "${NAMES[@]}"; do TESTS+=(tests/e2e/$name.e2e.js); done
+for test in "${TESTS[@]}"; do
   echo "== $test"
   docker rm -f "$NAME" >/dev/null 2>&1 || true   # container nuovo per ogni file: test indipendenti
   APK_MOUNT=(); [[ -f mobile/dist/fitweek-next.apk ]] && APK_MOUNT=(-v "$PWD/mobile/dist:/app/downloads:ro")

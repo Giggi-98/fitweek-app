@@ -54,10 +54,10 @@ Programma e Impostazioni.
 
 **P0 — affidabilità prima di tutto il resto** (senza questi, ogni rilascio è alla cieca)
 
-1. Aggiornare gli e2e alla nuova interfaccia. **Rimandato dall'autore (2026-12-18)**: prima l'app completa, poi la rifinitura; nel frattempo gira solo il giro di schermate (`E2E_ONLY=screens`). Prima di distribuire: set ridotto (seduta, `localfirst`, `nosrv`, `pairing`/`merge`). *M*
+1. ~~Aggiornare gli e2e alla nuova interfaccia.~~ Fatto nella 1.35.0 per il set essenziale `E2E_ONLY=core` (`screens`, `workout`, `logger`, `localfirst`, `nosrv`, `pairing`, `merge`); gli altri 11 file restano da aggiornare. *M*
 2. Completare la checklist Android sul telefono dell'autore, una sezione alla volta, segnando l'esito. *M, serve l'autore*
 3. Configurare `OFFSITE_DEST` (chiavetta o disco di rete) e un backup automatico notturno. *S, serve l'autore*
-4. Esportazione automatica di un backup sul telefono nell'uso senza server (una copia a settimana in Download). *S*
+4. ~~Esportazione automatica di un backup sul telefono nell'uso senza server (una copia a settimana in Download).~~ Fatto nella 1.35.0 (`Download/Adnixus`, ultime 4, Android 10+); da provare sul telefono. *S*
 
 **P1 — finire Adnixus** (incarico 02, incrementi 2–4)
 

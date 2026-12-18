@@ -16,7 +16,7 @@ import { findExercise, linkedSessions, programNameOf } from "../workout/program.
 import { openExercisePage } from "../workout/exercise.js";
 import { openImport } from "./programio.js";
 import { editSession, fmtVolume, kpiSub, kpiTile } from "./progress.js";
-import { active, addToday, dropSession, lastDone, progressOf, startSession, writeSet } from "./logger.js";
+import { active, addToday, dropSession, lastDone, patchSession, progressOf, startSession, writeSet } from "./logger.js";
 
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
 const ui = { routine: null, week: null };
@@ -76,7 +76,7 @@ function todayList() {
     const w = app.state.weights.find((x) => x.date === app.today.date);
     rows.push(row("data-weigh", "", "Peso", w ? `${fmtW(w.weight)} ${massUnit()}` : "Non ancora registrato oggi", !w));
   }
-  if (tracks(app.state.features, "sleep") && !has("sleep")) {
+  if (tracks(app.state.features, "sleep")) { // un promemoria "a letto" non registra la notte: la riga resta
     const n = app.sleep.items.find((x) => x.date === app.today.date);
     rows.push(row("data-sleep", "", "Sonno di stanotte", n ? `${fmtDuration(n.duration_min)} · ${n.bed_time}–${n.wake_time}` : "Non ancora registrato", !n));
   }
@@ -221,6 +221,7 @@ function importLegacyDraft(id) {
     const n = (v) => (String(v ?? "").trim() === "" ? null : num(String(v).replace(",", "."), null));
     writeSet(s, exId, num(j) + 1, { kg: n(d[`kg_${exId}_${j}`]), reps: n(d[key]) }, true);
   }
+  if (d.notes) patchSession({ notes: String(d.notes).slice(0, 5000) }, "notes");
   delete drafts[id];
   storage.set(LEGACY_DRAFTS_KEY, drafts);
   toast("Bozza importata: controlla i valori e termina la seduta.");

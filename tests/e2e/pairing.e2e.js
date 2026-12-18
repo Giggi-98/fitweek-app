@@ -30,21 +30,26 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   await pc.put('/api/state', { data: { version: fresh.version, data: { ...fresh.data, routines: { A: [] }, authorProgram: false } } });
 
   try {
+    // benvenuto (1.31): "Inizia" sceglie l'uso sul telefono, il primo avvio si chiude con "più tardi"
     await page.goto(APP);
-    await page.click('#local-only');
+    await page.click('#setup [data-s=start]');
+    await page.click('#setup button[type=submit]');
+    await page.click('#setup [data-s=later]');
+    await page.click('#setup [data-s=finish]');
     await page.waitForSelector('#shell:not(.hidden)');
     const st = await api('/api/state');
     st.data.routines.A = [{ id: 'p-row', name: 'Rematore', reps: '8', sets: [2] }, { id: 'p-curl', name: 'Curl', reps: '10', sets: [2] }];
     await api('/api/state', 'PUT', st);
     await page.reload();
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('.bottom-nav [data-view=training]');
-    await page.click('[data-start]:not([disabled])');
-    const row = page.locator('#ex-p-row .set-row').first();
-    await row.locator('[data-field=kg]').fill('40');
-    await row.locator('[data-field=reps]').fill('8');
-    await row.locator('[data-check]').click();
-    await page.waitForSelector('#sync[data-state=ok]');
+    await page.evaluate(() => { location.hash = '#training'; });
+    await page.click('#content [data-start]:not([disabled])');
+    await page.waitForSelector('#ex-p-row #lg-editor[data-idx="1"]');
+    await page.fill('#lg-kg', '40');
+    await page.fill('#lg-reps', '8');
+    await page.click('[data-record]');
+    await page.waitForSelector('#ex-p-row .lg-set:not(.saving):not(.error)');
+    await page.waitForSelector('#sync[data-state=ok]', { state: 'attached' }); // in seduta la testata con #sync è nascosta
     const local = (await api('/api/v1/today')).active_session;
     await api(`/api/v1/workout-sessions/${local.id}/layout`, 'PUT', { changes: { 'later.p-curl': true } });
     const before = await api(`/api/v1/workout-sessions/${local.id}`);
@@ -52,7 +57,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
 
     await page.goto(`${APP}/#settings`);
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('[data-tab=data]');
+    await page.click('#content [data-section=data]');
     await page.click('[data-pair]');
     await page.fill('#pair-url', B);
     await page.fill('#pair-pw', 'sbagliata');
@@ -81,11 +86,13 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.evaluate(() => localStorage.setItem('fitweek.token.v1', JSON.stringify('scaduto')));
     await page.reload();
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('.bottom-nav [data-view=training]');
-    const row2 = page.locator('#ex-p-row .set-row').nth(1);
-    await row2.locator('[data-field=kg]').fill('42');
-    await row2.locator('[data-field=reps]').fill('8');
-    await row2.locator('[data-check]').click();
+    await page.evaluate(() => { location.hash = '#log'; }); // la seduta aperta
+    await page.waitForSelector('#ex-p-row #lg-editor[data-idx="2"]');
+    await page.fill('#lg-kg', '42');
+    await page.fill('#lg-reps', '8');
+    await page.click('[data-record]');
+    await page.waitForSelector('#ex-p-row .lg-set >> nth=1');
+    await page.evaluate(() => { location.hash = '#training'; }); // #sync sta nella testata, fuori dalla seduta
     await page.locator('#sync', { hasText: 'Invio sospeso' }).waitFor();
     await page.click('#sync');
     const held = await page.textContent('#modal-body');
@@ -117,7 +124,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     // scollegare: i dati di adesso restano sul telefono, che continua senza server; sul server non si cancella nulla
     await page.goto(`${APP}/#settings`);
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('[data-tab=data]');
+    await page.click('#content [data-section=data]');
     page.once('dialog', (d) => d.accept());
     await Promise.all([page.waitForEvent('load'), page.click('[data-unpair]')]); // l'app si riapre senza server
     await page.waitForSelector('#shell:not(.hidden)');

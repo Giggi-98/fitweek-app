@@ -29,8 +29,12 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   try {
     const before = await server('/api/state');
     await pc.post('/api/v1/workout-sessions', { data: { id: 'pc-1', routine: 'A', week: 1, date: '2026-12-01' } });
+    // benvenuto (1.31): "Inizia" sceglie l'uso sul telefono, il primo avvio si chiude con "più tardi"
     await page.goto(APP);
-    await page.click('#local-only');
+    await page.click('#setup [data-s=start]');
+    await page.click('#setup button[type=submit]');
+    await page.click('#setup [data-s=later]');
+    await page.click('#setup [data-s=finish]');
     await page.waitForSelector('#shell:not(.hidden)');
     const st = await api('/api/state');
     st.data.routines.A = [{ id: 'm-row', name: 'Rematore', reps: '8', sets: [2] }];
@@ -42,7 +46,7 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.goto(`${APP}/#settings`);
     await page.reload();
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('[data-tab=data]');
+    await page.click('#content [data-section=data]');
     await page.click('[data-pair]');
     await page.fill('#pair-url', B);
     await page.fill('#pair-pw', PW);

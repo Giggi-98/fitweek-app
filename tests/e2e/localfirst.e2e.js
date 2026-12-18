@@ -42,7 +42,9 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
 
+  // Telefono senza token: prima il benvenuto, poi "Ho già i miei dati su un server" porta all'accesso con l'indirizzo
   await page.goto(APP);
+  await page.click('#setup [data-s=server]');
   await page.waitForSelector('#server-field:not(.hidden)');
   await page.fill('#pw', PW);
   await page.click('#login-form button');
@@ -66,6 +68,7 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   const weigh = { weekday, time: '00:01', kind: 'weigh_in', slot: null, title: 'Pesata di prova', action: 'log_weight', enabled: true };
   await server('/api/v1/reminders/e2e-weigh', 'PUT', weigh);
   await server('/api/v1/reminders/e2e-snack', 'PUT', { ...weigh, time: '00:02', kind: 'meal', slot: 'snack', title: 'Spuntino di prova', action: 'log_meal' });
+  // promemoria saltato di tipo "Altro": uno di tipo sonno prenderebbe il posto della riga Sonno in Oggi (todayList)
   await server('/api/v1/reminders/e2e-bed', 'PUT', { ...weigh, time: '00:03', kind: 'sleep', title: 'A letto', action: 'none' });
   await server('/api/v1/reminders/e2e-bed/ack', 'PUT', { date: today, status: 'dismissed' });
   const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
@@ -78,7 +81,7 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   st.data.weights.push({ id: 'e2e-w', date: today, weight: 89.6, waist: null, note: '' });
   await server('/api/state', 'PUT', { version: st.version, data: st.data });
   await page.reload();
-  await page.waitForSelector('.tl-item');
+  await page.waitForSelector('.today-list [data-agenda]');
 
   // 1. Stessi dati, stessa risposta: agenda e riepilogo ricostruiti sul telefono contro quelli del server
   const parity = await page.evaluate(async () => {
@@ -98,7 +101,7 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   }
   check('i dati di prova coprono fatto, saltato, seduta e pesata', parity.agenda[0].items.some((i) => i.state === 'done' && i.meal_id) && parity.agenda[0].items.some((i) => i.state === 'skipped') && parity.weekly[0].totals.workouts_done === 1 && parity.weekly[0].totals.weigh_ins === 1);
 
-  // 2. Senza rete: registrare la notte dal riquadro Sonno
+  // 2. Senza rete: registrare la notte dalla riga Sonno di Oggi (Allenamento)
   await page.route(`${B}/**`, (r) => r.abort());
   await page.click('[data-sleep]');
   await page.waitForSelector('#modal[open] #sl-bed');
@@ -110,15 +113,18 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   await page.locator('[data-sleep]', { hasText: '23:30' }).waitFor({ timeout: 5000 });
   check('senza rete: la notte registrata compare subito in Oggi', /07:00/.test(await page.textContent('[data-sleep]')));
 
-  // 3. Senza rete: rinominare un promemoria (prima serviva il server)
+  // 3. Senza rete: rinominare un promemoria (prima serviva il server) da Impostazioni → Promemoria
   await page.click('.topbar [data-view=settings]');
-  await page.click('[data-tab=reminders]');
-  await page.waitForSelector('[data-rem-form="e2e-weigh"]');
-  check('i promemoria legacy dei pasti non sono elencati', !(await page.locator('[data-rem-form="e2e-snack"]').count()));
-  await page.fill('[data-rem-form="e2e-weigh"] input[name=title]', 'Pesata rinominata');
-  await page.locator('[data-rem-form="e2e-weigh"] input[name=title]').dispatchEvent('change');
+  await page.click('#content [data-section=reminders]');
+  await page.waitForSelector('[data-rem-edit="e2e-weigh"]');
+  check('i promemoria legacy dei pasti non sono elencati', !(await page.locator('[data-rem-edit="e2e-snack"]').count()));
+  await page.click('[data-rem-edit="e2e-weigh"]');
+  await page.fill('#rf-title', 'Pesata rinominata');
+  await page.click('#modal-body [data-m=save]');
   await page.locator('#toast', { hasText: 'Promemoria salvato' }).waitFor();
-  check('senza rete: il promemoria modificato resta a schermo', (await page.inputValue('[data-rem-form="e2e-weigh"] input[name=title]')) === 'Pesata rinominata');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  await page.locator('[data-rem-edit="e2e-weigh"]', { hasText: 'Pesata rinominata' }).waitFor({ timeout: 5000 });
+  check('senza rete: il promemoria modificato resta a schermo', /Pesata rinominata/.test(await page.textContent('[data-rem-edit="e2e-weigh"]')));
   const queued = await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.workoutQueue.v1')).map((o) => `${o.method} ${o.path.split('/').slice(3, 4)[0]}`));
   check('le scritture sono in coda, nessuna persa', queued.filter((q) => q === 'PUT sleep').length === 1 && queued.includes('PUT reminders'), queued.join(', '));
   check('sul server non è ancora arrivato nulla', !(await server('/api/v1/sleep')).items.some((n) => n.date === today) && (await server('/api/v1/reminders')).items.find((r) => r.id === 'e2e-weigh').title === 'Pesata di prova');
@@ -126,11 +132,11 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   // 4. Riavvio senza rete: tutto ciò che è stato fatto sul telefono c'è ancora
   await page.reload();
   await page.waitForSelector('#shell:not(.hidden)');
-  await page.click('.bottom-nav [data-view=dashboard]');
-  await page.locator('.tl-item', { hasText: 'Pesata rinominata' }).waitFor({ timeout: 8000 });
+  await page.click('.bottom-nav [data-view=training]');
+  await page.locator('.today-list [data-agenda]', { hasText: 'Pesata rinominata' }).waitFor({ timeout: 8000 });
   await page.locator('[data-sleep]', { hasText: '23:30' }).waitFor({ timeout: 5000 });
   check('riavvio senza rete: promemoria rinominato e notte in coda ancora a schermo', /Offline/.test(await page.textContent('#sync .sync-text')), await page.textContent('#sync .sync-text'));
-  check('riavvio senza rete: lo spuntino legacy non compare nella giornata', !(await page.locator('.tl-item', { hasText: 'Spuntino di prova' }).count()));
+  check('riavvio senza rete: lo spuntino legacy non compare nella giornata', !(await page.locator('.today-list', { hasText: 'Spuntino di prova' }).count()));
   await page.screenshot({ path: `${SHOTS}/v112-5-offline.png`, fullPage: true });
 
   // 5. Torna la rete: il server riceve tutto e diventa uguale al telefono
@@ -139,7 +145,7 @@ const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && 
   await page.waitForSelector('#sync[data-state=ok]', { timeout: 20000 });
   const night = (await server('/api/v1/sleep')).items.find((n) => n.date === today);
   check('ritorno online: notte e promemoria sul server', night && night.bed_time === '23:30' && (await server('/api/v1/reminders')).items.find((r) => r.id === 'e2e-weigh').title === 'Pesata rinominata', JSON.stringify(night));
-  await page.locator('.tl-item', { hasText: 'Pesata rinominata' }).waitFor();
+  await page.locator('.today-list [data-agenda]', { hasText: 'Pesata rinominata' }).waitFor();
   check('dopo l\'allineamento la coda è vuota e la giornata non cambia', (await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.workoutQueue.v1')).length)) === 0 && (await page.locator('[data-sleep]', { hasText: '23:30' }).count()) === 1);
 
   // D-090: il diario dice come ha lavorato l'app senza server (solo conteggi e percorsi)

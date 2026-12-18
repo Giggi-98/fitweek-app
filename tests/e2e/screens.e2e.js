@@ -10,6 +10,10 @@ const out = [];
 const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`);
 
 // [vista, schede (data-tab) o pagine di Impostazioni (data-section, prefisso "s:")]
+// Promemoria sempre più tardi dell'ora del giro (server in Europe/Rome): uno scaduto aprirebbe il suo popup
+const ROME_HOUR = Number(new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', hour12: false }).format(new Date()));
+const LATER = ROME_HOUR < 21 ? ['22:30', '22:45'] : ['23:58', '23:59'];
+
 const PAGES = [
   ['training', [null]],
   ['progress', ['training', 'weight', 'sleep', 'heart']],
@@ -26,7 +30,7 @@ async function seed(request) {
     await call(`/api/v1/reminders/${r.id}`, 'PUT', { weekday: r.weekday, time: r.time, kind: r.kind, slot: r.slot, title: r.title, action: r.action, enabled: false });
   }
   const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
-  await call('/api/v1/reminders/screens-r1', 'PUT', { weekday, time: '21:30', kind: 'custom', slot: null, title: 'Stretching', action: 'none', enabled: true });
+  await call('/api/v1/reminders/screens-r1', 'PUT', { weekday, time: LATER[0], kind: 'custom', slot: null, title: 'Stretching', action: 'none', enabled: true });
   const s = await call('/api/state');
   for (const [r, list] of Object.entries(s.data.routines)) list.unshift({ ...list[0], id: `cat-${r}`, name: 'Face pull', video: '' }); // un esercizio del catalogo: scheda con la tecnica
   s.data.measurements = [{ id: 'm1', date: day(-40), arm: 37, chest: 104, thigh: 61 }, { id: 'm2', date: day(-5), arm: 38.5, thigh: 60.5 }];
@@ -116,10 +120,10 @@ async function reminderFlow(page) {
   await page.click('[data-rem-edit=screens-r1]');
   await page.screenshot({ path: `${SHOTS}/screens-390-dark-reminder-modal.png` });
   await page.fill('#rf-title', 'Stretching serale');
-  await page.fill('#rf-time', '21:45');
+  await page.fill('#rf-time', LATER[1]);
   await page.click('#modal-body [data-m=save]');
   await page.waitForSelector('[data-rem-edit=screens-r1] >> text=Stretching serale');
-  check('promemoria modificato dalla finestra', (await page.textContent('[data-rem-edit=screens-r1]')).includes('21:45'));
+  check('promemoria modificato dalla finestra', (await page.textContent('[data-rem-edit=screens-r1]')).includes(LATER[1]));
   await page.click('.rem-switch');
   await page.waitForSelector('.rem-row.off');
   check('interruttore spegne il promemoria', true);

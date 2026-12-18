@@ -27,10 +27,15 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
   const api = (path, method = 'GET', body) => page.evaluate(([p, m, b]) => import('/static/js/api.js').then((a) => a.request(p, { method: m, body: b })), [path, method, body]);
 
   try {
+    // benvenuto dell'app senza server (1.31): "Inizia" sceglie l'uso sul telefono, poi il primo avvio guidato
     await page.goto(APP);
-    await page.waitForSelector('#local-only:visible');
-    await page.screenshot({ path: `${SHOTS}/nosrv-login.png` });
-    await page.click('#local-only');
+    await page.waitForSelector('#setup [data-s=start]');
+    await page.screenshot({ path: `${SHOTS}/nosrv-welcome.png` });
+    await page.click('#setup [data-s=start]');
+    await page.waitForSelector('#setup-form');
+    await page.click('#setup button[type=submit]'); // preferenze: quelle proposte
+    await page.click('#setup [data-s=later]'); // programma: più tardi
+    await page.click('#setup [data-s=finish]');
     await page.waitForSelector('#shell:not(.hidden)');
     const fresh = (await api('/api/state')).data;
     check('Senza server: si entra senza password, con un\'installazione nuova', fresh.authorProgram === false && JSON.stringify(fresh.routines) === '{"A":[]}', JSON.stringify(fresh.routines));
@@ -41,17 +46,21 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await api('/api/state', 'PUT', st);
     await page.reload();
     await page.waitForSelector('#shell:not(.hidden)');
-    check('Senza server: alla riapertura l\'app entra da sola, senza la schermata di accesso', await page.locator('#login').isHidden());
+    check('Senza server: alla riapertura l\'app entra da sola, senza accesso né benvenuto', await page.locator('#login').isHidden() && await page.locator('#setup').isHidden());
 
-    await page.click('.bottom-nav [data-view=training]');
-    await page.click('[data-start]:not([disabled])');
-    const row = page.locator('#ex-n-squat .set-row').first();
-    await row.locator('[data-field=kg]').fill('60');
-    await row.locator('[data-field=reps]').fill('5');
-    await row.locator('[data-check]').click();
-    await page.waitForSelector('#sync[data-state=ok]');
-    page.once('dialog', (d) => d.accept());
-    await page.click('[data-finish]');
+    await page.evaluate(() => { location.hash = '#training'; });
+    await page.click('#content [data-start]:not([disabled])');
+    await page.waitForSelector('#ex-n-squat #lg-editor');
+    await page.fill('#lg-kg', '60');
+    await page.fill('#lg-reps', '5');
+    await page.click('[data-record]');
+    await page.waitForSelector('#ex-n-squat .lg-set:not(.saving):not(.error)');
+    await page.waitForSelector('#sync[data-state=ok]', { state: 'attached' }); // in seduta la testata con #sync è nascosta
+    // "Termina allenamento" dal menu della seduta (la serie prevista resta aperta), poi la conferma
+    await page.click('[data-session-menu]');
+    await page.click('#modal [data-m=finish]');
+    await page.locator('#modal-title', { hasText: 'Termina allenamento' }).waitFor();
+    await page.click('#modal [data-m=finish]');
     await page.waitForSelector('[data-close-summary]');
     await page.click('[data-close-summary]');
     await page.reload();
@@ -70,8 +79,9 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
 
     await page.goto(`${APP}/#settings`);
     await page.waitForSelector('#shell:not(.hidden)');
-    await page.click('[data-tab=data]');
-    const sessionsPanel = await page.locator('[data-action=logout]').count();
+    await page.waitForSelector('#content [data-section=data]');
+    const sessionsPanel = await page.locator('[data-action=logout], [data-section=access]').count() + (await page.locator('#logout').isVisible() ? 1 : 0);
+    await page.click('#content [data-section=data]');
     await page.click('[data-local-backup]');
     await page.locator('#toast', { hasText: 'Backup esportato' }).waitFor();
     const saved = await page.evaluate(() => window.__saved);
@@ -94,7 +104,6 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('[data-import-backup]');
     await page.locator('#toast', { hasText: 'Backup ripristinato' }).waitFor();
     const emptied = (await api('/api/v1/workout-sessions?status=done')).items.length;
-    await page.click('[data-tab=data]');
     await page.click('[data-undo-restore]');
     await page.locator('#toast', { hasText: 'Rimessi i dati di prima' }).waitFor();
     const back = (await api('/api/v1/workout-sessions?status=done')).items;

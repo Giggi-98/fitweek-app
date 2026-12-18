@@ -711,7 +711,7 @@ function step(btn) {
   rememberDraft(form);
 }
 
-function patchSession(fields, keySuffix) {
+export function patchSession(fields, keySuffix) {
   const s = active();
   Object.assign(s, fields);
   enqueue("PATCH", sessionPath(s), fields, `patch:${keySuffix}:${s.id}`);
