@@ -905,11 +905,20 @@ grep -q 'sc_training' "$STRINGS" && grep -q 'android.app.shortcuts' "$MANIFEST" 
 
 # Salvataggio di un file scelto dall'utente (backup senza server, D-100): la finestra "Salva" di Android (Storage
 # Access Framework), nessun permesso di archivio. L'utente sceglie cartella e nome; l'app scrive solo lì.
+# autoSave (P0.4): copia settimanale del backup in Download/Adnixus con MediaStore (Android 10+, nessun permesso);
+# tiene le ultime `keep` copie, e può vedere ed eliminare solo i file che ha scritto lei.
 cat > "$PKG_DIR/FileSavePlugin.java" <<'JAVA'
 package __APP_ID__;
 
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -929,6 +938,55 @@ public class FileSavePlugin extends Plugin {
             .setType(call.getString("mime", "application/json"))
             .putExtra(Intent.EXTRA_TITLE, call.getString("name", "fitweek.json"));
         startActivityForResult(call, intent, "saved");
+    }
+
+    @PluginMethod
+    public void autoSave(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.resolve(new JSObject().put("saved", false).put("reason", "Serve Android 10 o successivo"));
+            return;
+        }
+        String folder = Environment.DIRECTORY_DOWNLOADS + "/Adnixus/";
+        ContentResolver resolver = getContext().getContentResolver();
+        Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, call.getString("name", "adnixus-backup.json"));
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri uri = null;
+        try {
+            uri = resolver.insert(downloads, values);
+            if (uri == null) throw new IllegalStateException("cartella Download non disponibile");
+            try (OutputStream out = resolver.openOutputStream(uri, "w")) {
+                out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(uri, done, null, null);
+        } catch (Exception e) {
+            if (uri != null) resolver.delete(uri, null, null); // niente copie a metà
+            call.resolve(new JSObject().put("saved", false).put("reason", String.valueOf(e.getMessage())));
+            return;
+        }
+        prune(resolver, downloads, folder, call.getInt("keep", 4), uri);
+        call.resolve(new JSObject().put("saved", true));
+    }
+
+    // Toglie le copie più vecchie scritte dall'app oltre le ultime `keep`; la copia appena scritta resta sempre.
+    private void prune(ContentResolver resolver, Uri downloads, String folder, int keep, Uri written) {
+        String[] cols = { MediaStore.MediaColumns._ID };
+        String where = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'adnixus-backup-%'";
+        try (Cursor c = resolver.query(downloads, cols, where, new String[] { folder }, MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+            int seen = 0;
+            while (c != null && c.moveToNext()) {
+                Uri item = ContentUris.withAppendedId(downloads, c.getLong(0));
+                if (item.equals(written) || ++seen <= keep - 1) continue;
+                resolver.delete(item, null, null);
+            }
+        } catch (Exception ignored) {
+            // la copia nuova c'è già: una pulizia mancata lascia solo qualche file in più
+        }
     }
 
     @ActivityCallback

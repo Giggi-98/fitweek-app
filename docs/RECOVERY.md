@@ -27,8 +27,10 @@ dal disco del server: `OFFSITE_DEST=/percorso scripts/backup-offsite.sh` (cifrat
 
 I dati sono solo sul telefono (D-100). Sul vecchio: Impostazioni → Dati e accesso → Esporta backup, e salva il file
 dove il nuovo telefono lo raggiunge (cloud, computer). Sul nuovo: installa l'app, "Usa senza server", poi Impostazioni
-→ Dati e accesso → Ripristina da file. Senza un backup esportato, perdere o azzerare il telefono vuol dire perdere i
-dati.
+→ Dati e accesso → Ripristina da file. Dalla 1.35.0, su Android 10 o successivo, l'app scrive da sola una copia a
+settimana in `Download/Adnixus` (tiene le ultime 4): resta anche se disinstalli l'app, ma non se perdi o azzeri il
+telefono. Copiala altrove ogni tanto, o tieni sincronizzata quella cartella. Senza una copia fuori dal telefono,
+perdere o azzerare il telefono vuol dire perdere i dati.
 
 ### Da senza server a un server (dalla 1.30.0)
 

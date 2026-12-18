@@ -9,7 +9,9 @@ Nell'app: Impostazioni → Dati e accesso → Privacy e informazioni (riassunto,
 
 - I dati stanno **sul server che configuri tu** (il tuo, in casa o dove lo installi) e in una copia sul telefono.
   Con "Usa senza server" (dalla 1.28.0) stanno **solo sul telefono** e non vanno da nessuna parte finché non esporti
-  un backup.
+  un backup. Dalla 1.35.0 l'app ne scrive da sola una copia a settimana in `Download/Adnixus` sul telefono (le ultime
+  4): è un file leggibile da chi ha accesso al telefono o alla sua cartella Download, e lo segue se la sincronizzi
+  con un servizio cloud.
 - L'app non manda nulla a servizi di terzi: niente pubblicità, niente analisi d'uso, niente account esterni.
 - Le integrazioni (orologio, Health Connect) sono spente finché non le accendi, e leggono solo i dati elencati sotto.
 - Esportare e ripristinare: Impostazioni → Dati e accesso (backup completo JSON, storico CSV) e Impostazioni →
@@ -23,7 +25,7 @@ Nell'app: Impostazioni → Dati e accesso → Privacy e informazioni (riassunto,
 | Backup sul server (`/opt/backups/fitweek/`, prima di ogni migrazione e con `scripts/backup.sh`) | Copia del database | Finché l'amministratore non li rimuove |
 | Telefono / browser (`localStorage`) | Copia delle letture (`fitweek.cache.v1:*`), modifiche non ancora inviate (`workoutQueue`, `statePending`), modifiche rifiutate (`rejected`, `stateRejected`), seduta in corso (`workoutEdits`, `workoutDrafts`, `restTimer`), preferenze (`prefs`, `theme`), indirizzo del server (`server`), diario dell'app non ancora inviato (`applog`), battito dall'orologio della seduta (`watchHeart`) | Fino all'uscita dall'account, che li elimina (`static/js/logout.js`) |
 | Telefono, solo app (SQLite `fitweek`, dalla 1.27.16) | Storico completo delle sedute con le serie, copiato dal server (D-097) | Fino all'uscita, che lo svuota |
-| Telefono, solo app senza server (SQLite `fitweek`, tabelle `local_doc` e `local_session`, dalla 1.28.0) | Tutto: profilo, programmi, sedute e serie, note, promemoria, sonno e dati dall'orologio (D-100). Il diario dell'app resta in `localStorage` e non viene inviato | Finché non disinstalli l'app o ne cancelli i dati da Android: nessuna copia altrove, salvo i backup che esporti |
+| Telefono, solo app senza server (SQLite `fitweek`, tabelle `local_doc` e `local_session`, dalla 1.28.0) | Tutto: profilo, programmi, sedute e serie, note, promemoria, sonno e dati dall'orologio (D-100). Il diario dell'app resta in `localStorage` e non viene inviato | Finché non disinstalli l'app o ne cancelli i dati da Android: nessuna copia altrove, salvo i backup che esporti e, dalla 1.35.0, la copia settimanale in `Download/Adnixus` (ultime 4, restano anche dopo la disinstallazione) |
 | Android Keystore (solo app) | Token di accesso, cifrato | Fino all'uscita |
 | Cookie del browser (solo webapp) | Sessione firmata | Fino all'uscita o alla scadenza |
 
@@ -73,4 +75,3 @@ conferma sempre Android.
 
 - Tra telefono e server, in rete locale, il traffico è HTTP non cifrato finché non c'è un reverse proxy HTTPS
   (`docs/SECURITY.md`).
-- L'app autonoma senza server (F2) non esiste ancora: oggi il server è necessario per il primo avvio.

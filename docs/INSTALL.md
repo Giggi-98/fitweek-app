@@ -63,8 +63,9 @@ porta in `docs/DEPLOYMENT.md`): leggilo prima di usarlo.
 ## Senza server
 
 Dalla 1.28.0 l'app si può usare anche senza installare il server: nella schermata d'accesso "Usa senza server". I dati
-stanno solo sul telefono (D-100): esporta un backup da Impostazioni → Dati e accesso → Esporta backup e tienilo
-altrove. Il collegamento successivo a un server non c'è ancora.
+stanno solo sul telefono (D-100): l'app ne scrive una copia a settimana in `Download/Adnixus` (dalla 1.35.0, Android 10
+o successivo), e da Impostazioni → Dati e accesso → Esporta backup ne salvi una quando vuoi; tienine una copia fuori
+dal telefono. Ci si può collegare a un server in seguito (dalla 1.30.0, `docs/RECOVERY.md`).
 
 ## Backup e dati
 

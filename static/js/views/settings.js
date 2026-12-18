@@ -22,6 +22,7 @@ import { STEPS, defaultStep, fmtW, fromUnit, massUnit, stepOfUnit } from "../uni
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
 import { checkForUpdate, updateStatus } from "../update.js";
 import { localOnly, serverUrl, standalone } from "../platform.js";
+import { AUTO_BACKUP_FOLDER, AUTO_BACKUP_KEEP, lastAutoBackup } from "../autobackup.js";
 import { canReadHealth, connectHealth, healthStatus, importHealth, openHealthSettings, refreshHealthStatus } from "../watch.js";
 
 export const THEME_KEY = "fitweek.theme.v1";
@@ -478,9 +479,18 @@ function programPage() {
   </div>`;
 }
 
+/** Copia automatica settimanale in Download (P0.4): quando è stata scritta l'ultima, o perché non riesce. */
+function autoBackupRow() {
+  if (!globalThis.Capacitor?.Plugins?.FileSave?.autoSave) return "";
+  const last = lastAutoBackup();
+  const when = last?.at ? `Ultima: ${esc(fmtDate(last.at.slice(0, 10)))} · ${esc(AUTO_BACKUP_FOLDER)}` : "Ancora nessuna copia";
+  const failed = last?.failedAt ? `<small>Ultimo tentativo non riuscito: ${esc(last.error || "")}</small>` : "";
+  return `<div class="summary-row"><i>${icon("history", "sm")}</i><div><strong>Copia automatica ogni settimana</strong><small>${when}. Tiene le ultime ${AUTO_BACKUP_KEEP}.</small>${failed}</div></div>`;
+}
+
 function dataPage() {
   const backup = localOnly()
-    ? `<p class="subtle">Senza server i dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove.</p><button type="button" class="btn primary full" data-local-backup>${icon("download")}Esporta backup</button>`
+    ? `<p class="subtle">Senza server i dati sono solo su questo telefono: disinstallando l'app o perdendo il telefono si perdono. Esporta un backup e tienilo altrove.</p>${autoBackupRow()}<button type="button" class="btn primary full" data-local-backup>${icon("download")}Esporta backup</button>`
     : standalone
     ? `<p class="subtle">Backup automatico ogni notte sul server (${esc(serverUrl())}). Per scaricare o ripristinare una copia apri l'app dal browser.</p>`
     : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary full" href="/api/backup" download>${icon("download")}Scarica backup</a>`;

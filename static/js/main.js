@@ -1,6 +1,7 @@
 // Avvio, routing (hash) e delega degli eventi verso la vista attiva.
 import { net, probeServer, request, serverHealth, workOffline } from "./api.js";
 import { initAppLog, log, setLogVersion } from "./applog.js";
+import { runAutoBackup } from "./autobackup.js";
 import * as cache from "./cache.js";
 import { initToken, isHttpUrl, localOnly, serverUrl, setLocalOnly, setServerUrl, setToken, standalone, token, validServerUrl } from "./platform.js";
 import { app, loadAll, refreshDaily, refreshExtras, refreshState, refreshWorkouts, syncState } from "./store.js";
@@ -242,7 +243,11 @@ async function boot({ fromWelcome = null } = {}) {
   route();
   if (!localOnly()) startLive(applyRemote); // senza server non c'è nessuno da ascoltare
   checkLink();
+  autoBackup();
 }
+
+/** Senza server i dati sono solo sul telefono: una copia a settimana in Download (P0.4). */
+const autoBackup = () => localOnly() && runAutoBackup({ request });
 
 // ---- modifiche arrivate da un altro dispositivo (avvisi in tempo reale, live.js) ---------------------
 const WORKOUT_DOMAINS = new Set(["workout-sessions", "workout-heart"]);
@@ -446,7 +451,7 @@ async function resync() {
     /* offline: resta con i dati locali */
   }
 }
-document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && resync());
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && (resync(), app.state && autoBackup()));
 net.onBack = resync;
 
 // Al ritorno della rete partono anche le modifiche allo stato rimaste sul telefono.
