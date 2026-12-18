@@ -131,11 +131,18 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     await page.click('#modal [data-m=save]');
     await page.locator('#modal [role=alert]', { hasText: /\S/ }).waitFor();
     check('Indirizzo di un altro servizio: resta quello di prima', await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.server.v1'))) === B);
+    // come fuori casa: l'indirizzo attuale non risponde e il telefono non ha un collegamento salvato (accesso con
+    // password): il nuovo indirizzo vale se accetta l'accesso del telefono
+    const link = await page.evaluate(() => localStorage.getItem('fitweek.serverLink.v1'));
+    await page.evaluate(() => localStorage.removeItem('fitweek.serverLink.v1'));
+    await page.route(`${B}/api/v1/sync/info`, (r) => r.abort());
     await page.fill('#srv-url', other);
     await Promise.all([page.waitForEvent('load'), page.click('#modal [data-m=save]')]);
+    await page.unroute(`${B}/api/v1/sync/info`);
+    await page.evaluate((l) => localStorage.setItem('fitweek.serverLink.v1', l), link);
     await page.waitForSelector('#shell:not(.hidden)');
     await page.waitForSelector('#sync[data-state=ok]', { state: 'attached', timeout: 15000 });
-    check('Stesso server a un altro indirizzo: l\'app lo usa, accesso e dati restano',
+    check('Stesso server a un altro indirizzo, quello attuale irraggiungibile: l\'app lo usa, accesso e dati restano',
       await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.server.v1'))) === other && (await api(`/api/v1/workout-sessions/${local.id}`)).sets.length === 2);
 
     // scollegare: i dati di adesso restano sul telefono, che continua senza server; sul server non si cancella nulla

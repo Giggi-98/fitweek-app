@@ -95,11 +95,12 @@ export function openServerAddress() {
     url = document.querySelector("#srv-url").value.trim().replace(/\/+$/, "");
     if (!validServerUrl(url)) return form("Indirizzo non valido (es. https://nome.ddns.net:8443)"), false;
     if (url === serverUrl()) return closeModal(), false;
+    // Lo stesso server si riconosce dall'id dell'archivio; se quello attuale non risponde (fuori casa) basta che il
+    // nuovo indirizzo accetti l'accesso del telefono: la sessione esiste solo nel database del server che l'ha data.
     const known = savedLink()?.serverId || (await request("/api/v1/sync/info", { fresh: true }).catch(() => null))?.server_id;
-    if (!known) return form("Il server attuale non risponde: cambia l'indirizzo quando lo raggiungi, così il telefono può riconoscerlo."), false;
     try {
       const info = await remoteClient(url, token())("/api/v1/sync/info");
-      if (info.server_id !== known) return form("A questo indirizzo risponde un altro server: l'indirizzo resta quello di prima."), false;
+      if (known && info.server_id !== known) return form("A questo indirizzo risponde un altro server: l'indirizzo resta quello di prima."), false;
     } catch (e) {
       return form(e.status === 401 ? "Questo server non riconosce l'accesso del telefono: l'indirizzo resta quello di prima." : e.message), false;
     }
