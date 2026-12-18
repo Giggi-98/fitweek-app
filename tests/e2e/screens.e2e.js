@@ -42,6 +42,22 @@ async function seed(request) {
   await call(`/api/v1/workout-sessions/${sid}`, 'PATCH', { status: 'done', ended_at: new Date().toISOString(), duration_min: 68 });
 }
 
+/** Promemoria: modifica dalla finestra, interruttore, eliminazione con "Annulla". */
+async function reminderFlow(page) {
+  await page.click('[data-rem-edit=screens-r1]');
+  await page.screenshot({ path: `${SHOTS}/screens-390-dark-reminder-modal.png` });
+  await page.fill('#rf-title', 'Stretching serale');
+  await page.fill('#rf-time', '21:45');
+  await page.click('#modal-body [data-m=save]');
+  await page.waitForSelector('[data-rem-edit=screens-r1] >> text=Stretching serale');
+  check('promemoria modificato dalla finestra', (await page.textContent('[data-rem-edit=screens-r1]')).includes('21:45'));
+  await page.click('.rem-switch');
+  await page.waitForSelector('.rem-row.off');
+  check('interruttore spegne il promemoria', true);
+  await page.click('.rem-switch');
+  await page.waitForSelector('.rem-row:not(.off)');
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -75,6 +91,7 @@ async function seed(request) {
           await page.click(`#content [data-section=${tab.slice(2)}]`);
           await page.waitForTimeout(300);
           await page.screenshot({ path: `${SHOTS}/screens-${width}-${scheme}-${view}-${tab.slice(2)}.png`, fullPage: true });
+          if (tab === 's:reminders' && width === 390 && scheme === 'dark') await reminderFlow(page);
           continue;
         }
         const tabEl = page.locator(`#content [role=tab][data-tab=${tab}]`);

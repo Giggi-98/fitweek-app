@@ -3,7 +3,7 @@ import { request, serverHealth } from "../api.js";
 import { appVersion, diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
-import { copyText, openModal, panel, removalToast, saveFile, tabpanel, tabs, toast } from "../ui.js";
+import { copyText, openModal, panel, removalToast, saveFile, toast } from "../ui.js";
 import { historyCsv } from "../historycsv.js";
 import { EMPTY_PROGRAM, activateProgram, dropProgram, duplicateProgram, plannedSets, programNameOf, restoreRevision, revisionChanges, revisionsOf } from "../workout/program.js";
 import { icon } from "../icons.js";
@@ -40,36 +40,64 @@ async function loadReminders() {
   rem.items = (await request("/api/v1/reminders")).items.filter((r) => activeReminder(r, app.state.features)); // D-049, D-052
 }
 
-function remindersPanel() {
+const KIND_NAME = Object.fromEntries(Object.values(REMINDER_TYPES).map(([kind, , label]) => [kind, label]));
+const TIME_INPUT = (id, value) => `<input id="${id}" class="time24" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" value="${esc(value)}" required>`;
+
+/** Promemoria per giorno della settimana: tocco sulla riga = modifica, interruttore = attivo. */
+function remindersPage() {
   if (!rem.items) {
     loadReminders()
-      .then(() => refreshPanel("reminders-panel", remindersPanel()))
+      .then(() => refreshPanel("reminders-panel", remindersPage()))
       .catch((e) => toast("Promemoria non disponibili: " + e.message));
-    return panel(`${icon("bell")}Promemoria`, '<p class="subtle">Caricamento…</p>', "", "", "reminders-panel");
+    return '<div class="settings" id="reminders-panel"><p class="subtle">Caricamento…</p></div>';
   }
-  const list = rem.items.filter((r) => r.weekday === rem.day);
-  return panel(
-    `${icon("bell")}Promemoria`,
-    `<p class="subtle">Con l'app aperta compare un popup all'orario; con l'app Android arriva anche la notifica.</p>
-    ${tabs(DAYS.map((d, i) => [String(i), d.slice(0, 3), null, rem.items.filter((r) => r.weekday === i && r.enabled).length]), String(rem.day), "Giorno", "rem-day", "rem-day-panel")}
-    ${tabpanel("rem-day-panel", "Giorno", String(rem.day), `<div class="rem-list">${list
-      .map(
-        (r) => `<form class="rem-row ${r.enabled ? "" : "off"}" data-rem-form="${esc(r.id)}">
-        <input class="time24" name="time" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" value="${esc(r.time)}" aria-label="Orario (24 ore)" required>
-        <input name="title" value="${esc(r.title)}" maxlength="120" aria-label="Titolo" required>
-        <label class="switch"><input type="checkbox" name="enabled" ${r.enabled ? "checked" : ""}><span>Attivo</span></label>
-        <button type="button" class="icon-btn" data-rem-del="${esc(r.id)}" aria-label="Elimina promemoria">${icon("trash-2", "sm")}</button>
-      </form>`,
-      )
-      .join("") || '<p class="subtle">Nessun promemoria in questo giorno.</p>'}</div>
-    <details class="free"><summary>${icon("plus", "sm")}Aggiungi promemoria a ${esc(DAYS[rem.day].toLowerCase())}</summary>
-      <form id="rem-new" class="stack"><div class="form-grid">
-        <div class="field"><label for="rn-time">Orario</label><input id="rn-time" class="time24" name="time" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" required value="12:00"></div>
-        <div class="field"><label for="rn-type">Tipo</label><select id="rn-type" name="type">${Object.entries(REMINDER_TYPES).filter(([, v]) => activeReminder({ kind: v[0] }, app.state.features)).map(([k, v]) => `<option value="${k}">${v[2]}</option>`).join("")}</select></div>
-        <div class="field"><label for="rn-title">Titolo</label><input id="rn-title" name="title" required maxlength="120" placeholder="es. Prepara la borsa della palestra"></div>
-      </div><button class="btn primary" type="submit">Aggiungi</button></form>
-    </details>`)}`,
-    "", "", "reminders-panel",
+  const row = (r) => `<li><div class="srow rem-row ${r.enabled ? "" : "off"}">
+      <button type="button" class="rem-open" data-rem-edit="${esc(r.id)}"><span class="rem-time num">${esc(r.time)}</span><span class="srow-text"><strong>${esc(r.title)}</strong><small>${esc(KIND_NAME[r.kind] || "Altro")}</small></span></button>
+      <label class="rem-switch"><input type="checkbox" role="switch" data-rem-toggle="${esc(r.id)}" ${r.enabled ? "checked" : ""} aria-label="${esc(r.title)} attivo"><span class="switch-ui" aria-hidden="true"></span></label>
+    </div></li>`;
+  const days = DAYS.map((d, i) => [d, rem.items.filter((r) => r.weekday === i).sort((a, b) => a.time.localeCompare(b.time))]).filter(([, list]) => list.length);
+  return `<div class="settings" id="reminders-panel">
+    <button type="button" class="btn primary full add-btn" data-rem-new>${icon("plus", "sm")}Nuovo promemoria</button>
+    ${days.length ? days.map(([d, list]) => group(d, list.map(row).join(""))).join("") : `<section class="sgroup"><div class="scard"><p class="subtle">Nessun promemoria. Aggiungine uno per la palestra, la pesata o quello che vuoi ricordare.</p></div></section>`}
+    <p class="sgroup-note">Con l'app aperta compare un avviso all'orario; con l'app Android arriva anche la notifica. Quelli di oggi sono anche in Allenamento.</p>
+  </div>`;
+}
+
+/** Nuovo promemoria (r assente) o modifica: giorno, orario, tipo, titolo. */
+function reminderForm(r = null) {
+  const types = Object.entries(REMINDER_TYPES).filter(([, v]) => activeReminder({ kind: v[0] }, app.state.features));
+  const typeOf = r ? Object.keys(REMINDER_TYPES).find((k) => REMINDER_TYPES[k][0] === r.kind) || "custom" : "custom";
+  const day = r ? r.weekday : rem.day;
+  openModal(
+    `<h2 id="modal-title">${r ? "Modifica promemoria" : "Nuovo promemoria"}</h2>
+    <div class="form-grid">
+      <div class="field"><label for="rf-day">Giorno</label><select id="rf-day">${DAYS.map((d, i) => `<option value="${i}" ${i === day ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
+      <div class="field"><label for="rf-time">Orario</label>${TIME_INPUT("rf-time", r?.time || "12:00")}</div>
+      <div class="field"><label for="rf-type">Tipo</label><select id="rf-type">${types.map(([k, v]) => `<option value="${k}" ${k === typeOf ? "selected" : ""}>${v[2]}</option>`).join("")}</select></div>
+      <div class="field"><label for="rf-title">Titolo</label><input id="rf-title" maxlength="120" value="${esc(r?.title || "")}" placeholder="es. Prepara la borsa della palestra"></div>
+    </div>
+    <button type="button" class="btn primary xl full" data-m="save">${icon("check")}Salva</button>
+    <div class="modal-secondary">${r ? '<button type="button" data-m="delete">Elimina</button>' : ""}<button type="button" data-m="close">Annulla</button></div>`,
+    async (t) => {
+      if (t.dataset.m === "close") return true;
+      if (t.dataset.m === "delete") {
+        enqueue("DELETE", `/api/v1/reminders/${encodeURIComponent(r.id)}`, undefined, `rem:${r.id}`);
+        removalToast("Promemoria eliminato", () => saveReminder(r.id, r, {}, false).then(() => app.render()), () => {});
+        await remindersChanged();
+        app.render();
+        return true;
+      }
+      if (t.dataset.m !== "save") return false;
+      const v = (id) => document.getElementById(id).value;
+      if (!TIME24.test(v("rf-time"))) return toast("Orario non valido: usa il formato 24 ore, es. 18:30"), false;
+      const [kind, action, label] = REMINDER_TYPES[v("rf-type")] || REMINDER_TYPES.custom;
+      rem.day = num(v("rf-day"));
+      await saveReminder(r?.id || `u-${uid().slice(0, 12)}`, r || { slot: null, enabled: true }, {
+        weekday: rem.day, time: v("rf-time"), kind, action, title: v("rf-title").trim() || label,
+      });
+      app.render();
+      return true;
+    },
   );
 }
 
@@ -179,11 +207,11 @@ function watchPanel() {
 }
 
 
-async function saveReminder(id, base, changes) {
+async function saveReminder(id, base, changes, announce = true) {
   const r = { ...base, ...changes };
   const body = { weekday: r.weekday, time: r.time, kind: r.kind, slot: r.slot, title: r.title, action: r.action, enabled: r.enabled };
   enqueue("PUT", `/api/v1/reminders/${encodeURIComponent(id)}`, body, `rem:${id}`);
-  toast("Promemoria salvato");
+  if (announce) toast("Promemoria salvato");
   await remindersChanged();
 }
 
@@ -481,7 +509,7 @@ const SECTIONS = {
   workout: ["Seduta", workoutPage],
   program: ["Programma e calendario", programPage],
   tracking: ["Cosa segui", trackingPage],
-  reminders: ["Promemoria", () => `<div class="settings">${remindersPanel()}</div>`],
+  reminders: ["Promemoria", remindersPage],
   look: ["Aspetto", lookPage],
   profile: ["Profilo", profilePage],
   android: ["App Android", () => `<div class="settings">${androidPanel()}</div>`],
@@ -637,12 +665,11 @@ export async function onClick(t) {
     toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `FitWeek ${up.version} è disponibile` : "L'app è aggiornata");
     return false; // il riquadro si ridisegna da solo quando cambia lo stato dell'aggiornamento
   }
-  if (t.dataset.remDay) return (rem.day = num(t.dataset.remDay)), true;
-  if (t.dataset.remDel) {
-    if (!confirm("Eliminare questo promemoria?")) return false;
-    enqueue("DELETE", `/api/v1/reminders/${encodeURIComponent(t.dataset.remDel)}`, undefined, `rem:${t.dataset.remDel}`);
-    await remindersChanged();
-    return true;
+  if (t.matches("[data-rem-new]")) return reminderForm(), false;
+  if (t.dataset.remEdit) {
+    const r = rem.items.find((x) => x.id === t.dataset.remEdit);
+    if (r) reminderForm(r);
+    return false;
   }
   if (t.dataset.revokeSession) {
     try {
@@ -722,13 +749,10 @@ async function autosave(form) {
 export async function onChange(t) {
   const auto = t.closest("form[data-autosave]");
   if (auto) return autosave(auto);
-  const form = t.closest("[data-rem-form]");
-  if (!form) return false;
-  const base = rem.items.find((r) => r.id === form.dataset.remForm);
-  const f = Object.fromEntries(new FormData(form));
-  if (!TIME24.test(f.time)) return toast("Orario non valido: usa il formato 24 ore, es. 18:30"), false;
-  if (!f.title.trim()) return false;
-  await saveReminder(base.id, base, { time: f.time, title: f.title.trim(), enabled: f.enabled === "on" });
+  if (!t.dataset.remToggle) return false;
+  const r = rem.items.find((x) => x.id === t.dataset.remToggle);
+  if (!r) return false;
+  await saveReminder(r.id, r, { enabled: t.checked }, false);
   return true;
 }
 
@@ -737,16 +761,6 @@ export async function onSubmit(form, data) {
     app.state.programName = String(data.name).trim();
     await persistState();
     toast(`Programma rinominato: ${app.state.programName}`);
-    return true;
-  }
-  if (form.dataset.remForm) return onChange(form.querySelector("input"));
-  if (form.id === "rem-new") {
-    if (!TIME24.test(data.time)) return toast("Orario non valido: usa il formato 24 ore, es. 18:30"), false;
-    const [kind, action] = REMINDER_TYPES[data.type] || REMINDER_TYPES.custom;
-    await saveReminder(`u-${uid().slice(0, 12)}`, {}, {
-      weekday: rem.day, time: data.time, kind, action, slot: null,
-      title: data.title.trim(), enabled: true,
-    });
     return true;
   }
   if (form.id === "program-form") {

@@ -501,11 +501,6 @@ td small { display: block; color: var(--color-text-muted); font-size: var(--text
 /* coriandoli */
 
 /* ================================================================== impostazioni */
-.rem-row { display: grid; grid-template-columns: 92px 1fr; gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
-.rem-row.off input:not([type="checkbox"]) { opacity: 0.45; }
-.switch { display: flex; gap: var(--space-2); align-items: center; color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 600; }
-.rem-row .icon-btn { justify-self: end; }
-.rem-list { display: grid; column-gap: var(--space-7); }
 .field-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
 .field-row .field { flex: 1; }
 .app-cols { display: grid; gap: var(--space-5); align-items: start; }
@@ -592,7 +587,6 @@ input[type="file"]::file-selector-button { margin-right: var(--space-3); min-hei
   .modal[open] { animation: rise var(--dur-3) var(--ease-spring); }
   #modal-body { padding-top: var(--space-6); }
   #modal-body::before { display: none; }
-      .rem-row { grid-template-columns: 96px 1fr auto 40px; }
 }
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 252px 1fr; }
@@ -652,11 +646,9 @@ input[type="file"]::file-selector-button { margin-right: var(--space-3); min-hei
   .dash-stats { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; } /* sonno e peso uno sopra l'altro, alti quanto l'allenamento */
   .dash-main { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .dash-tabs { display: none; }
-  .dash-week .metrics { grid-template-columns: repeat(2, 1fr); }
   .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid3 { grid-template-columns: repeat(4, 1fr); }
   .grid3.even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rem-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1700px) {
   .ex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1069,6 +1061,15 @@ button.srow:active, label.srow:active { background: var(--color-surface-2); }
 .srow.toggle input:checked + .switch-ui::after { transform: translateX(20px); background: var(--color-on-accent); }
 .srow.toggle input:focus-visible + .switch-ui { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .srow.toggle input:disabled + .switch-ui { opacity: 0.5; }
+.rem-row { padding: 0 var(--space-4) 0 0; gap: 0; }
+.rem-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4); border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.rem-time { flex: none; min-width: 3.2em; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; }
+.rem-row.off .rem-open { opacity: 0.5; }
+.rem-switch { position: relative; display: grid; place-items: center; min-width: 52px; min-height: 44px; cursor: pointer; }
+.rem-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rem-switch input:checked + .switch-ui { background: var(--color-accent); border-color: var(--color-accent); }
+.rem-switch input:checked + .switch-ui::after { transform: translateX(20px); background: var(--color-on-accent); }
+.rem-switch input:focus-visible + .switch-ui { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .scard { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); }
 .scard .form-grid .span2 { grid-column: 1 / -1; }
 /* pannelli esistenti dentro una pagina delle impostazioni: stesso aspetto delle schede */
