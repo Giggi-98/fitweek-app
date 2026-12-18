@@ -2,8 +2,8 @@
 // categorie, trasferimento, esito. Veste provvisoria (componenti esistenti): la disegna la fase grafica.
 import { remoteClient, request } from "../api.js";
 import { log } from "../applog.js";
-import { categoriesOf, forgetLink, pair, pairingError, refusalOf } from "../pairing.js";
-import { setLocalOnly, setServerUrl, setToken, validServerUrl } from "../platform.js";
+import { categoriesOf, forgetLink, pair, pairingError, refusalOf, savedLink } from "../pairing.js";
+import { serverUrl, setLocalOnly, setServerUrl, setToken, token, validServerUrl } from "../platform.js";
 import { closeModal, openModal, toast } from "../ui.js";
 import { esc, isoDate, uid } from "../util.js";
 import { flush, pendingCount } from "../workout/queue.js";
@@ -71,6 +71,41 @@ export function openPairing() {
       toast(`Collegamento interrotto: ${e.message}. Riprova: riprende da dove si era fermato.`, { timeout: 8000 });
       closeModal();
     }
+    return false;
+  }
+  form();
+}
+
+/** Nuovo indirizzo dello stesso server (es. HTTPS per usarlo anche fuori casa, P3.19): cambia solo se lì risponde
+ *  lo stesso archivio, riconosciuto dal suo id; accesso e dati del telefono restano come sono. */
+export function openServerAddress() {
+  let url = serverUrl();
+  const form = (message = "") =>
+    openModal(
+      `<h2 id="modal-title">Indirizzo del server</h2>
+      <p class="subtle">Lo stesso server raggiunto in un altro modo, per esempio in HTTPS da fuori casa. Accesso e dati restano.</p>
+      <div class="field"><label for="srv-url">Indirizzo</label><input id="srv-url" inputmode="url" autocomplete="off" placeholder="https://nome.ddns.net:8443" value="${esc(url)}"></div>
+      <p class="subtle" role="alert">${esc(message)}</p>
+      <button type="button" class="btn primary full" data-m="save">Controlla e usa</button>
+      <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
+      (t) => t.dataset.m === "close" || (t.dataset.m === "save" && save()),
+    );
+
+  async function save() {
+    url = document.querySelector("#srv-url").value.trim().replace(/\/+$/, "");
+    if (!validServerUrl(url)) return form("Indirizzo non valido (es. https://nome.ddns.net:8443)"), false;
+    if (url === serverUrl()) return closeModal(), false;
+    const known = savedLink()?.serverId || (await request("/api/v1/sync/info", { fresh: true }).catch(() => null))?.server_id;
+    if (!known) return form("Il server attuale non risponde: cambia l'indirizzo quando lo raggiungi, così il telefono può riconoscerlo."), false;
+    try {
+      const info = await remoteClient(url, token())("/api/v1/sync/info");
+      if (info.server_id !== known) return form("A questo indirizzo risponde un altro server: l'indirizzo resta quello di prima."), false;
+    } catch (e) {
+      return form(e.status === 401 ? "Questo server non riconosce l'accesso del telefono: l'indirizzo resta quello di prima." : e.message), false;
+    }
+    setServerUrl(url);
+    log("info", "app", "Indirizzo del server cambiato (stesso server)", url);
+    location.reload(); // avvisi in tempo reale e richieste ripartono dal nuovo indirizzo
     return false;
   }
   form();

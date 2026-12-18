@@ -83,10 +83,10 @@ Programma e Impostazioni.
 
 **P3 — usabile da altre persone** (F6–F7)
 
-19. HTTPS: reverse proxy con certificato in LAN o accesso solo via VPN; nessuna esposizione su Internet senza
-    protezioni (regola 8). *M, serve l'autore*
-20. Più utenti su un server: oggi un server = una persona. Serve un modello account prima di qualsiasi
-    condivisione. *L*
+19. ~~HTTPS~~: dalla 1.36.0 dietro il Caddy di Armony con Let's Encrypt (D-113); resta l'inoltro della porta sul
+    router e la prova dal telefono fuori casa. *M, serve l'autore*
+20. ~~Più utenti su un server~~: non serve (D-113): l'app pubblica si usa solo sul telefono, il server resta di
+    una persona.
 21. Distribuzione: APK firmato scaricabile con le istruzioni di `docs/INSTALL.md`; Play Store solo dopo P0 completo. *L*
 22. Aggiornamento a Capacitor 7/8 e `connect-client` stabile. *M*
 23. Pesate in tabella (migrazione additiva, con backup e test su DB legacy). *M*

@@ -35,6 +35,13 @@ Quando accedi tramite un indirizzo `http://`:
    ```
    Poi imposta `COOKIE_SECURE=true` in `.env` e ricompila l'APK con il nuovo indirizzo `https://...`.
 
+### Opzione in uso dalla 1.36.0 — Caddy di Armony con Let's Encrypt (D-113)
+1. Il Caddy di Armony (`/home/gigi/armony/deploy/Caddyfile`) ha un secondo sito `armony-net.ddns.net:8466` che passa a `192.168.222.200:8088`, con lo stesso certificato del sito di Armony e HSTS.
+2. Sul router: una porta pubblica (es. `8443`) inoltrata alla `8466` di `192.168.222.200`, **solo DNAT** (l'indirizzo di chi si collega non va cambiato). Mai inoltrare la `8088`.
+3. FitWeek si fida di `X-Forwarded-For`/`-Proto` solo da `127.0.0.1` e `192.168.222.200` (`FORWARDED_ALLOW_IPS` in `docker-compose.yml`). Il cookie è `Secure` da solo quando la richiesta arriva in HTTPS: `COOKIE_SECURE` resta `false` perché in casa si entra anche in HTTP.
+4. Da Internet: 5 tentativi falliti al minuto per indirizzo e 20 ogni 15 minuti per tutti gli indirizzi pubblici insieme. `APP_PASSWORD` deve essere casuale e di almeno 16 caratteri (il server lo segnala nel log all'avvio).
+5. Sul telefono: Impostazioni → Backup e ripristino → **Cambia indirizzo** → `https://armony-net.ddns.net:<porta pubblica>`. Accetta solo lo stesso server.
+
 ### Opzione B — Reverse proxy locale (Caddy) con CA locale
 1. Avvia Caddy davanti a `127.0.0.1:8088` con `tls internal` per l'indirizzo `https://fitweek.lan` (o `https://192.168.222.200`).
 2. Esporta il certificato radice (`root.crt`) generato da Caddy e installalo su Android (*Impostazioni → Sicurezza e privacy → Altre impostazioni di sicurezza → Installa da memoria dispositivo → Certificato CA*).

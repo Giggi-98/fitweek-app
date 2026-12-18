@@ -1,5 +1,6 @@
 """Sessioni revocabili, rate limit del login, controllo Origin, header di sicurezza."""
 import hmac
+import ipaddress
 import secrets
 import time
 from collections import defaultdict, deque
@@ -31,6 +32,15 @@ BASE_HEADERS = {
 
 def password_matches(candidate: str, expected: str) -> bool:
     return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+
+
+def is_remote(client: str) -> bool:
+    """Indirizzo pubblico (Internet)? Quelli di casa, loopback e link-local no; uno illeggibile vale pubblico."""
+    try:
+        ip = ipaddress.ip_address(client)
+    except ValueError:
+        return True
+    return not (ip.is_private or ip.is_loopback or ip.is_link_local)
 
 
 class LoginRateLimiter:

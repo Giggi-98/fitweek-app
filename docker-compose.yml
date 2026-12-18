@@ -7,6 +7,9 @@ services:
     env_file: .env
     environment:
       TZ: Europe/Rome
+      # Il proxy HTTPS (Caddy di Armony, rete host) arriva dall'indirizzo del server: solo da lì si leggono
+      # l'indirizzo vero del client e lo schema https. Chi si collega da un'altra macchina di casa resta com'è.
+      FORWARDED_ALLOW_IPS: "127.0.0.1,192.168.222.200"
     ports:
       # 8080 dell'host è occupata da un altro servizio: FitWeek usa solo 8088 sulla LAN.
       - "192.168.222.200:8088:8080"

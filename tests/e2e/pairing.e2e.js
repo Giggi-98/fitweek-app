@@ -121,6 +121,23 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     check('"Invia comunque": il collegamento accetta la nuova generazione', await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.serverLink.v1')).generation) === gen + 1 && await page.evaluate(() => localStorage.getItem('fitweek.replicationHold.v1')) === null);
     await page.click('#modal [data-m=close]');
 
+    // stesso server a un altro indirizzo (P3.19, es. HTTPS da fuori casa): si usa solo se è lo stesso archivio
+    const other = B.replace('127.0.0.1', 'localhost');
+    await page.goto(`${APP}/#settings`);
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.click('#content [data-section=data]');
+    await page.click('[data-server-address]');
+    await page.fill('#srv-url', APP); // risponde, ma non è un server FitWeek
+    await page.click('#modal [data-m=save]');
+    await page.locator('#modal [role=alert]', { hasText: /\S/ }).waitFor();
+    check('Indirizzo di un altro servizio: resta quello di prima', await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.server.v1'))) === B);
+    await page.fill('#srv-url', other);
+    await Promise.all([page.waitForEvent('load'), page.click('#modal [data-m=save]')]);
+    await page.waitForSelector('#shell:not(.hidden)');
+    await page.waitForSelector('#sync[data-state=ok]', { state: 'attached', timeout: 15000 });
+    check('Stesso server a un altro indirizzo: l\'app lo usa, accesso e dati restano',
+      await page.evaluate(() => JSON.parse(localStorage.getItem('fitweek.server.v1'))) === other && (await api(`/api/v1/workout-sessions/${local.id}`)).sets.length === 2);
+
     // scollegare: i dati di adesso restano sul telefono, che continua senza server; sul server non si cancella nulla
     await page.goto(`${APP}/#settings`);
     await page.waitForSelector('#shell:not(.hidden)');

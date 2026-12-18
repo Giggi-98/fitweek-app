@@ -23,6 +23,7 @@ from .security import (
     LoginRateLimiter,
     SessionManager,
     check_origin,
+    is_remote,
     password_matches,
     request_token,
 )
@@ -161,6 +162,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     sessions = SessionManager(settings)
     sessions.purge_expired()
     limiter = LoginRateLimiter(settings.login_max_failures, settings.login_window_s)
+    def cookie_secure(request: Request) -> bool:
+        """Cookie solo HTTPS dietro il proxy (X-Forwarded-Proto) o con COOKIE_SECURE; in casa in HTTP il login resta."""
+        return settings.cookie_secure or request.url.scheme == "https"
+
+    remote_limiter = LoginRateLimiter(settings.remote_login_max_failures, settings.remote_login_window_s)
+    if len(settings.app_password) < 16:
+        log.warning("APP_PASSWORD corta: con il server raggiungibile da Internet usane una casuale di almeno 16 caratteri")
 
     app = FastAPI(title="FitWeek", version=APP_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -187,7 +195,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 response.headers["X-Renewed-Token"] = renewed
             else:
                 response.set_cookie(
-                    COOKIE_NAME, renewed, httponly=True, samesite="lax", secure=settings.cookie_secure,
+                    COOKIE_NAME, renewed, httponly=True, samesite="lax", secure=cookie_secure(request),
                     max_age=settings.session_max_age_s, path="/",
                 )
         if response.headers.get("content-type", "").startswith("text/html"):
@@ -235,7 +243,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/login", dependencies=[Depends(check_origin)])
     def login(body: LoginBody, request: Request):
         key = client_key(request)
-        wait = limiter.retry_after(key)
+        remote = is_remote(key)
+        wait = limiter.retry_after(key) or (remote and remote_limiter.retry_after("remote"))
         if wait:
             raise HTTPException(
                 status_code=429,
@@ -244,6 +253,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         if not password_matches(body.password, settings.app_password):
             limiter.record_failure(key)
+            if remote:
+                remote_limiter.record_failure("remote")
             log.warning("login fallito", extra={"fields": {"client": key}})
             raise HTTPException(status_code=401, detail="Password errata")
         limiter.reset(key)
@@ -252,7 +263,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"ok": True, "token": token, "max_age_s": settings.session_max_age_s}
         response = JSONResponse({"ok": True})
         response.set_cookie(
-            COOKIE_NAME, token, httponly=True, samesite="lax", secure=settings.cookie_secure,
+            COOKIE_NAME, token, httponly=True, samesite="lax", secure=cookie_secure(request),
             max_age=settings.session_max_age_s, path="/",
         )
         return response

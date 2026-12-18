@@ -12,7 +12,7 @@ import { dropRejected, enqueue, flush, pendingCount, rejected, retryRejected } f
 import { isBackup, restoreConfirmText, restoreDoneText } from "../backup.js";
 import { signOut } from "../logout.js";
 import { checksNote, openCheck, openExport, openImport } from "./programio.js";
-import { disconnect, openPairing } from "./serverlink.js";
+import { disconnect, openPairing, openServerAddress } from "./serverlink.js";
 import { restoreOnPhone, savedCopy, undoRestore } from "../restorelocal.js";
 
 let copyBeforeRestore = false; // c'è una copia dei dati di prima dell'ultimo ripristino sul telefono (D-107)
@@ -496,7 +496,7 @@ function dataPage() {
     : `<p class="subtle">Backup automatico ogni notte sul server. Qui scarichi una copia dei tuoi dati in JSON.</p><a class="btn primary full" href="/api/backup" download>${icon("download")}Scarica backup</a>`;
   const server = localOnly()
     ? `<p class="subtle">Hai un server vuoto? Collegalo: i dati di questo telefono vanno lì e restano anche qui.</p><button type="button" class="btn full" data-pair>${icon("link")}Collega a un server</button>${copyBeforeRestore ? `<button type="button" class="btn full" data-undo-restore>${icon("rotate-ccw")}Torna ai dati di prima del ripristino</button>` : ""}`
-    : standalone ? `<button type="button" class="btn full" data-unpair>Scollega dal server</button>` : "";
+    : standalone ? `<p class="subtle">Server: ${esc(serverUrl())}</p><button type="button" class="btn full" data-server-address>${icon("link")}Cambia indirizzo</button><button type="button" class="btn full" data-unpair>Scollega dal server</button>` : "";
   return `<div class="settings">
     ${notSentPanel()}
     <section class="sgroup"><h3 class="sgroup-title">Backup</h3><div class="scard stack">${backup}</div></section>
@@ -585,6 +585,7 @@ export async function onClick(t) {
     return true;
   }
   if (t.matches("[data-unpair]")) return disconnect(), false;
+  if (t.matches("[data-server-address]")) return openServerAddress(), false;
   if (t.matches("[data-local-backup]")) {
     const file = await request("/api/backup");
     const saved = await saveFile(`fitweek-backup-${isoDate().replaceAll("-", "")}.json`, JSON.stringify(file), "application/json").catch((e) => toast(e.message, { timeout: 7000 }));
