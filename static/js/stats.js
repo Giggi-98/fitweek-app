@@ -158,6 +158,19 @@ export function weeklyLoad(sessions, todayIso, weeks = 12) {
   return start < 0 ? [] : out.slice(start);
 }
 
+// ---- misure corporee (P2.16) ----
+export const MEASURES = [["arm", "Braccio"], ["chest", "Petto"], ["thigh", "Coscia"]];
+/** Per ogni misura: l'ultima, con la data, e lo scarto dalla prima. Una misura mai presa non c'è. */
+export function measureSummary(list = []) {
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+  return MEASURES.flatMap(([key, label]) => {
+    const has = sorted.filter((m) => m[key] != null);
+    if (!has.length) return [];
+    const last = has.at(-1);
+    return [{ key, label, value: last[key], date: last.date, change: has.length > 1 ? Math.round((last[key] - has[0][key]) * 10) / 10 : null, since: has[0].date }];
+  });
+}
+
 // ---- riepilogo della settimana in Allenamento (P2.15) ----
 export const RECAP_FROM_HOUR = 18; // la domenica il riepilogo compare da quest'ora
 

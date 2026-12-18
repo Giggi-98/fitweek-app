@@ -29,6 +29,7 @@ async function seed(request) {
   await call('/api/v1/reminders/screens-r1', 'PUT', { weekday, time: '21:30', kind: 'custom', slot: null, title: 'Stretching', action: 'none', enabled: true });
   const s = await call('/api/state');
   for (const [r, list] of Object.entries(s.data.routines)) list.unshift({ ...list[0], id: `cat-${r}`, name: 'Face pull', video: '' }); // un esercizio del catalogo: scheda con la tecnica
+  s.data.measurements = [{ id: 'm1', date: day(-40), arm: 37, chest: 104, thigh: 61 }, { id: 'm2', date: day(-5), arm: 38.5, thigh: 60.5 }];
   s.data.weights = [90.1, 89.8, 89.9, 89.5, 89.4, 89.2].map((w, i) => ({ id: `w${i}`, date: day(-12 + i * 2), weight: w }));
   await call('/api/state', 'PUT', s);
   for (let i = 1; i <= 5; i++) {
@@ -41,6 +42,22 @@ async function seed(request) {
     await call(`/api/v1/workout-sessions/${sid}/sets/${ex}/${idx}`, 'PUT', { kg, reps, rir: 2, completed: true, kind: 'normal' });
   }
   await call(`/api/v1/workout-sessions/${sid}`, 'PATCH', { status: 'done', ended_at: new Date().toISOString(), duration_min: 68 });
+}
+
+/** Misure corporee (P2.16): una nuova si aggiunge, lo storico resta. */
+async function measureFlow(page) {
+  await page.evaluate(() => { location.hash = '#progress'; });
+  await page.waitForTimeout(400);
+  await page.click('[data-tab=weight]');
+  await page.click('[data-add-measure]');
+  await page.screenshot({ path: `${SHOTS}/screens-390-dark-measure-modal.png` });
+  await page.fill('#mf-arm', '39');
+  await page.click('#modal-body [data-m=save]');
+  await page.waitForSelector('[data-edit-measure] >> nth=2');
+  const n = await page.locator('[data-edit-measure]').count();
+  check('misura aggiunta accanto alle precedenti', n === 3, `${n} righe`);
+  check('braccio: ultima e scarto dalla prima', (await page.textContent('.panel:has([data-add-measure]) .kpi-grid')).replace(/\s+/g, ' ').includes('39'));
+  await page.screenshot({ path: `${SHOTS}/screens-390-dark-progress-measures.png`, fullPage: true });
 }
 
 /** Riepilogo della settimana (P2.15): il lunedì dopo la seduta di prova compare in Allenamento e si chiude. */
@@ -208,6 +225,7 @@ async function modalShots(page, tag) {
       }
     }
     await modalShots(page, `${width}-${scheme}`);
+    if (width === 390 && scheme === 'dark') await measureFlow(page);
     if (width === 1280 && scheme === 'light') {
       await recapFlow(page);
       await warmupFlow(page); // ultimo: lascia la seduta aperta

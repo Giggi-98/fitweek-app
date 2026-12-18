@@ -6,14 +6,14 @@ import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
 import { consistency, exerciseHistory, loadRecords, mondayOf, monthGrid, movingAverage, PERIOD_DAYS, periodCompare, shiftMonth, weeklyLoad } from "../stats.js";
 import { openSleepLog } from "../reminders.js";
-import { dayOptions, empty, openModal, panel, tabpanel, tabs, toast } from "../ui.js";
+import { dayOptions, empty, openModal, panel, removalToast, tabpanel, tabs, toast } from "../ui.js";
 import { enqueue, flush } from "../workout/queue.js";
 import { icon } from "../icons.js";
 import { weeklyMuscleSets } from "../workout/calc.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { findExercise, linkedSessions, muscleOf, planExercise } from "../workout/program.js";
-import { addDays } from "../stats.js";
-import { esc, fmtDate, fmtDuration, fmtNum, num } from "../util.js";
+import { addDays, MEASURES, measureSummary } from "../stats.js";
+import { esc, fmtDate, fmtDuration, fmtNum, num, uid } from "../util.js";
 import { fmtW, inputW, massUnit, toUnit, typedKg } from "../units.js";
 
 const ui = { exercise: null, tab: "training", month: null };
@@ -213,8 +213,55 @@ function weightTab() {
   return `${arr.length ? weightKpis(arr) : ""}${add}
   <div class="pgrid">
     <div class="pcol">${panel("Andamento del peso", weightChart(arr), "", "chart-panel")}</div>
-    <div class="pcol">${panel("Pesate", list)}${weeks}</div>
+    <div class="pcol">${panel("Pesate", list)}${weeks}${measurePanel()}</div>
   </div>`;
+}
+
+/** Misure corporee (P2.16): facoltative, ogni misurazione si aggiunge a quelle di prima. */
+function measurePanel() {
+  const list = [...(app.state.measurements || [])].sort((a, b) => b.date.localeCompare(a.date));
+  const add = `<button type="button" class="btn small ghost" data-add-measure>${icon("plus", "sm")}Aggiungi misure</button>`;
+  if (!list.length) return panel("Misure", `<p class="subtle">Braccio, petto e coscia in centimetri, quando vuoi: ogni misurazione resta nello storico.</p>${add}`);
+  const change = (m) => (m.change == null ? "prima misura" : `${m.change > 0 ? "+" : m.change < 0 ? "−" : ""}${fmtNum(Math.abs(m.change), 1)} dall'inizio`);
+  const tiles = measureSummary(list).map((m) => kpiTile(m.label, esc(fmtNum(m.value, 1)), kpiSub(esc(change(m))))).join("");
+  const rows = list.slice(0, 5).map((m) => listRow(
+    `data-edit-measure="${esc(m.id)}" aria-label="Modifica le misure del ${esc(fmtDate(m.date))}"`,
+    esc(fmtDate(m.date)),
+    esc([MEASURES.filter(([k]) => m[k] != null).map(([k, l]) => `${l.toLowerCase()} ${fmtNum(m[k], 1)} cm`).join(" · "), m.note].filter(Boolean).join(" · ")),
+    "")).join("");
+  return panel("Misure in cm", `<div class="kpi-grid recap-kpis">${tiles}</div><ul class="records">${rows}</ul>${list.length > 5 ? `<p class="subtle">Ultime 5 di ${list.length}.</p>` : ""}${add}`);
+}
+
+function measureForm(m = null) {
+  const field = ([key, label]) => `<div class="field"><label for="mf-${key}">${label} (cm)</label><input id="mf-${key}" inputmode="decimal" value="${esc(m?.[key] == null ? "" : String(m[key]).replace(".", ","))}"></div>`;
+  openModal(
+    `<h2 id="modal-title">${m ? "Modifica misure" : "Aggiungi misure"}</h2>
+    <p class="subtle">Compila solo quelle che hai preso.</p>
+    <div class="form-grid">
+      <div class="field"><label for="mf-date">Giorno</label><select id="mf-date">${dayOptions(m?.date, 60)}</select></div>
+      ${MEASURES.map(field).join("")}
+      <div class="field"><label for="mf-note">Nota · facoltativa</label><input id="mf-note" maxlength="200" value="${esc(m?.note || "")}"></div>
+    </div>
+    <button type="button" class="btn primary xl full" data-m="save">${icon("check")}Salva</button>
+    <div class="modal-secondary">${m ? '<button type="button" data-m="delete">Elimina</button>' : ""}<button type="button" data-m="close">Annulla</button></div>`,
+    async (t) => {
+      if (t.dataset.m === "close") return true;
+      const before = app.state.measurements || [];
+      if (t.dataset.m === "delete") {
+        app.state.measurements = before.filter((x) => x.id !== m.id);
+        if (await persistState()) removalToast("Misure eliminate", () => (app.state.measurements = [...(app.state.measurements || []), m]), () => persistState().then(() => app.render()));
+      } else if (t.dataset.m === "save") {
+        const values = Object.fromEntries(MEASURES.map(([k]) => [k, parse(document.getElementById(`mf-${k}`).value)]));
+        if (MEASURES.every(([k]) => values[k] == null)) return toast("Scrivi almeno una misura"), false;
+        if (MEASURES.some(([k]) => values[k] != null && !(values[k] > 0 && values[k] <= 300))) return toast("Misura non valida: va in centimetri"), false;
+        const entry = { id: m?.id || uid(), date: document.getElementById("mf-date").value, ...values, note: document.getElementById("mf-note").value.trim() };
+        app.state.measurements = m ? before.map((x) => (x.id === m.id ? entry : x)) : [...before, entry];
+        if (await persistState()) toast(m ? "Misure aggiornate" : "Misure salvate");
+      } else return false;
+      app.render();
+      return true;
+    },
+  );
 }
 
 const nameOf = (id) => findExercise(app.state, id)?.name || planExercise(app.sessions, id)?.name;
@@ -499,6 +546,8 @@ export async function onClick(t) {
   if (t.matches("[data-add-weight]")) return weightForm(), false;
   if (t.matches("[data-add-sleep]")) return openSleepLog({ date: app.today.date }), false;
   if (t.dataset.editSleep) return openSleepLog({ date: t.dataset.editSleep }), false;
+  if (t.matches("[data-add-measure]")) return measureForm(), false;
+  if (t.dataset.editMeasure) return measureForm((app.state.measurements || []).find((x) => x.id === t.dataset.editMeasure)), false;
   if (t.dataset.editWeight) {
     const w = app.state.weights.find((x) => x.id === t.dataset.editWeight);
     if (w) weightForm(w);

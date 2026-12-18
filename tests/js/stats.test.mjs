@@ -235,3 +235,14 @@ test("riepilogo della settimana: domenica sera e lunedì, sedute una al giorno, 
   assert.deepEqual(r.prev, { sessions: 1, sets: 2, volume: 600 });
   assert.equal(weekRecap(sessions, "2026-11-30").sessions, 0);
 });
+
+test("misure corporee: ultima per misura e scarto dalla prima, le misure mai prese non compaiono", async () => {
+  const { measureSummary } = await import("../../static/js/stats.js");
+  const r = measureSummary([
+    { id: "2", date: "2026-12-10", arm: 38.5, chest: null, thigh: 60 },
+    { id: "1", date: "2026-11-01", arm: 37, thigh: 61.2 },
+    { id: "3", date: "2026-12-15", chest: 104 },
+  ]);
+  assert.deepEqual(r.map((m) => [m.key, m.value, m.change]), [["arm", 38.5, 1.5], ["chest", 104, null], ["thigh", 60, -1.2]]);
+  assert.deepEqual(measureSummary(), []);
+});

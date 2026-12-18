@@ -120,6 +120,22 @@ class WeightReading(Strict):
     source: Literal["manual", "health_connect"] = "manual"  # health_connect = dalla bilancia, via Health Connect
 
 
+class Measurement(Strict):
+    """Misure corporee in cm (P2.16), tutte facoltative ma almeno una; si aggiungono, mai al posto di quelle di prima."""
+    id: Id
+    date: IsoDate
+    arm: Optional[float] = Field(default=None, gt=0, le=300)
+    chest: Optional[float] = Field(default=None, gt=0, le=300)
+    thigh: Optional[float] = Field(default=None, gt=0, le=300)
+    note: Text(200) = ""
+
+    @model_validator(mode="after")
+    def _one_value(self):
+        if self.arm is None and self.chest is None and self.thigh is None:
+            raise ValueError("almeno una misura")
+        return self
+
+
 class PlanIngredient(Strict):
     name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     amount: float = Field(gt=0, le=100_000)
@@ -247,6 +263,7 @@ class AppState(Strict):
     # Storico collegato (D-062): id di un esercizio di prima → id dell'esercizio in cui confluisce il suo storico.
     exerciseLinks: Optional[dict[Id, Id]] = Field(default=None, max_length=300)
     weights: list[WeightReading] = Field(max_length=20_000)
+    measurements: Optional[list[Measurement]] = Field(default=None, max_length=5_000)
     meals: dict[Key, MealDay] = Field(max_length=7)
     groceries: list[GroceryItem] = Field(max_length=500)
     inventory: list[InventoryItem] = Field(max_length=1000)

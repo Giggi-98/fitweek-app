@@ -247,3 +247,14 @@ def test_frontend_does_not_suggest_the_author_lan_address():
     static = Path(__file__).resolve().parent.parent / "static"
     hits = [p.name for p in static.rglob("*") if p.suffix in {".js", ".html", ".css"} and "192.168.222.200" in p.read_text(encoding="utf-8")]
     assert hits == []
+
+
+def test_body_measurements_are_saved_and_need_one_value(auth_client):
+    """P2.16: misure corporee facoltative nel blob; una misurazione senza alcun valore viene rifiutata."""
+    s = auth_client.get("/api/state").json()
+    s["data"]["measurements"] = [{"id": "m1", "date": "2026-12-10", "arm": 38.5}]
+    assert auth_client.put("/api/state", json=s).status_code == 200
+    s = auth_client.get("/api/state").json()
+    assert s["data"]["measurements"][0]["arm"] == 38.5
+    s["data"]["measurements"].append({"id": "m2", "date": "2026-12-11"})
+    assert auth_client.put("/api/state", json=s).status_code == 422
