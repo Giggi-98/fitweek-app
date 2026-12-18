@@ -43,6 +43,28 @@ async function seed(request) {
   await call(`/api/v1/workout-sessions/${sid}`, 'PATCH', { status: 'done', ended_at: new Date().toISOString(), duration_min: 68 });
 }
 
+/** Riepilogo della settimana (P2.15): il lunedì dopo la seduta di prova compare in Allenamento e si chiude. */
+async function recapFlow(page) {
+  const real = new Date();
+  const sessionDay = new Date(real.getTime() - 2 * 86400000);
+  const monday = new Date(sessionDay.getTime() + ((8 - sessionDay.getDay()) % 7 || 7) * 86400000);
+  monday.setHours(9, 0, 0, 0);
+  await page.clock.setFixedTime(monday);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.waitForSelector('#shell:not(.hidden)');
+  await page.evaluate(() => { location.hash = '#training'; });
+  await page.waitForSelector('.recap-card');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/screens-390-light-recap.png`, fullPage: true });
+  check('riepilogo della settimana il lunedì', (await page.textContent('.recap-card')).includes('Sedute'));
+  await page.click('[data-recap-close]');
+  await page.waitForSelector('.recap-card', { state: 'detached' });
+  await page.clock.setFixedTime(real);
+  await page.reload();
+  await page.waitForSelector('#shell:not(.hidden)');
+}
+
 /** Riscaldamento proposto in seduta (P2.13): obiettivo 42,5 kg dopo 40 × 10 → 17,5 × 8, 25 × 5, 35 × 3 come bozze
  *  da confermare. Ultimo passo del giro, a 390 px: la seduta resta aperta. */
 async function warmupFlow(page) {
@@ -186,7 +208,10 @@ async function modalShots(page, tag) {
       }
     }
     await modalShots(page, `${width}-${scheme}`);
-    if (width === 1280 && scheme === 'light') await warmupFlow(page); // ultimo: lascia la seduta aperta
+    if (width === 1280 && scheme === 'light') {
+      await recapFlow(page);
+      await warmupFlow(page); // ultimo: lascia la seduta aperta
+    }
     check(`${width} px ${scheme}: nessuna vista scorre in orizzontale`, !wide.length, wide.join(', '));
     await ctx.close();
   }

@@ -10,12 +10,12 @@ import { esc, fmtDate, fmtDuration, fmtTime, isoDate, num, storage, uid } from "
 import { openReminder, openSleepLog, openWeighIn } from "../reminders.js";
 import { fmtW, massUnit } from "../units.js";
 import { enqueue } from "../workout/queue.js";
-import { missedDays } from "../stats.js";
+import { missedDays, mondayOf, recapMonday, weekRecap } from "../stats.js";
 import { programWeek } from "../sync.js";
-import { programNameOf } from "../workout/program.js";
+import { findExercise, linkedSessions, programNameOf } from "../workout/program.js";
 import { openExercisePage } from "../workout/exercise.js";
 import { openImport } from "./programio.js";
-import { editSession } from "./progress.js";
+import { editSession, fmtVolume, kpiSub, kpiTile } from "./progress.js";
 import { active, addToday, dropSession, lastDone, progressOf, startSession, writeSet } from "./logger.js";
 
 const LEGACY_DRAFTS_KEY = "fitweek.workoutDrafts.v1";
@@ -30,6 +30,32 @@ const emptyProgram = () => Object.values(app.state.routines).every((l) => !l.len
 export function render() {
   const s = active();
   return `${legacyDraftBanner()}<div class="home">${s ? resumeCard(s) : emptyProgram() ? emptyCard() : startCard()}${todayList()}</div>`;
+}
+
+// ---- riepilogo della settimana (P2.15): domenica sera e lunedì, si chiude con un tocco ----------------------
+const RECAP_KEY = "fitweek.recapSeen.v1"; // lunedì dell'ultimo riepilogo chiuso
+function recapCard() {
+  const t = app.today;
+  const today = isoDate();
+  const monday = recapMonday(today, new Date().getHours());
+  if (!monday || storage.get(RECAP_KEY, null) === monday) return "";
+  const r = weekRecap(linkedSessions(app.state, app.sessions), monday);
+  if (!r.sessions) return "";
+  const vs = (before, fmt = String) => kpiSub(before ? `settimana prima ${fmt(before)}` : "");
+  const names = r.records.map((id) => findExercise(app.state, id)?.name).filter(Boolean);
+  const next = monday === mondayOf(today) ? t.program_week + 1 : t.program_week;
+  const nextLine = t.paused || next > weeksOf(app.state) || weeksOf(app.state) < 2 ? ""
+    : `${monday === mondayOf(today) ? "La prossima" : "Questa"} è la settimana ${next} di ${weeksOf(app.state)} del programma${isDeload(app.state, next) ? ", scarico con metà serie" : ""}.`;
+  return `<section class="recap-card" aria-labelledby="recap-title">
+    <div class="recap-head"><div><span class="eyebrow">Dal ${esc(fmtDate(monday))}</span><h3 id="recap-title">La tua settimana</h3></div><button type="button" class="icon-btn" data-recap-close="${esc(monday)}" aria-label="Chiudi il riepilogo della settimana">${icon("x", "sm")}</button></div>
+    <div class="kpi-grid recap-kpis">
+      ${kpiTile("Sedute", r.sessions, vs(r.prev.sessions))}
+      ${kpiTile("Serie", r.sets, vs(r.prev.sets))}
+      ${kpiTile("Volume", fmtVolume(r.volume).replace(/ (t|kg|lb|k lb)$/, "<small> $1</small>"), vs(r.prev.volume, fmtVolume))}
+    </div>
+    ${names.length ? `<p class="recap-line">${icon("trophy", "sm")}<span>${names.length === 1 ? "Record" : `${names.length} record`}: ${esc(names.slice(0, 3).join(", "))}${names.length > 3 ? ` e altri ${names.length - 3}` : ""}</span></p>` : ""}
+    ${nextLine ? `<p class="muted">${esc(nextLine)}</p>` : ""}
+  </section>`;
 }
 
 // ---- oggi: promemoria della giornata e registrazioni rapide (al posto della vista Giornata, D-110) ----------
@@ -108,6 +134,7 @@ function startCard() {
   ${t.program_over ? programEndNote(t) : ""}
   ${t.paused ? `<p class="muted">Le settimane non avanzano finché il programma è in pausa. Puoi comunque allenarti; per riprendere vai in Impostazioni.</p>` : ""}
   ${missedNote(t)}
+  ${recapCard()}
   ${exs.length ? `<section class="plan-preview" aria-labelledby="plan-title"><h3 id="plan-title">In programma</h3><ul class="rows">${exs.map((ex) => `<li><button type="button" class="row" data-ex-page="${esc(ex.id)}"><span class="row-main"><strong>${esc(ex.name)}</strong><small class="num">${weekSets(app.state, ex, week)} × ${esc(ex.reps)}</small></span>${icon("chevron-right", "sm")}</button></li>`).join("")}</ul></section>` : ""}
   ${prev ? `<p class="muted context">Ultima volta: ${esc(fmtDate(prev.date))} · ${prev.sets.filter((x) => x.completed).length} serie${prev.duration_min ? ` · ${Math.round(prev.duration_min)} min` : ""}</p>` : ""}`;
 }
@@ -230,6 +257,7 @@ export function startFromWatch() {
 
 // ---- eventi -------------------------------------------------------------------------------
 export async function onClick(t) {
+  if (t.dataset.recapClose) return storage.set(RECAP_KEY, t.dataset.recapClose), true;
   if (t.matches("[data-start]")) {
     const routine = startRoutine();
     const already = app.sessions.find((s) => s.status === "done" && s.date === isoDate() && s.routine === routine);

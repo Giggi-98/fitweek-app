@@ -976,3 +976,10 @@ table.cons thead th.current { color: var(--color-accent-text); }
 .lg-warm-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .lg-warm-list li { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); }
 .lg-warm-list small { color: var(--color-text-muted); }
+/* riepilogo della settimana (P2.15) in Allenamento */
+.recap-card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
+.recap-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.recap-head h3 { margin: 0; }
+.recap-line { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.recap-line svg { color: var(--color-accent); flex: none; }
+.kpi-grid.recap-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }

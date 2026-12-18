@@ -1,6 +1,6 @@
 // Calcoli puri per Progressi e allenamento (testati in tests/js/stats.test.mjs). Nessun DOM, nessuno stato.
 // Tutto ciò che esce da qui è un valore CALCOLATO: l'interfaccia lo marca come tale.
-import { isDoneSet } from "./workout/calc.js";
+import { exerciseBests, isDoneSet, setRecords } from "./workout/calc.js";
 
 const DAY_MS = 86_400_000;
 /** Giorni dall'epoca per una data ISO (mezzogiorno UTC: nessun effetto dell'ora legale). */
@@ -156,6 +156,40 @@ export function weeklyLoad(sessions, todayIso, weeks = 12) {
   });
   const start = out.findIndex((w) => w.sessions);
   return start < 0 ? [] : out.slice(start);
+}
+
+// ---- riepilogo della settimana in Allenamento (P2.15) ----
+export const RECAP_FROM_HOUR = 18; // la domenica il riepilogo compare da quest'ora
+
+/** Settimana da riassumere adesso: la domenica dalle 18 quella che finisce, il lunedì quella appena finita; gli
+ *  altri giorni nessuna. @returns il lunedì della settimana o null */
+export function recapMonday(todayIso, hour) {
+  const wd = new Date(`${todayIso}T12:00:00Z`).getUTCDay();
+  if (wd === 0 && hour >= RECAP_FROM_HOUR) return mondayOf(todayIso);
+  return wd === 1 ? addDays(todayIso, -7) : null;
+}
+
+/** Riepilogo della settimana dal lunedì `monday`: sedute (una giornata al giorno, D-092), serie di lavoro, volume,
+ *  esercizi con un record (contro le sedute dei giorni prima) e gli stessi numeri della settimana precedente.
+ *  `sessions` già con lo storico collegato (`linkedSessions`). */
+export function weekRecap(sessions, monday) {
+  const done = sessions.filter((s) => s.status === "done");
+  const week = (m) => {
+    const work = onePerDay(done.filter((s) => s.date >= m && s.date <= addDays(m, 6)), (s) => s.sets.filter(isDoneSet).length);
+    const sets = work.flatMap((s) => s.sets.filter(isDoneSet));
+    return { work, sessions: work.length, sets: sets.length, volume: sets.reduce((v, x) => v + (x.kg ?? 0) * x.reps, 0) };
+  };
+  const now = week(monday);
+  const records = [];
+  for (const s of [...now.work].sort((a, b) => a.date.localeCompare(b.date))) {
+    const before = done.filter((x) => x.date < s.date);
+    for (const id of new Set(s.sets.map((x) => x.exercise_id))) {
+      const bests = exerciseBests(before, id);
+      if (!records.includes(id) && s.sets.some((x) => x.exercise_id === id && setRecords(bests, x).length)) records.push(id);
+    }
+  }
+  const prev = week(addDays(monday, -7));
+  return { monday, sessions: now.sessions, sets: now.sets, volume: now.volume, records, prev: { sessions: prev.sessions, sets: prev.sets, volume: prev.volume } };
 }
 
 /** Record di carico nella storia di un esercizio (`exerciseHistory`): le sedute in cui la serie più pesante supera

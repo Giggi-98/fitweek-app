@@ -33,8 +33,8 @@ function weeklyAverages() {
 }
 
 /** Riquadro numerico (stile Adnixus): etichetta, valore grande, riga sotto (scarto o contesto). */
-const kpiTile = (label, value, sub = "") => `<div class="kpi"><span class="kpi-label">${label}</span><strong class="kpi-value num">${value}</strong>${sub}</div>`;
-const kpiSub = (text) => `<span class="kpi-sub">${text}</span>`;
+export const kpiTile = (label, value, sub = "") => `<div class="kpi"><span class="kpi-label">${label}</span><strong class="kpi-value num">${value}</strong>${sub}</div>`;
+export const kpiSub = (text) => `<span class="kpi-sub">${text}</span>`;
 /** Riga toccabile di un elenco: titolo, dettaglio, valore a destra. */
 const listRow = (attrs, title, sub, value) =>
   `<li><button type="button" class="record" ${attrs}><span class="record-main"><strong>${title}</strong>${sub ? `<small>${sub}</small>` : ""}</span><span class="record-val num">${value}</span></button></li>`;
@@ -267,7 +267,7 @@ function historyPanel() {
 
 // ---- Allenamento: numeri delle ultime settimane, volume, record, andamento per esercizio (incarico 02) ----------
 /** Volume in kg (o lb) leggibile: sopra mille in migliaia, con l'unità scelta. */
-const fmtVolume = (kg) => {
+export const fmtVolume = (kg) => {
   const v = toUnit(kg);
   return v >= 1000 ? `${fmtNum(v / 1000, 1)}${massUnit() === "kg" ? " t" : "k lb"}` : `${fmtNum(v, 0)} ${massUnit()}`;
 };

@@ -214,3 +214,24 @@ test("record di carico: serve un precedente; lo scarto è sul massimo di prima",
   assert.deepEqual(loadRecords(hist).map((r) => [r.date, r.gain]), [["d2", 5], ["d4", 5]]);
   assert.deepEqual(loadRecords([{ date: "d1", kg: 80 }]), []);
 });
+
+test("riepilogo della settimana: domenica sera e lunedì, sedute una al giorno, record contro i giorni prima", async () => {
+  const { recapMonday, weekRecap } = await import("../../static/js/stats.js");
+  assert.equal(recapMonday("2026-12-20", 17), null, "domenica prima delle 18");
+  assert.equal(recapMonday("2026-12-20", 18), "2026-12-14");
+  assert.equal(recapMonday("2026-12-21", 8), "2026-12-14", "il lunedì: la settimana appena finita");
+  assert.equal(recapMonday("2026-12-22", 20), null);
+  const set = (exercise_id, kg, reps, kind = "normal") => ({ exercise_id, kg, reps, kind, completed: true });
+  const sessions = [
+    { id: "p", date: "2026-12-09", status: "done", sets: [set("a", 50, 8), set("b", 20, 10)] },
+    { id: "1", date: "2026-12-14", status: "done", sets: [set("a", 20, 8, "warmup"), set("a", 52.5, 8), set("b", 20, 10)] },
+    { id: "2", date: "2026-12-16", status: "done", sets: [set("b", 22.5, 10)] },
+    { id: "x", date: "2026-12-17", status: "skipped", sets: [] },
+    { id: "3", date: "2026-12-21", status: "done", sets: [set("a", 60, 5)] },
+  ];
+  const r = weekRecap(sessions, "2026-12-14");
+  assert.deepEqual([r.sessions, r.sets, r.volume], [2, 3, 52.5 * 8 + 200 + 225], "riscaldamento e saltate non contano");
+  assert.deepEqual(r.records, ["a", "b"]);
+  assert.deepEqual(r.prev, { sessions: 1, sets: 2, volume: 600 });
+  assert.equal(weekRecap(sessions, "2026-11-30").sessions, 0);
+});
