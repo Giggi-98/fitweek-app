@@ -86,7 +86,7 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE"
 cp -p "$LATEST" "$STAGE/"
 if [[ -d "$SECRETS_DIR" ]]; then
-  for f in fitweek-release.jks android-keystore.env; do
+  for f in fitweek-release.jks android-keystore.env adnixus-public.jks adnixus-keystore.env; do # chiave personale e chiave dell'app pubblica (D-115)
     [[ -f "$SECRETS_DIR/$f" ]] && cp -p "$SECRETS_DIR/$f" "$STAGE/"
   done
 fi
