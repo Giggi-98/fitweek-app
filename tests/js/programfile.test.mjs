@@ -31,7 +31,7 @@ test("il validatore non accetta parole chiave dello schema che non controlla", (
 
 test("file rifiutati con il motivo: non JSON, altro formato, altra versione, campi estranei, riferimenti rotti", () => {
   assert.match(messages(readProgramFile("ciao")), /JSON leggibile/);
-  assert.match(messages(read({ ...EXAMPLE, format: "altro" })), /Non è un programma FitWeek/);
+  assert.match(messages(read({ ...EXAMPLE, format: "altro" })), /Non è un programma per Adnixus/);
   assert.match(messages(read({ ...EXAMPLE, schemaVersion: 3 })), /Versione del formato 3 non supportata: questa app legge le versioni 1 e 2/);
   assert.match(messages(read({ ...EXAMPLE, __proto__x: 1 })), /campo non previsto: __proto__x/);
   const bad = clone(EXAMPLE);
@@ -69,7 +69,7 @@ test("punti da verificare: dubbi della chat con percorso leggibile, settimane se
   assert.match(fixMessage(r.checks), /program\.days\[0\]\.exercises\[0\]\.prescriptions\[1\]: Numero di serie illeggibile \(testo originale: «4x8-10\?», pagina 2\)/);
   const open = clone(EXAMPLE);
   open.program.weeks = null;
-  assert.match(messages(read(open)), /Durata non indicata: FitWeek considera 2 settimane/);
+  assert.match(messages(read(open)), /Durata non indicata: Adnixus considera 2 settimane/);
   const twice = clone(EXAMPLE);
   twice.program.days[0].exercises[0].prescriptions[1].weeks = [1, 2];
   assert.match(messages(read(twice)), /settimana 1 indicata più volte: vale la prima/);

@@ -439,7 +439,7 @@ export function editSession(s) {
       return v + (kg != null && reps != null ? kg * reps : 0);
     }, 0);
   openModal(
-    `<div class="modal-ic">${icon("dumbbell")}</div><h2 id="modal-title">${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</h2>
+    `<h2 id="modal-title">${esc(sessionLabel(app.state, s))} · W${esc(s.week)}</h2>
     <div class="form-grid">
       <div class="field"><label for="es-date">Giorno</label><select id="es-date">${dayOptions(s.date, 60)}</select></div>
       <div class="field"><label for="es-dur">Durata (min)</label><input id="es-dur" inputmode="numeric" value="${esc(s.duration_min == null ? "" : Math.round(s.duration_min))}"></div>

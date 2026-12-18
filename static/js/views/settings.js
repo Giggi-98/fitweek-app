@@ -124,8 +124,8 @@ function updateRow() {
   const action = ready
     ? `<button class="btn primary full" data-native="install-ready">${icon("download")}Installa la ${esc(up.version)}</button><p class="subtle">Già scaricata e verificata in background: Android chiede di confermare l'installazione. I tuoi dati e l'accesso restano.</p>`
     : u.canInstall
-    ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dal server, lo verifica e apre l'installatore di Android: conferma lì. La prima volta Android chiede di consentire a FitWeek di installare app. I tuoi dati e l'accesso restano. Su Wi-Fi lo scarica anche da sola, ogni ora, e te lo notifica.</p>`
-    : `<div class="inline-note">${icon("info")}<div>Questa versione dell'app non sa ancora aggiornarsi da sola: per questa volta apri FitWeek dal browser del telefono, vai in Impostazioni → App Android e scarica l'APK. Dalla prossima basterà un tocco qui.</div></div>`;
+    ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dal server, lo verifica e apre l'installatore di Android: conferma lì. La prima volta Android chiede di consentire ad Adnixus di installare app. I tuoi dati e l'accesso restano. Su Wi-Fi lo scarica anche da sola, ogni ora, e te lo notifica.</p>`
+    : `<div class="inline-note">${icon("info")}<div>Questa versione dell'app non sa ancora aggiornarsi da sola: per questa volta apri Adnixus dal browser del telefono, vai in Impostazioni → App Android e scarica l'APK. Dalla prossima basterà un tocco qui.</div></div>`;
   return `${head}${action}${u.error ? `<div class="inline-note warn">${esc(u.error)}</div>` : ""}`;
 }
 
@@ -135,13 +135,13 @@ function androidPanel() {
     return panel(
       `${icon("smartphone")}App Android`,
       `<div class="summary-list">${updateRow()}
-        <div class="summary-row"><i>${icon("bell", "sm")}</i><div><strong>Notifiche: ${esc(PERM[st.permission] || st.permission)}</strong><small>${st.permission === "denied" ? "Abilitale da Impostazioni del telefono → App → FitWeek → Notifiche." : "Arrivano anche ad app chiusa."}</small></div></div>
+        <div class="summary-row"><i>${icon("bell", "sm")}</i><div><strong>Notifiche: ${esc(PERM[st.permission] || st.permission)}</strong><small>${st.permission === "denied" ? "Abilitale da Impostazioni del telefono → App → Adnixus → Notifiche." : "Arrivano anche ad app chiusa."}</small></div></div>
         <div class="summary-row"><i>${icon("clock", "sm")}</i><div><strong>Orari esatti: ${st.exact === "granted" ? "consentiti ✓" : st.exact === "n/d" ? "non necessari" : "non consentiti"}</strong><small>Senza, Android può ritardare un promemoria di qualche minuto.</small></div></div>
         <div class="summary-row"><i>${icon("calendar", "sm")}</i><div><strong>${st.scheduled} notifiche programmate</strong><small>Prossimi 14 giorni${st.lastSync ? ` · aggiornate alle ${st.lastSync.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}. Si riallineano a ogni apertura.</small></div></div>
       </div>
       ${st.error ? `<div class="inline-note warn">Errore: ${esc(st.error)}</div>` : ""}
       <div class="button-row"><button class="btn" data-native="test">Notifica di prova</button><button class="btn" data-native="sync">Riprogramma</button><button class="btn" data-native="check">Cerca aggiornamenti</button>${st.exact !== "granted" && st.exact !== "n/d" ? '<button class="btn" data-native="exact">Consenti orari esatti</button>' : ""}</div>
-      <p class="subtle">Samsung: Impostazioni → App → FitWeek → Batteria → <strong>Senza restrizioni</strong>, altrimenti le notifiche possono arrivare in ritardo.</p>`,
+      <p class="subtle">Samsung: Impostazioni → App → Adnixus → Batteria → <strong>Senza restrizioni</strong>, altrimenti le notifiche possono arrivare in ritardo.</p>`,
       "", "", "android-panel",
     );
   }
@@ -157,7 +157,7 @@ function androidPanel() {
   return panel(
     `${icon("smartphone")}App Android`,
     `<div class="app-cols"><div class="stack">
-      <p class="subtle">${apk.channel === "next" ? "L'app tiene i dati sul telefono: si apre e registra <strong>anche senza rete</strong>, poi si allinea al server appena lo raggiunge." : "L'app mostra FitWeek a schermo intero."} Invia le <strong>notifiche dei promemoria anche ad app chiusa</strong>. Versione ${esc(apk.version)} · ${mb(apk.size)}.</p>
+      <p class="subtle">${apk.channel === "next" ? "L'app tiene i dati sul telefono: si apre e registra <strong>anche senza rete</strong>, poi si allinea al server appena lo raggiunge." : "L'app mostra Adnixus a schermo intero."} Invia le <strong>notifiche dei promemoria anche ad app chiusa</strong>. Versione ${esc(apk.version)} · ${mb(apk.size)}.</p>
       <a class="btn primary full" href="/api/v1/app/android/download?channel=${apk.channel}" download>${icon("download")}Scarica APK</a>
       <p class="subtle">L'app si collega a ${esc(apk.server_url || "")}: per allinearsi serve la Wi-Fi di casa o la VPN. Le notifiche arrivano ovunque.</p>
       <details><summary class="subtle">Verifica del file</summary><p class="subtle mono">SHA-256 ${esc(apk.sha256 || "")}</p></details>
@@ -165,8 +165,8 @@ function androidPanel() {
     <ol class="steps">
       <li>Scarica e apri il file. Il browser avvisa che è un'app esterna al Play Store: conferma <em>Scarica comunque</em>.</li>
       <li>Alla richiesta, consenti al browser di <em>installare app sconosciute</em>, poi <em>Installa</em>.</li>
-      <li>Apri FitWeek, accedi e consenti le notifiche.</li>
-      <li>Impostazioni → App → FitWeek → Batteria → <em>Senza restrizioni</em>; se richiesto consenti <em>Sveglie e promemoria</em>.</li>
+      <li>Apri Adnixus, accedi e consenti le notifiche.</li>
+      <li>Impostazioni → App → Adnixus → Batteria → <em>Senza restrizioni</em>; se richiesto consenti <em>Sveglie e promemoria</em>.</li>
     </ol></div>`,
     "", "", "android-panel",
   );
@@ -662,7 +662,7 @@ export async function onClick(t) {
   if (t.dataset.native === "install-ready") return startReadyInstall(), false;
   if (t.dataset.native === "check") {
     const up = await checkForUpdate();
-    toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `FitWeek ${up.version} è disponibile` : "L'app è aggiornata");
+    toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `Adnixus ${up.version} è disponibile` : "L'app è aggiornata");
     return false; // il riquadro si ridisegna da solo quando cambia lo stato dell'aggiornamento
   }
   if (t.matches("[data-rem-new]")) return reminderForm(), false;
@@ -696,7 +696,7 @@ export async function onClick(t) {
     } catch {
       return toast("File non leggibile"), false;
     }
-    if (!isBackup(obj)) return toast("Non è un backup FitWeek"), false;
+    if (!isBackup(obj)) return toast("Non è un backup di Adnixus"), false;
     if (!confirm(restoreConfirmText(obj, { local: localOnly() }))) return false;
     try {
       let out;

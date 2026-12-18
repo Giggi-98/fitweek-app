@@ -49,8 +49,7 @@ export function openWeighIn({ reminderId = null } = {}) {
   const last = [...app.state.weights].sort((a, b) => b.date.localeCompare(a.date))[0];
   const today = app.state.weights.find((w) => w.date === todayIso()); // già pesato oggi: si corregge quella
   openModal(
-    `<div class="modal-ic">${icon("scale")}</div>
-    <h2 id="modal-title">Pesata</h2>
+    `<h2 id="modal-title">Pesata</h2>
     <p class="subtle">${today ? "Pesata di oggi già registrata: salvando la correggi." : `Stesse condizioni ogni volta: al mattino, a digiuno, dopo il bagno.${last ? ` Ultima: ${esc(fmtW(last.weight))} ${massUnit()}.` : ""}`}</p>
     <div class="field"><label for="m-weight">Peso (${massUnit()})</label><input id="m-weight" inputmode="decimal" autofocus value="${today ? esc(inputW(today.weight)) : ""}" placeholder="${last ? esc(inputW(last.weight)) : massUnit() === "lb" ? "es. 197,1" : "es. 89,4"}"></div>
     <button type="button" class="btn primary full" data-m="save">Salva</button>
@@ -83,8 +82,7 @@ export function openSleepLog({ date = todayIso() } = {}) {
     return (mins(wake) - mins(bed) + 1440) % 1440;
   };
   openModal(
-    `<div class="modal-ic">${icon("moon")}</div>
-    <h2 id="modal-title">Sonno</h2>
+    `<h2 id="modal-title">Sonno</h2>
     <p class="subtle">Orari indicativi vanno benissimo: serve a vedere l'andamento, non a dare un voto.</p>
     <div class="field"><label for="sl-date">Risveglio di</label><select id="sl-date">${dayOptions(date, 7)}</select></div>
     <div class="form-grid two">
@@ -129,8 +127,7 @@ function openSimple(item) {
   };
   const [label, hash] = actions[item.action] || ["Ok, fatto", null];
   openModal(
-    `<div class="modal-ic">${icon(item.action === "start_workout" ? "dumbbell" : item.kind === "sleep" ? "moon" : "bell")}</div>
-    <h2 id="modal-title">${esc(item.title)}</h2>
+    `<h2 id="modal-title">${esc(item.title)}</h2>
     <p class="subtle">${esc(item.time)}</p>
     <button type="button" class="btn primary full" data-m="go" autofocus>${label}</button>
     ${laterButtons(item.id)}`,

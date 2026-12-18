@@ -46,7 +46,7 @@ export function diagnosticText(given, list = entries, limit = 40) {
   const info = { ...context, ...given };
   const host = (url) => String(url || "").replace(/\/\/[^/@]*@/, "//");
   const head = [
-    `FitWeek ${info.version || "?"} · ${info.platform || "?"}`,
+    `Adnixus ${info.version || "?"} · ${info.platform || "?"}`,
     `Server: ${host(info.server) || "stessa origine"} · ${info.serverVersion || "versione non nota"}`,
     `Modifiche in attesa: ${info.pending ?? 0} · rifiutate: ${info.rejected ?? 0}`,
     `Generato: ${info.at || new Date().toISOString()}`,

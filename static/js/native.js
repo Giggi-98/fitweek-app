@@ -81,7 +81,7 @@ export function syncNotifications({ ask = false } = {}) {
 
 export async function testNotification() {
   if (!(await ensurePermission(true))) return toast("Notifiche non consentite: abilitale nelle impostazioni del telefono");
-  await LN().schedule({ notifications: [{ id: TEST_ID, title: "FitWeek", body: "Notifica di prova: funziona!", channelId: CHANNEL, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
+  await LN().schedule({ notifications: [{ id: TEST_ID, title: "Adnixus", body: "Notifica di prova: funziona!", channelId: CHANNEL, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
   toast("Notifica di prova tra 5 secondi: puoi chiudere l'app");
 }
 
@@ -109,11 +109,11 @@ export async function startReadyInstall() {
 /** APK pronto: una finestra, ma non sopra un'altra finestra né durante una seduta (lì basta un avviso). */
 function offerReady(r) {
   if (modalOpen() || app.today?.active_session) {
-    toast(`FitWeek ${r.version} è pronta`, { action: "Installa", timeout: 12000, onAction: startReadyInstall });
+    toast(`Adnixus ${r.version} è pronta`, { action: "Installa", timeout: 12000, onAction: startReadyInstall });
     return;
   }
   openModal(
-    `<h2 id="modal-title">FitWeek ${esc(r.version)} è pronta</h2>
+    `<h2 id="modal-title">Adnixus ${esc(r.version)} è pronta</h2>
     <p class="subtle">L'aggiornamento è già scaricato e verificato. I tuoi dati e l'accesso restano; Android ti chiederà di confermare l'installazione.</p>
     <button type="button" class="btn primary xl full" data-m="install">${icon("download")}Installa ora</button>
     <div class="modal-secondary"><button type="button" data-m="close">Più tardi</button></div>`,
@@ -138,8 +138,8 @@ async function announceUpdate(force) {
   }
   if (!up || announced === up.version_code) return;
   announced = up.version_code;
-  if (updateStatus.canInstall) toast(`FitWeek ${up.version} è disponibile`, { action: "Aggiorna", timeout: 12000, onAction: startUpdate });
-  else toast(`FitWeek ${up.version} è disponibile: vedi Impostazioni → App Android`, { timeout: 8000 });
+  if (updateStatus.canInstall) toast(`Adnixus ${up.version} è disponibile`, { action: "Aggiorna", timeout: 12000, onAction: startUpdate });
+  else toast(`Adnixus ${up.version} è disponibile: vedi Impostazioni → App Android`, { timeout: 8000 });
 }
 
 /** Recupero in corso quando l'app va in secondo piano (telefono in tasca): una notifica all'orario in cui finisce.

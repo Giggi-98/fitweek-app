@@ -65,7 +65,7 @@ test("diagnostica da copiare: versioni, stato dei dati, ultimi eventi; niente de
     { at: "2026-12-09T10:01:00Z", level: "info", source: "app", message: "Avvio app 1.26.12", detail: "Mozilla/5.0 …" },
   ];
   const text = diagnosticText({ version: "1.26.12", platform: "app", server: "http://user:pw@192.168.1.2:8088", serverVersion: "1.26.12", pending: 2, rejected: 0, at: "T" }, list, 1);
-  assert.match(text, /^FitWeek 1\.26\.12 · app\nServer: http:\/\/192\.168\.1\.2:8088 · 1\.26\.12\nModifiche in attesa: 2 · rifiutate: 0/);
+  assert.match(text, /^Adnixus 1\.26\.12 · app\nServer: http:\/\/192\.168\.1\.2:8088 · 1\.26\.12\nModifiche in attesa: 2 · rifiutate: 0/);
   assert.match(text, /Ultimi eventi \(1\):\n2026-12-09T10:01:00Z info app Avvio app 1\.26\.12$/);
   assert.doesNotMatch(text, /pw@|segreto|Mozilla|TypeError/);
   assert.match(diagnosticText({}, list), /TypeError: x ×3/);

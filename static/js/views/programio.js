@@ -37,7 +37,7 @@ export function openImport(error = null, text = "") {
       <span class="eyebrow">Converti il PDF con una chat</span>
       <ol class="steps">
         <li>Copia il prompt: dentro ci sono già le regole e il formato.</li>
-        <li>Apri la chat che preferisci, allega il PDF e incolla il prompt. Il PDF lo mandi tu: FitWeek non lo invia a nessuno.</li>
+        <li>Apri la chat che preferisci, allega il PDF e incolla il prompt. Il PDF lo mandi tu: Adnixus non lo invia a nessuno.</li>
         <li>Torna qui, incolla la risposta o scegli il file che ti ha dato.</li>
       </ol>
       <button type="button" class="btn full" data-m="prompt">${icon("notebook-pen", "sm")}Copia il prompt</button>
@@ -86,7 +86,7 @@ function openPreview(r, text) {
     <p class="subtle">${prog.programWeeks} ${prog.programWeeks === 1 ? "settimana" : "settimane"} · ${dayCount} ${dayCount === 1 ? "giornata" : "giornate"} · ${count} ${count === 1 ? "esercizio" : "esercizi"}. Non è ancora salvato nulla. L'app non propone obiettivi di carico per gli esercizi nuovi: li accendi esercizio per esercizio dal menu in seduta.</p>
     ${twin ? `<div class="inline-note">${icon("info")}<div>Questo stesso file è già stato importato come «${esc(twin.name)}»${twin.active ? ", il programma in uso" : ""}. Importandolo di nuovo ne fai una copia.</div></div>` : ""}
     ${r.checks.length ? `<div class="inline-note warn">${icon("triangle-alert")}<div><strong>Da verificare sul PDF (${r.checks.length})</strong>${issueList(r.checks)}<small>Restano annotati nel programma finché non li segni come verificati.</small></div></div>` : ""}
-    ${r.limits.length ? `<div class="inline-note">${icon("info")}<div><strong>Non importato: FitWeek non lo gestisce ancora (${r.limits.length})</strong>${issueList(r.limits)}</div></div>` : ""}
+    ${r.limits.length ? `<div class="inline-note">${icon("info")}<div><strong>Non importato: Adnixus non lo gestisce ancora (${r.limits.length})</strong>${issueList(r.limits)}</div></div>` : ""}
     ${days}
     <button type="button" class="btn primary full" data-m="save">${icon("download", "sm")}${twin ? "Importa una copia" : "Importa come nuovo programma"}</button>
     ${twin?.active ? "" : `<button type="button" class="btn full" data-m="update">${icon("refresh-cw", "sm")}Aggiorna il programma in uso</button>`}

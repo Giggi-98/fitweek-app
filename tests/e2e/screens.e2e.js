@@ -58,6 +58,28 @@ async function reminderFlow(page) {
   await page.waitForSelector('.rem-row:not(.off)');
 }
 
+/** Finestre secondarie: pagina dell'esercizio, modifica di una seduta passata, importazione del programma. */
+async function modalShots(page, tag) {
+  const settle = () => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const shot = async (name, open) => {
+    await open();
+    await page.waitForSelector('dialog[open]');
+    await settle();
+    await page.screenshot({ path: `${SHOTS}/screens-${tag}-modal-${name}.png` });
+    await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+    await page.waitForTimeout(200);
+  };
+  const go = async (v) => { await page.evaluate((x) => (location.hash = `#${x}`), v); await page.waitForTimeout(400); };
+  await go('training');
+  await shot('exercise', () => page.click('#content [data-ex-page] >> nth=0'));
+  await go('progress');
+  await page.click('#content [role=tab][data-tab=training]');
+  await shot('session', () => page.click('#content [data-edit-session] >> nth=0'));
+  await go('program');
+  const imp = page.locator('#content [data-import], #content [data-first-import], #content [data-program-import]').first();
+  if (await imp.count()) await shot('import', () => imp.click());
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -105,6 +127,7 @@ async function reminderFlow(page) {
         await page.screenshot({ path: `${SHOTS}/screens-${width}-${scheme}-${view}${tab ? '-' + tab : ''}.png`, fullPage: true });
       }
     }
+    await modalShots(page, `${width}-${scheme}`);
     check(`${width} px ${scheme}: nessuna vista scorre in orizzontale`, !wide.length, wide.join(', '));
     await ctx.close();
   }

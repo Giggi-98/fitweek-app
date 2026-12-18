@@ -81,7 +81,7 @@ function reviewOf(file) {
   }));
   const limits = [];
   const weeks = weeksIn(file);
-  if (file.program.weeks == null) checks.push(issue(file, "", `Durata non indicata: FitWeek considera ${weeks} ${weeks === 1 ? "settimana" : "settimane"}, l'ultima citata. Puoi cambiarla dopo.`));
+  if (file.program.weeks == null) checks.push(issue(file, "", `Durata non indicata: Adnixus considera ${weeks} ${weeks === 1 ? "settimana" : "settimane"}, l'ultima citata. Puoi cambiarla dopo.`));
   file.program.days.forEach((d, i) =>
     d.exercises.forEach((o, j) => {
       const path = `program.days[${i}].exercises[${j}]`;
@@ -93,7 +93,7 @@ function reviewOf(file) {
       const groups = o.prescriptions.flatMap((p) => p.setGroups);
       const work = groups.filter(isWork);
       const lost = new Set();
-      if (new Set(work.map((g) => repsText(g.target))).size > 1) lost.add(`ripetizioni diverse tra serie o settimane (FitWeek ne tiene una: ${repsText(work[0].target)})`);
+      if (new Set(work.map((g) => repsText(g.target))).size > 1) lost.add(`ripetizioni diverse tra serie o settimane (Adnixus ne tiene una: ${repsText(work[0].target)})`);
       if (new Set(work.map((g) => g.restSeconds)).size > 1) lost.add("recuperi diversi tra serie o settimane (resta il primo)");
       if (work.some((g) => g.restSeconds != null && (g.restSeconds < REST[0] || g.restSeconds > REST[1]))) lost.add(`recupero fuori da ${REST[0]}–${REST[1]} secondi`);
       if (groups.some((g) => g.load)) lost.add("carichi indicati");
@@ -118,7 +118,7 @@ export function readProgramFile(text) {
   } catch {
     return refuse("Non è un JSON leggibile: controlla di aver copiato tutto il blocco, dalla prima { all'ultima }.");
   }
-  if (file?.format !== FORMAT) return refuse(`Non è un programma FitWeek: manca "format": "${FORMAT}".`);
+  if (file?.format !== FORMAT) return refuse(`Non è un programma per Adnixus: manca "format": "${FORMAT}".`);
   if (!READABLE_VERSIONS.includes(file.schemaVersion)) return refuse(`Versione del formato ${JSON.stringify(file.schemaVersion)} non supportata: questa app legge le versioni ${READABLE_VERSIONS.join(" e ")}.`);
   const invalid = validate(schemaFor(file.schemaVersion), file);
   if (invalid.length) return { errors: invalid.slice(0, 30).map((e) => issue(file, e.path, `${e.path}: ${e.message}`)) };
