@@ -7,15 +7,56 @@
 // In background (1.25.8, D-066): il lavoro periodico di Android (UpdateWorker, ogni ora, solo su rete non a
 // consumo, anche ad app chiusa) scarica e verifica l'APK e lo notifica; all'apertura l'app propone di installarlo.
 // L'installazione resta sempre confermata dall'utente nella finestra di Android.
+// App pubblica (P3.21, D-115): nessun server da cui prenderla. Una volta al giorno chiede a GitHub l'ultima release del
+// repository (solo il numero di versione e l'impronta del file, nessun dato dell'utente; si spegne in Impostazioni)
+// e scarica l'APK da lì, sempre verificato con lo SHA-256 che GitHub calcola per il file.
 import { request } from "./api.js";
 import { log } from "./applog.js";
-import { apiUrl, localOnly, token } from "./platform.js";
+import { apiUrl, localOnly, publicBuild, token } from "./platform.js";
+import { storage } from "./util.js";
 
 const cap = () => globalThis.Capacitor;
 const AppPlugin = () => cap()?.Plugins?.App || null;
 const Updater = () => cap()?.Plugins?.AppUpdate || null;
 const STABLE_ID = "app.fitweek.personal";
 const RECHECK_MS = 60 * 60 * 1000; // al ritorno in primo piano non si richiede più di una volta l'ora
+
+export const GITHUB_REPO = "Giggi-98/fitweek-app";
+const GH_KEY = "fitweek.githubUpdates.v1"; // { off, checkedAt, found }: scelta dell'utente e ultimo esito
+const GH_TAG = /^adnixus-v(\d+)\.(\d+)\.(\d+)$/;
+const DAY_MS = 86_400_000;
+
+/** Regola pura: la release di GitHub aggiorna l'app pubblica installata? Tag `adnixus-vX.Y.Z` (versionCode
+ *  X·10000+Y·100+Z, come in build-inside.sh), file `adnixus-*.apk` scaricato da github.com con l'impronta SHA-256.
+ *  @returns { version, version_code, size, sha256, url, channel: "public" } oppure null */
+export function pickGithubUpdate(installed, release) {
+  const m = GH_TAG.exec(release?.tag_name || "");
+  if (!m || release.draft || release.prerelease) return null;
+  const code = Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  const have = Number(installed?.build);
+  if (!Number.isInteger(have) || code <= have) return null;
+  const asset = (release.assets || []).find((a) => /^adnixus-[\w.-]*\.apk$/.test(a.name || ""));
+  const sha256 = /^sha256:([0-9a-f]{64})$/.exec(asset?.digest || "")?.[1];
+  if (!sha256 || !/^https:\/\/github\.com\//.test(asset.browser_download_url || "")) return null; // senza impronta niente
+  return { version: `${m[1]}.${m[2]}.${m[3]}`, version_code: code, size: asset.size, sha256, url: asset.browser_download_url, channel: "public" };
+}
+
+export const githubChecks = () => storage.get(GH_KEY, {})?.off !== true;
+export const setGithubChecks = (on) => storage.set(GH_KEY, { ...storage.get(GH_KEY, {}), off: !on });
+
+/** Al massimo una volta al giorno (o quando l'utente lo chiede): l'ultima release pubblica del repository. */
+async function githubUpdate(installed, user) {
+  const st = storage.get(GH_KEY, {}) || {};
+  if (st.off && !user) return null;
+  if (!user && Date.now() - (st.checkedAt || 0) < DAY_MS) return pickGithubUpdate(installed, st.found);
+  const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
+  if (res.status === 404) return storage.set(GH_KEY, { ...st, checkedAt: Date.now(), found: null }), null; // nessuna release
+  if (!res.ok) throw new Error(`GitHub non risponde (${res.status})`);
+  const r = await res.json();
+  const found = { tag_name: r.tag_name, draft: r.draft, prerelease: r.prerelease, assets: (r.assets || []).map(({ name, size, digest, browser_download_url }) => ({ name, size, digest, browser_download_url })) };
+  storage.set(GH_KEY, { ...st, checkedAt: Date.now(), found });
+  return pickGithubUpdate(installed, found);
+}
 
 /** installed = { id, version, build } dell'app in uso; available = APK più recente sul server o null;
  *  canInstall = l'app ha il plugin per installarlo da sola (le versioni fino alla 1.10 non lo hanno). */
@@ -94,8 +135,10 @@ export async function installReady() {
 
 /** Chiede al server se c'è un APK più recente di quello installato. Senza rete o senza sessione non cambia nulla.
  *  @param force false = al massimo una volta l'ora  @returns l'aggiornamento disponibile o null */
-export async function checkForUpdate({ force = true } = {}) {
-  if (!cap()?.isNativePlatform?.() || !AppPlugin()?.getInfo || localOnly()) return null; // l'APK arriva dal server
+export async function checkForUpdate({ force = true, user = false } = {}) {
+  if (!cap()?.isNativePlatform?.() || !AppPlugin()?.getInfo) return null;
+  if (publicBuild) return checkPublic(user);
+  if (localOnly()) return null; // l'APK arriva dal server
   if (!force && Date.now() - updateStatus.checkedAt < RECHECK_MS) return updateStatus.available;
   try {
     const [installed, info] = await Promise.all([AppPlugin().getInfo(), request("/api/v1/app/android", { fresh: true })]);
@@ -116,6 +159,25 @@ export async function checkForUpdate({ force = true } = {}) {
   return updateStatus.available;
 }
 
+async function checkPublic(user) {
+  try {
+    const installed = await AppPlugin().getInfo();
+    Object.assign(updateStatus, {
+      installed: { id: installed.id, version: installed.version, build: installed.build },
+      available: await githubUpdate(installed, user),
+      canInstall: Boolean(Updater()),
+      checkedAt: Date.now(),
+      error: null,
+    });
+    if (updateStatus.available) log("info", "update", `Disponibile ${updateStatus.available.version} su GitHub (installata ${installed.version})`);
+  } catch (e) {
+    updateStatus.error = e.message || String(e);
+    log("warn", "update", `Controllo su GitHub non riuscito: ${updateStatus.error}`);
+  }
+  changed();
+  return updateStatus.available;
+}
+
 /** Scarica l'APK disponibile e apre l'installatore di Android. @returns true se l'installatore è stato aperto */
 export async function installUpdate() {
   const up = updateStatus.available;
@@ -124,8 +186,8 @@ export async function installUpdate() {
   changed();
   try {
     await Updater().install({
-      url: absolute(downloadPath(up.channel)),
-      authorization: token() ? `Bearer ${token()}` : "", // guscio: nessun token, il plugin usa il cookie della WebView
+      url: up.url || absolute(downloadPath(up.channel)), // app pubblica: il file della release di GitHub
+      authorization: !up.url && token() ? `Bearer ${token()}` : "", // guscio: nessun token, il plugin usa il cookie della WebView
       sha256: up.sha256,
     });
     return true;

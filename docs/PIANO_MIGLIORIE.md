@@ -87,7 +87,7 @@ Programma e Impostazioni.
     2026-12-18; resta la regola di ritorno sul router per usare lo stesso indirizzo da casa. *M, serve l'autore*
 20. ~~Più utenti su un server~~: non serve (D-113): l'app pubblica si usa solo sul telefono, il server resta di
     una persona.
-21. Distribuzione: APK firmato scaricabile con le istruzioni di `docs/INSTALL.md`; Play Store solo dopo P0 completo. *L*
+21. ~~Distribuzione: APK firmato scaricabile con le istruzioni di `docs/INSTALL.md`~~: dalla 1.38.0 app pubblica `app.adnixus` nelle release di GitHub, aggiornamenti da lì (D-115). Play Store solo dopo P0 completo. *L*
 22. ~~Aggiornamento a Capacitor 7/8 e `connect-client` stabile.~~ Fatto nella 1.37.0 con Capacitor 9.2 (D-114); da provare sul telefono (margini edge-to-edge, notifiche, Health Connect). *M*
 23. Pesate in tabella (migrazione additiva, con backup e test su DB legacy). *M*
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Eseguito DENTRO il container builder (vedi scripts/build-apk.sh). Non lanciarlo sull'host.
 # Input:  /src (mobile/ in sola lettura), /bundle (pagine dell'app, solo canale next), /secrets (keystore +
-#         password), env APP_URL, APP_VERSION, CHANNEL (stable|next), TEST_APP_ID (facoltativo: APK di prova)
+#         password), env APP_URL, APP_VERSION, CHANNEL (stable|next|public), TEST_APP_ID (facoltativo: APK di prova)
 # Output: /out/fitweek.apk + fitweek-apk.json  (next: fitweek-next.apk + fitweek-next-apk.json)
 set -euo pipefail
-: "${APP_URL:?}" "${APP_VERSION:?}"
+: "${APP_URL?}" "${APP_VERSION:?}"   # APP_URL vuoto per l'app pubblica
 CHANNEL="${CHANNEL:-stable}"
 APP_ID="app.fitweek.personal"
 APP_NAME="Adnixus"   # nome visibile (incarico 02); id, file e chiavi restano fitweek
@@ -12,6 +12,14 @@ STEM="fitweek"
 if [[ "$CHANNEL" == next ]]; then
   APP_ID="app.fitweek.personal.next"   # id storico dell'app autonoma: cambiarlo impedirebbe di aggiornarla
   STEM="fitweek-next"
+fi
+KEYSTORE=/secrets/fitweek-release.jks KEY_ENV=/secrets/android-keystore.env KEY_ALIAS=fitweek
+if [[ "$CHANNEL" == public ]]; then
+  # App pubblica (P3.21, D-115): un'altra app accanto a quella dell'autore, senza server proposto, con la sua chiave;
+  # si aggiorna dalle release di GitHub (static/js/update.js).
+  APP_ID="app.adnixus"
+  STEM="adnixus"
+  KEYSTORE=/secrets/adnixus-public.jks KEY_ENV=/secrets/adnixus-keystore.env KEY_ALIAS=adnixus
 fi
 if [[ -n "${TEST_APP_ID:-}" ]]; then   # prova accanto all'app vera: altro id, altro nome, nessun aggiornamento
   APP_ID="$TEST_APP_ID"
@@ -25,7 +33,7 @@ rm -rf /work/app && mkdir -p /work/app && cp -r /src/package.json /src/package-l
 cd /work/app
 npm ci --no-audit --no-fund --loglevel=error
 
-if [[ "$CHANNEL" == next ]]; then
+if [[ "$CHANNEL" == next || "$CHANNEL" == public ]]; then
   # App autonoma: le pagine stanno nell'APK (origine http://localhost) e chiamano il server via rete.
   rm -rf www && cp -r /bundle www
   test -f www/index.html && test -f www/app-config.js
@@ -333,23 +341,39 @@ final class UpdateCheck {
         return meta;
     }
 
+    // Reindirizzamenti (l'APK pubblico sta nelle release di GitHub, che rimandano a un altro host): al massimo 5,
+    // solo verso https, e credenziali (token o cookie) mai oltre l'indirizzo di partenza.
     private static HttpURLConnection open(String url, String authorization) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(30000);
-        conn.setInstanceFollowRedirects(false);
-        if (authorization != null && !authorization.isEmpty()) {
-            conn.setRequestProperty("Authorization", authorization);
-        } else { // guscio stable: la sessione è il cookie della WebView
-            String cookie = CookieManager.getInstance().getCookie(url);
-            if (cookie != null) conn.setRequestProperty("Cookie", cookie);
+        URL target = new URL(url);
+        boolean first = true;
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection conn = (HttpURLConnection) target.openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setInstanceFollowRedirects(false);
+            if (first && authorization != null && !authorization.isEmpty()) {
+                conn.setRequestProperty("Authorization", authorization);
+            } else if (first) { // guscio stable: la sessione è il cookie della WebView
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (cookie != null) conn.setRequestProperty("Cookie", cookie);
+            }
+            int status = conn.getResponseCode();
+            if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (location == null) throw new IOException("HTTP " + status + " senza destinazione");
+                target = new URL(target, location);
+                if (!"https".equals(target.getProtocol())) throw new IOException("reindirizzamento non https");
+                first = false;
+                continue;
+            }
+            if (status != 200) {
+                conn.disconnect();
+                throw new IOException("HTTP " + status);
+            }
+            return conn;
         }
-        int status = conn.getResponseCode();
-        if (status != 200) {
-            conn.disconnect();
-            throw new IOException("HTTP " + status);
-        }
-        return conn;
+        throw new IOException("troppi reindirizzamenti");
     }
 
     private static String getText(String url, String authorization) throws IOException {
@@ -1061,9 +1085,9 @@ npx cap sync android >/dev/null
 (cd android && ./gradlew --no-daemon -q assembleRelease)
 
 UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
-source /secrets/android-keystore.env
+source "$KEY_ENV"
 zipalign -f -p 4 "$UNSIGNED" /work/aligned.apk
-apksigner sign --ks /secrets/fitweek-release.jks --ks-key-alias fitweek \
+apksigner sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:${KEYSTORE_PASSWORD}" --key-pass "pass:${KEYSTORE_PASSWORD}" --out "/out/${STEM}.apk" /work/aligned.apk
 # verify segnala come WARNING i file META-INF non firmati dallo schema v1: normali, non li stampiamo.
 if ! verify_out=$(apksigner verify "/out/${STEM}.apk" 2>&1); then echo "$verify_out" >&2; exit 1; fi

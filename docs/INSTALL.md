@@ -1,8 +1,23 @@
 # Installare FitWeek per sé — FitWeek
 
-Guida per chi vuole la propria installazione (piano §13, F7). Oggi FitWeek ha bisogno di un server: un computer
-sempre acceso in casa (Linux con Docker) che tiene i dati; il telefono usa l'app Android o il browser. L'app senza
-server è la fase F2 del piano, non ancora disponibile. Configurazione dell'istanza dell'autore: `docs/DEPLOYMENT.md`.
+Guida per chi vuole usare l'app (piano §13, F7). Il modo più semplice è **l'app Adnixus da sola sul telefono**, senza
+server (sotto). Chi vuole anche un server suo, sempre acceso in casa (Linux con Docker), trova i passi più avanti.
+Configurazione dell'istanza dell'autore: `docs/DEPLOYMENT.md`.
+
+## L'app sul telefono, senza server (dalla 1.38.0)
+
+1. Dal telefono Android (8.0 o successivo) apri la pagina delle release:
+   `https://github.com/Giggi-98/fitweek-app/releases/latest` e scarica `adnixus-X.Y.Z.apk`.
+2. Aprilo. Android avvisa che è un'app esterna al Play Store: consenti al browser di *installare app sconosciute*,
+   poi *Installa*. Per controllare il file: l'impronta SHA-256 è accanto al file nella pagina della release.
+3. Apri Adnixus e tocca **Inizia**: i dati stanno solo sul telefono. Ogni settimana l'app ne salva una copia in
+   `Download/Adnixus` (le ultime 4); tienine una anche fuori dal telefono (cloud, computer).
+4. Aggiornamenti: una volta al giorno l'app controlla su GitHub se c'è una versione nuova e la propone; si installa
+   sopra quella che hai, con i dati. Si spegne in Impostazioni → App Android (`docs/PRIVACY.md`).
+
+Adnixus pubblica è un'app diversa da quella che si compila per un proprio server (`app.adnixus` invece di
+`app.fitweek.personal.next`): le due si installano una accanto all'altra. Più avanti la puoi collegare a un server tuo
+(Impostazioni → Backup e ripristino → Collega a un server, `docs/RECOVERY.md`).
 
 ## Cosa serve
 

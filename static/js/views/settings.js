@@ -20,8 +20,8 @@ if (localOnly()) savedCopy().then((c) => (copyBeforeRestore = Boolean(c)));
 import { prefs, setPrefs } from "../workout/timer.js";
 import { STEPS, defaultStep, fmtW, fromUnit, massUnit, stepOfUnit } from "../units.js";
 import { isNative, nativeStatus, openExactAlarmSettings, startReadyInstall, startUpdate, syncNotifications, testNotification } from "../native.js";
-import { checkForUpdate, updateStatus } from "../update.js";
-import { localOnly, serverUrl, standalone } from "../platform.js";
+import { checkForUpdate, githubChecks, setGithubChecks, updateStatus } from "../update.js";
+import { localOnly, publicBuild, serverUrl, standalone } from "../platform.js";
 import { AUTO_BACKUP_FOLDER, AUTO_BACKUP_KEEP, lastAutoBackup } from "../autobackup.js";
 import { canReadHealth, connectHealth, healthStatus, importHealth, openHealthSettings, refreshHealthStatus } from "../watch.js";
 
@@ -124,6 +124,8 @@ function updateRow() {
   const ready = u.ready?.version_code === up.version_code;
   const action = ready
     ? `<button class="btn primary full" data-native="install-ready">${icon("download")}Installa la ${esc(up.version)}</button><p class="subtle">Già scaricata e verificata in background: Android chiede di confermare l'installazione. I tuoi dati e l'accesso restano.</p>`
+    : u.canInstall && up.url
+    ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dalle release di GitHub, ne controlla l'impronta e apre l'installatore di Android: conferma lì. I tuoi dati restano.</p>`
     : u.canInstall
     ? `<button class="btn primary full" data-native="update" ${u.busy ? "disabled" : ""}>${icon("download")}${u.busy ? "Scarico…" : `Aggiorna alla ${esc(up.version)}`}</button><p class="subtle">L'app scarica il file dal server, lo verifica e apre l'installatore di Android: conferma lì. La prima volta Android chiede di consentire ad Adnixus di installare app. I tuoi dati e l'accesso restano. Su Wi-Fi lo scarica anche da sola, ogni ora, e te lo notifica.</p>`
     : `<div class="inline-note">${icon("info")}<div>Questa versione dell'app non sa ancora aggiornarsi da sola: per questa volta apri Adnixus dal browser del telefono, vai in Impostazioni → App Android e scarica l'APK. Dalla prossima basterà un tocco qui.</div></div>`;
@@ -141,6 +143,7 @@ function androidPanel() {
         <div class="summary-row"><i>${icon("calendar", "sm")}</i><div><strong>${st.scheduled} notifiche programmate</strong><small>Prossimi 14 giorni${st.lastSync ? ` · aggiornate alle ${st.lastSync.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}. Si riallineano a ogni apertura.</small></div></div>
       </div>
       ${st.error ? `<div class="inline-note warn">Errore: ${esc(st.error)}</div>` : ""}
+      ${publicBuild ? `<ul class="slist"><li><label class="srow toggle"><span class="srow-text"><strong>Cerca aggiornamenti su GitHub</strong><small>Una volta al giorno chiede solo il numero dell'ultima versione, nessun tuo dato.</small></span><input type="checkbox" role="switch" data-github-updates ${githubChecks() ? "checked" : ""}><span class="switch-ui" aria-hidden="true"></span></label></li></ul>` : ""}
       <div class="button-row"><button class="btn" data-native="test">Notifica di prova</button><button class="btn" data-native="sync">Riprogramma</button><button class="btn" data-native="check">Cerca aggiornamenti</button>${st.exact !== "granted" && st.exact !== "n/d" ? '<button class="btn" data-native="exact">Consenti orari esatti</button>' : ""}</div>
       <p class="subtle">Samsung: Impostazioni → App → Adnixus → Batteria → <strong>Senza restrizioni</strong>, altrimenti le notifiche possono arrivare in ritardo.</p>`,
       "", "", "android-panel",
@@ -672,7 +675,7 @@ export async function onClick(t) {
   if (t.dataset.native === "update") return startUpdate(), false;
   if (t.dataset.native === "install-ready") return startReadyInstall(), false;
   if (t.dataset.native === "check") {
-    const up = await checkForUpdate();
+    const up = await checkForUpdate({ user: true });
     toast(updateStatus.error ? `Controllo non riuscito: ${updateStatus.error}` : up ? `Adnixus ${up.version} è disponibile` : "L'app è aggiornata");
     return false; // il riquadro si ridisegna da solo quando cambia lo stato dell'aggiornamento
   }
@@ -760,6 +763,7 @@ async function autosave(form) {
 export async function onChange(t) {
   const auto = t.closest("form[data-autosave]");
   if (auto) return autosave(auto);
+  if (t.matches("[data-github-updates]")) return setGithubChecks(t.checked), false;
   if (!t.dataset.remToggle) return false;
   const r = rem.items.find((x) => x.id === t.dataset.remToggle);
   if (!r) return false;

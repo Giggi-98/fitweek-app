@@ -21,3 +21,4 @@ mobile/dist/
 *.keystore
 # esportazioni della conversazione di Claude Code (/export)
 20??-??-??-*.txt
+mobile/dist-public/

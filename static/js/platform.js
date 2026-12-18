@@ -19,6 +19,8 @@ const SIGNED_OUT_COOKIE = "fitweek.signedOut.v1=1"; // lo stesso marcatore sul c
 const PROBE_KEY = "fitweek.probe.v1";
 
 export const standalone = Boolean(config);
+// App pubblica (P3.21, D-115): nessun server proposto, aggiornamenti dalle release di GitHub (update.js).
+export const publicBuild = Boolean(config?.public);
 // Uso senza server (D-100): scelto all'accesso, i dati restano solo sul telefono.
 const LOCAL_ONLY_KEY = "fitweek.localOnly.v1";
 // Questo dispositivo, per sapere quale seduta aperta conduce (D-106). Non è un dato dell'account: resta anche

@@ -12,7 +12,9 @@ Nell'app: Impostazioni → Dati e accesso → Privacy e informazioni (riassunto,
   un backup. Dalla 1.35.0 l'app ne scrive da sola una copia a settimana in `Download/Adnixus` sul telefono (le ultime
   4): è un file leggibile da chi ha accesso al telefono o alla sua cartella Download, e lo segue se la sincronizzi
   con un servizio cloud.
-- L'app non manda nulla a servizi di terzi: niente pubblicità, niente analisi d'uso, niente account esterni.
+- L'app non manda nulla a servizi di terzi: niente pubblicità, niente analisi d'uso, niente account esterni. Unica
+  eccezione, solo nell'app pubblica Adnixus scaricata da GitHub (dalla 1.38.0): una volta al giorno chiede a GitHub
+  il numero dell'ultima versione (sotto, "Aggiornamenti dell'app"); si spegne in Impostazioni.
 - Le integrazioni (orologio, Health Connect) sono spente finché non le accendi, e leggono solo i dati elencati sotto.
 - Esportare e ripristinare: Impostazioni → Dati e accesso (backup completo JSON, storico CSV) e Impostazioni →
   Programma (file del programma `fitweek.program`).
@@ -64,6 +66,14 @@ Impostazioni → Dati e accesso → Diario dell'app.
 L'app Android chiede al **tuo server** se c'è un APK più recente (`/api/v1/app/android`), all'apertura e ogni ora in
 background su rete non a consumo (D-066). Scarica l'APK solo da lì e ne verifica l'impronta; l'installazione la
 conferma sempre Android.
+
+L'**app pubblica Adnixus** (`app.adnixus`, scaricata dalle release di GitHub, D-115) non ha un server da cui
+aggiornarsi: al massimo una volta al giorno, con l'app aperta, chiede a `api.github.com` l'ultima release del
+repository pubblico `Giggi-98/fitweek-app`. La richiesta non contiene nessun tuo dato; GitHub vede, come per ogni
+richiesta, l'indirizzo IP e il tipo di browser (informativa di GitHub). Se c'è una versione più recente l'app lo dice;
+il file si scarica solo se tocchi "Aggiorna", da `github.com`, e si installa solo se l'impronta SHA-256 coincide con
+quella pubblicata da GitHub. Impostazioni → App Android → "Cerca aggiornamenti su GitHub" spegne il controllo
+automatico.
 
 ## Cosa non fa
 
