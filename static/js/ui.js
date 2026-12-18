@@ -72,8 +72,6 @@ export function removalToast(text, restore, afterUndo, timeout = UNDO_MS) {
 // I parametri title/desc sono testo dell'app (costanti); i dati utente vanno passati già escapati.
 export const panel = (title, body, action = "", cls = "", id = "") =>
   `<section class="panel ${cls}"${id ? ` id="${id}"` : ""}><div class="panel-head"><h3>${title}</h3>${action}</div>${body}</section>`;
-export const stat = (label, value, sub, { calc = false } = {}) =>
-  `<div class="metric"><div class="metric-label">${label}${calc ? ' <span class="badge-calc" title="Valore calcolato">calcolato</span>' : ""}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
 export const empty = (title, text) => `<div class="data-empty"><strong>${title}</strong>${text}</div>`;
 /**
  * Schede orizzontali, uguali in tutte le viste. `items` = [[chiave, etichetta, icona?, conteggio?]].
