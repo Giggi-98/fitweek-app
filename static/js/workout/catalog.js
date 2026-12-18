@@ -75,6 +75,8 @@ export const CATALOG = MUSCLES.flatMap((muscle) => (GROUPS[muscle] || []).map((n
 /** Link al video: ricerca su YouTube del nome, con "esecuzione" per trovare la tecnica e non altro. */
 // L'apostrofo va codificato a mano (encodeURIComponent lo lascia): il server rifiuta i link con ' (HttpsUrl, app/schemas.py).
 export const videoSearch = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} esecuzione`).replace(/'/g, "%27")}`;
+/** Il link è una ricerca su YouTube (quella proposta dall'app), non un video scelto. */
+export const isVideoSearch = (url) => /^https:\/\/(www\.|m\.)?youtube\.com\/results\?/.test(url || "");
 
 /** Testo confrontabile: minuscole, senza accenti né punteggiatura, spazi singoli; l'apostrofo unisce ("captain's" → "captains"). */
 export const fold = (text) =>

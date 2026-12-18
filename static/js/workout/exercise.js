@@ -10,9 +10,9 @@ import { choices, openModal, removalToast, toast } from "../ui.js";
 import { $, $$, esc, fmtClock, fmtDate, fmtNum, safeUrl, storage, uid } from "../util.js";
 import { exerciseSessions, workSets } from "./calc.js";
 import { exerciseHeart, sameLoadHeart } from "../health.js";
-import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, unitsOf, unlinkExercise } from "./program.js";
+import { MUSCLES, findExercise, insertExercise, library, linkExercise, linkedSessions, linkedTo, muscleOf, planExercise, plannedSets, removeExercise, replaceExercise, sameExercise, sameName, saveExercise, setVideo, unitsOf, unlinkExercise } from "./program.js";
 import { prefs } from "./timer.js";
-import { CATALOG, EQUIPMENT, catalogInfo, equipmentOf, matches, videoSearch } from "./catalog.js";
+import { CATALOG, EQUIPMENT, catalogInfo, equipmentOf, isVideoSearch, matches, videoSearch } from "./catalog.js";
 import { fmtW, massUnit, toUnit } from "../units.js";
 
 const REST_CHOICES = [45, 60, 75, 90, 120, 150, 180, 240];
@@ -53,6 +53,7 @@ const METRICS = {
 /** @param routine giornata da cui è stato aperto (per "Modifica"); null = sola lettura (es. durante la seduta) */
 export function openExercisePage(id, routine = null) {
   let metric = "kg";
+  let askVideo = false;
   const paint = () => {
     const ex = findExercise(app.state, id);
     if (!ex) return;
@@ -72,6 +73,7 @@ export function openExercisePage(id, routine = null) {
     const same = metric === "heart" && sameLoadHeart(hist, hearts);
     const note = app.exNotes[id];
     const video = safeUrl(ex.video);
+    const chosen = video && !isVideoSearch(video); // un video scelto dall'utente, non la ricerca
     const tile = (label, value, sub, badge = "") => `<div class="metric"><div class="metric-label">${label}${badge}</div><div class="metric-value">${value}</div><div class="metric-sub">${sub}</div></div>`;
     openModal(
       `<h2 id="modal-title">${esc(ex.name)}</h2>
@@ -96,12 +98,21 @@ export function openExercisePage(id, routine = null) {
         ${linked.length ? `<ul class="ex-history">${linked.map((k) => `<li><span>${esc(exerciseName(k))}</span><button type="button" class="link-btn" data-unlink="${esc(k)}">Scollega</button></li>`).join("")}</ul>` : ""}
         <p class="subtle">${linked.length ? "Le serie di questi esercizi contano qui. Nessuna serie registrata viene modificata: scollegando tornano separate." : "Se in passato hai fatto lo stesso movimento con un altro nome, puoi unirne lo storico a questo. Nessuna serie registrata viene modificata."}</p>
         <button type="button" class="btn small" data-m="link">${icon("link", "sm")}Collega lo storico di un altro esercizio</button></div>
-      <div class="button-row">${routine ? `<button type="button" class="btn" data-m="edit">${icon("pencil", "sm")}Modifica esercizio</button>` : ""}<a class="btn" href="${esc(video || videoSearch(ex.name))}" target="_blank" rel="noopener noreferrer">${icon("circle-play", "sm")}${video ? "Video" : "Cerca il video"}</a></div>
+      ${askVideo ? videoForm(ex, chosen) : `<div class="button-row">${routine ? `<button type="button" class="btn" data-m="edit">${icon("pencil", "sm")}Modifica esercizio</button>` : ""}<a class="btn" href="${esc(chosen ? video : videoSearch(ex.name))}" target="_blank" rel="noopener noreferrer">${icon("circle-play", "sm")}${chosen ? "Video" : "Cerca il video"}</a><button type="button" class="link-btn" data-m="video">${chosen ? "Cambia video" : "Usa un video scelto"}</button></div>`}
       <div class="modal-secondary"><button type="button" data-m="close">Chiudi</button></div>`,
       (t) => {
         if (t.dataset.m === "close") return true;
         if (t.dataset.m === "edit") return openExerciseEditor(routine, ex), false;
         if (t.dataset.metric) return (metric = t.dataset.metric), paint(), false;
+        if (t.dataset.m === "video") return (askVideo = true), paint(), $("#xv-url")?.focus(), false;
+        if (t.dataset.m === "video-cancel") return (askVideo = false), paint(), false;
+        if (t.dataset.m === "video-save" || t.dataset.m === "video-reset") {
+          const url = t.dataset.m === "video-reset" ? "" : $("#xv-url").value.trim();
+          if (url && !safeUrl(url)) return toast("Incolla un link che inizia con https://"), false;
+          askVideo = false;
+          relink(setVideo(app.state, id, url), url ? "Video salvato" : "Torna la ricerca del video");
+          return false;
+        }
         if (t.dataset.unlink) return relink(unlinkExercise(app.state, t.dataset.unlink), "Storico scollegato"), false;
         if (t.dataset.m === "link") {
           openPicker({
@@ -129,6 +140,13 @@ export function openExercisePage(id, routine = null) {
   };
   paint();
 }
+
+/** Link del video scelto su YouTube (o altrove), al posto della ricerca. */
+const videoForm = (ex, chosen) => `<div class="pick-group video-form"><span class="eyebrow">Video di ${esc(ex.name)}</span>
+  <p class="subtle">Apri «Cerca il video», scegli quello che ti convince, tocca Condividi → Copia link e incollalo qui.</p>
+  <div class="field"><label for="xv-url">Link del video</label><input id="xv-url" inputmode="url" maxlength="300" placeholder="https://youtu.be/…" value="${chosen ? esc(ex.video) : ""}"></div>
+  <div class="button-row"><button type="button" class="btn primary" data-m="video-save">Salva video</button><a class="btn ghost" href="${esc(videoSearch(ex.name))}" target="_blank" rel="noopener noreferrer">Cerca il video</a>${chosen ? '<button type="button" class="link-btn" data-m="video-reset">Torna alla ricerca</button>' : ""}<button type="button" class="link-btn" data-m="video-cancel">Annulla</button></div>
+</div>`;
 
 const exerciseName = (id) => findExercise(app.state, id)?.name || planExercise(app.sessions, id)?.name || id;
 

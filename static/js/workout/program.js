@@ -23,6 +23,18 @@ const inRoutines = (state) => Object.values(state.routines).flat();
 /** Un esercizio per id: prima nelle giornate, poi tra quelli archiviati. */
 export const findExercise = (state, id) => inRoutines(state).find((e) => e.id === id) || archiveOf(state).find((e) => e.id === id) || null;
 
+/** Video scelto per un esercizio (P2.11), ovunque compaia: giornate, archivio, altri programmi. "" = torna alla ricerca. */
+export function setVideo(state, id, video) {
+  const fix = (list) => list.map((e) => (e.id === id ? { ...e, video } : e));
+  const routines = (r) => Object.fromEntries(Object.entries(r).map(([k, list]) => [k, fix(list)]));
+  return {
+    ...state,
+    routines: routines(state.routines),
+    ...(state.exerciseArchive ? { exerciseArchive: fix(state.exerciseArchive) } : {}),
+    ...(state.programs ? { programs: state.programs.map((p) => ({ ...p, routines: routines(p.routines) })) } : {}),
+  };
+}
+
 /** Esercizi tra cui scegliere quando se ne aggiunge o sostituisce uno: quelli delle giornate e gli archiviati,
  *  senza doppioni e senza quelli già presenti (`exclude` = id). */
 export function library(state, exclude = []) {

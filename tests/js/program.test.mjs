@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { duplicateProgram, findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, withRevision } from "../../static/js/workout/program.js";
+import { duplicateProgram, findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, setVideo, withRevision } from "../../static/js/workout/program.js";
 
 const ex = (id, name, extra = {}) => ({ id, name, reps: "8–10", sets: [3, 3, 4], video: "", ...extra });
 const ORIGINAL = [ex("a1", "Lat machine"), ex("a2", "Face pull"), ex("a3", "Military press")];
@@ -270,4 +270,20 @@ test("come si leggono le serie: kg di un manubrio e ripetizioni per lato sono so
   assert.deepEqual(unitsOf({ load: "perDumbbell", perSide: true }), { kg: "kg per manubrio", reps: "rip. per lato", note: "carico di un manubrio · ripetizioni per lato" });
   const base = { id: "c", name: "Curl", reps: "10", sets: [3] };
   assert.equal(routineChanges([{ ...base, load: "perDumbbell" }], [base]).modified, true);
+});
+
+test("video scelto: cambia l'esercizio ovunque compaia (giornate, archivio, altri programmi), il resto resta uguale", () => {
+  const state = {
+    routines: { A: [ex("a1", "Lat machine"), ex("a2", "Face pull")], C: [ex("a1", "Lat machine")] },
+    exerciseArchive: [ex("old", "Pulley"), ex("a1", "Lat machine")],
+    programs: [{ id: "p2", routines: { A: [ex("a1", "Lat machine")] } }],
+  };
+  const next = setVideo(state, "a1", "https://youtu.be/abc");
+  assert.equal(next.routines.A[0].video, "https://youtu.be/abc");
+  assert.equal(next.routines.C[0].video, "https://youtu.be/abc");
+  assert.equal(next.exerciseArchive[1].video, "https://youtu.be/abc");
+  assert.equal(next.programs[0].routines.A[0].video, "https://youtu.be/abc");
+  assert.equal(next.routines.A[1], state.routines.A[1], "gli altri esercizi restano gli stessi oggetti");
+  assert.equal(state.routines.A[0].video, "", "lo stato di partenza non cambia");
+  assert.equal(setVideo(state, "a1", "").routines.A[0].video, "");
 });

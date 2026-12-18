@@ -51,3 +51,11 @@ test("attrezzo dal nome: la macchina guidata vince sul bilanciere, corpo libero 
   assert.equal(equipmentOf("Curl su panca inclinata"), "Manubri");
   for (const e of EQUIPMENT) assert.ok(CATALOG.some((c) => equipmentOf(c.name) === e), `nessun esercizio con ${e}`);
 });
+
+test("video scelto: la ricerca proposta dall'app si riconosce, un video vero no", async () => {
+  const { isVideoSearch } = await import("../../static/js/workout/catalog.js");
+  assert.ok(isVideoSearch(videoSearch("Face pull")));
+  assert.ok(!isVideoSearch("https://youtu.be/abc123"));
+  assert.ok(!isVideoSearch("https://www.youtube.com/watch?v=abc123"));
+  assert.ok(!isVideoSearch(""));
+});

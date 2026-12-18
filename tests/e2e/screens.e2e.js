@@ -73,6 +73,23 @@ async function modalShots(page, tag) {
   const go = async (v) => { await page.evaluate((x) => (location.hash = `#${x}`), v); await page.waitForTimeout(400); };
   await go('training');
   await shot('exercise', () => page.click('#content [data-ex-page] >> nth=0'));
+  await shot('video', async () => {
+    await page.click('#content [data-ex-page] >> nth=0');
+    await page.click('#modal-body [data-m=video]');
+  });
+  if (tag === '390-dark') { // video scelto: si salva e sostituisce la ricerca
+    await page.click('#content [data-ex-page] >> nth=0');
+    await page.click('#modal-body [data-m=video]');
+    await page.fill('#xv-url', 'https://youtu.be/abc123');
+    await page.click('#modal-body [data-m=video-save]');
+    await page.waitForSelector('#modal-body a[href="https://youtu.be/abc123"]');
+    check('video scelto salvato al posto della ricerca', true);
+    await page.click('#modal-body [data-m=video]');
+    await page.click('#modal-body [data-m=video-reset]');
+    await page.waitForSelector('#modal-body a[href^="https://www.youtube.com/results"]');
+    check('torna la ricerca del video', true);
+    await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+  }
   await go('progress');
   await page.click('#content [role=tab][data-tab=training]');
   await shot('session', () => page.click('#content [data-edit-session] >> nth=0'));
