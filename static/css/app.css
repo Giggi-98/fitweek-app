@@ -1085,6 +1085,11 @@ button.srow:active, label.srow:active { background: var(--color-surface-2); }
 .settings .stack > .btn { justify-self: stretch; }
 @media (min-width: 900px) {
   .settings, .settings-page { max-width: 640px; }
+  .root-logout { display: none; } /* c'è "Esci" nella barra laterale */
+}
+@media (min-width: 1200px) {
+  .settings.settings-root { max-width: none; display: block; columns: 2; column-gap: var(--space-6); }
+  .settings-root > .sgroup { break-inside: avoid; margin-bottom: var(--space-5); }
 }
 .program-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .settings .program-list .entry .button-row { gap: 0; }
@@ -1176,7 +1181,7 @@ table.cons thead th.current { color: var(--color-accent-text); }
 }
 
 /* Catalogo degli esercizi nella finestra di scelta */
-.pick[hidden], .pick-group[hidden], .cat-group[hidden] { display: none; }
+[hidden] { display: none !important; }
 .catalog { gap: var(--space-1); }
 .cat-group { border-bottom: 1px solid var(--color-border); }
 .cat-group summary { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); cursor: pointer; font-weight: 650; list-style: none; }

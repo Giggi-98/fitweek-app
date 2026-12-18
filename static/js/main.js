@@ -238,6 +238,7 @@ async function boot({ fromWelcome = null } = {}) {
     else showSetup({ onDone: leaveSetup });
     return;
   }
+  $("#logout").hidden = localOnly(); // senza server "Esci" cancellerebbe i soli dati che ci sono, come in Impostazioni
   route();
   if (!localOnly()) startLive(applyRemote); // senza server non c'è nessuno da ascoltare
   checkLink();

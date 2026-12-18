@@ -391,7 +391,7 @@ function rootPage() {
   const programValue = `${programNameOf(app.state)} · ${t.paused ? "in pausa" : `settimana ${t.program_week} di ${t.program_weeks}`}`;
   const dataValue = localOnly() ? "Solo su questo telefono" : standalone ? `Server ${serverUrl()}` : "Sul tuo server";
   const pending = rejected().length + (rejectedState() ? 1 : 0);
-  return `<div class="settings">
+  return `<div class="settings settings-root">
     ${group("Allenamento", [
       navRow("workout", "timer", "Seduta", `Recupero ${fmtRest(pr.restSeconds)} · ${massUnit()} · passo ${fmtW(stepOfUnit(pr.kgStep) || defaultStep(), 2)}`),
       navRow("program", "calendar", "Programma e calendario", programValue),
@@ -410,7 +410,7 @@ function rootPage() {
       navRow("log", "list-checks", "Diario dell'app", unsentCount() ? `${unsentCount()} eventi da inviare` : ""),
       navRow("about", "info", "Privacy e informazioni", appVersion() === "?" ? "" : `Adnixus ${appVersion()}`),
     ].join(""))}
-    ${localOnly() ? "" : `<button type="button" class="btn ghost full" data-action="logout">${icon("log-out", "sm")}Esci da questo dispositivo</button>`}
+    ${localOnly() ? "" : `<button type="button" class="btn ghost full root-logout" data-action="logout">${icon("log-out", "sm")}Esci da questo dispositivo</button>`}
   </div>`;
 }
 
