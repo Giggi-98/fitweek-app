@@ -25,7 +25,7 @@ if [[ -n "$TEST_APP_ID" ]]; then
   [[ "$TEST_APP_ID" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ && "$TEST_APP_ID" != app.fitweek.personal* ]] || { echo "TEST_APP_ID non valido: $TEST_APP_ID" >&2; exit 2; }
   [[ -n "${APK_OUT:-}" && "$(realpath -m "$APK_OUT")" != "$(realpath -m mobile/dist)" ]] || { echo "Un APK di prova va in APK_OUT, mai in mobile/dist" >&2; exit 2; }
 fi
-IMAGE=fitweek-android-builder:1
+IMAGE=fitweek-android-builder:2
 
 [[ "$APP_URL" =~ ^https?://[A-Za-z0-9.:-]+$ ]] || { echo "URL non valido: $APP_URL" >&2; exit 2; }
 mkdir -p "$CACHE/gradle" "$CACHE/npm" "$OUT"

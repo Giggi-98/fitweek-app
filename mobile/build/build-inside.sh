@@ -583,9 +583,8 @@ grep -q 'work-runtime' android/app/build.gradle || { echo "build.gradle non rico
 # Plugin nativo HealthConnect (D-040, 1.15): legge da Health Connect sonno, passi, battito a riposo, battito, HRV,
 # SpO2 e peso, solo
 # con l'app aperta e solo i tipi consentiti dall'utente. Non scrive nulla su Health Connect. Il JS riassume e
-# invia al server (static/js/watch.js). Libreria 1.1.0-alpha08: l'ultima che compila con compileSdk 34 e
-# AGP 8.2.1 di Capacitor 6 (dalla 1.1.0-alpha09 serve compileSdk 35, dalla 1.1.0 compileSdk 36 e AGP 8.9.1).
-# È in Kotlin perché la libreria espone solo funzioni sospese: si aggiunge il plugin Kotlin a Gradle.
+# invia al server (static/js/watch.js). Libreria 1.1.0 stabile (dalla 1.37.0, con Capacitor 9; prima 1.1.0-alpha08).
+# È in Kotlin perché la libreria espone solo funzioni sospese: AGP 9 compila il Kotlin da sé.
 cat > "$PKG_DIR/HealthConnectPlugin.kt" <<'KOTLIN'
 package __APP_ID__
 
@@ -862,16 +861,18 @@ sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/WatchLinkPlugin.kt"
 sed -i "s#^dependencies {#dependencies {\n    implementation 'com.google.android.gms:play-services-wearable:18.1.0'#" android/app/build.gradle
 grep -q 'play-services-wearable' android/app/build.gradle || { echo "build.gradle non riconosciuto: Data Layer non aggiunto" >&2; exit 1; }
 
-# Gradle: plugin Kotlin (stessa JVM 17 di Capacitor), libreria Health Connect, minSdk 26 richiesto dalla libreria.
-sed -i "s#\(classpath 'com.android.tools.build:gradle:[^']*'\)#\1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25'#" android/build.gradle
-grep -q 'kotlin-gradle-plugin' android/build.gradle || { echo "build.gradle principale non riconosciuto: plugin Kotlin non aggiunto" >&2; exit 1; }
-sed -i "s#^apply plugin: 'com.android.application'#apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'#" android/app/build.gradle
-sed -i "s#^android {#android {\n    kotlinOptions { jvmTarget = '17' }#" android/app/build.gradle
-sed -i "s#^dependencies {#dependencies {\n    implementation 'androidx.health.connect:connect-client:1.1.0-alpha08'\n    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'#" android/app/build.gradle
-grep -q "apply plugin: 'kotlin-android'" android/app/build.gradle && grep -q 'connect-client' android/app/build.gradle && grep -q "jvmTarget = '17'" android/app/build.gradle \
-  || { echo "build.gradle dell'app non riconosciuto: Health Connect non aggiunto" >&2; exit 1; }
+# Gradle (Capacitor 9, AGP 9, P3.22): Kotlin è già dentro AGP (niente plugin a parte), libreria Health Connect
+# stabile, minSdk 26 (quello di Capacitor 9). targetSdk 36 e non 37: l'Android 17 chiede un permesso in più per
+# parlare con un server in rete locale (ACCESS_LOCAL_NETWORK), da gestire prima di salire; il Play Store chiede 36
+# fino ad agosto 2027. Release senza R8 (AGP 9 lo accende): i plugin e il WorkManager si caricano per nome.
+sed -i "s#^dependencies {#dependencies {\n    implementation 'androidx.health.connect:connect-client:1.1.0'\n    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'#" android/app/build.gradle
+grep -q 'connect-client' android/app/build.gradle || { echo "build.gradle dell'app non riconosciuto: Health Connect non aggiunto" >&2; exit 1; }
 sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 26/' android/variables.gradle
 grep -q 'minSdkVersion = 26' android/variables.gradle || { echo "variables.gradle non riconosciuto: minSdk non portato a 26" >&2; exit 1; }
+sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 36/' android/variables.gradle
+sed -i "0,/defaultConfig {/s#defaultConfig {#defaultConfig {\n        targetSdk 36#" android/app/build.gradle
+sed -i 's/minifyEnabled true/minifyEnabled false/' android/app/build.gradle
+grep -q 'targetSdk 36' android/app/build.gradle || { echo "build.gradle dell'app non riconosciuto: targetSdk non fissato" >&2; exit 1; }
 # Archivio SQLite (D-096, D-097): il plugin porta SQLCipher per 4 ABI (~14,6 MB); i telefoni Android sono ARM.
 sed -i "0,/defaultConfig {/s#defaultConfig {#defaultConfig {\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }#" android/app/build.gradle
 grep -q "abiFilters 'arm64-v8a'" android/app/build.gradle || { echo "build.gradle dell'app non riconosciuto: abiFilters non aggiunto" >&2; exit 1; }
@@ -1011,6 +1012,7 @@ cat > "$PKG_DIR/MainActivity.java" <<JAVA
 package ${APP_ID};
 
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -1022,6 +1024,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WatchLinkPlugin.class);
         registerPlugin(FileSavePlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this); // Capacitor 9: barre di sistema trasparenti, margini con env(safe-area-inset-*)
     }
 }
 JAVA

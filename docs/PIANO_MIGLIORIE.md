@@ -36,7 +36,7 @@ Stati come nel piano (§11.4): *implementato*, *verificato automaticamente*, *pr
 
 - **Rete in chiaro**: HTTP in LAN, nessun HTTPS (`docs/SECURITY.md`). Va bene in casa, non per altri utenti.
 - **Backup fuori disco**: `OFFSITE_DEST` non configurato; i backup stanno sullo stesso disco del server.
-- **Capacitor 6** con `connect-client` in alpha: aggiornare a Capacitor 7/8 sblocca la libreria stabile.
+- ~~**Capacitor 6** con `connect-client` in alpha~~: dalla 1.37.0 Capacitor 9.2 e `connect-client` 1.1.0 stabile (D-114).
 - **File grandi**: `views/logger.js` (1.100 righe), `views/settings.js` (780), `app.css` (1.175, con sezioni v3 e
   v4 sovrapposte). Rendono costoso ogni ritocco.
 - **Regole doppie** server/telefono (`app/daily.py` ↔ `local.js`, `/today` ↔ `localserver.js`): corrette solo se
@@ -88,7 +88,7 @@ Programma e Impostazioni.
 20. ~~Più utenti su un server~~: non serve (D-113): l'app pubblica si usa solo sul telefono, il server resta di
     una persona.
 21. Distribuzione: APK firmato scaricabile con le istruzioni di `docs/INSTALL.md`; Play Store solo dopo P0 completo. *L*
-22. Aggiornamento a Capacitor 7/8 e `connect-client` stabile. *M*
+22. ~~Aggiornamento a Capacitor 7/8 e `connect-client` stabile.~~ Fatto nella 1.37.0 con Capacitor 9.2 (D-114); da provare sul telefono (margini edge-to-edge, notifiche, Health Connect). *M*
 23. Pesate in tabella (migrazione additiva, con backup e test su DB legacy). *M*
 
 **P4 — manutenzione continua**
