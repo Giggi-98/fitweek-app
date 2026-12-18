@@ -175,6 +175,19 @@ async function modalShots(page, tag) {
   await page.click('#content [data-edit-program]');
   const imp = page.locator('#content [data-import], #content [data-first-import], #content [data-program-import]').first();
   if (await imp.count()) await shot('import', () => imp.click());
+  if (tag === '390-dark') { // programma di esempio: anteprima, poi tra i programmi
+    await imp.click();
+    await page.click('#modal-body [data-sample="0"]');
+    await page.waitForSelector('#modal-title >> text=Full body 3 giorni');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/screens-${tag}-modal-sample.png` });
+    await page.click('#modal-body [data-m=save]');
+    await page.evaluate(() => { location.hash = '#settings'; });
+    await page.waitForTimeout(400);
+    await page.click('[data-section=program]');
+    await page.waitForTimeout(300);
+    check('esempio salvato tra i programmi, non attivato', (await page.textContent('#content')).includes('Full body 3 giorni'));
+  }
 }
 
 (async () => {

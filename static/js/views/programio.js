@@ -4,10 +4,11 @@
 import { app, loadAll, newProgramId, persistState } from "../store.js";
 import { copyText, openModal, saveFile, toast } from "../ui.js";
 import { icon } from "../icons.js";
-import { esc, isoDate } from "../util.js";
+import { esc, isoDate, num } from "../util.js";
 import { programNameOf } from "../workout/program.js";
 import { newExerciseId, openExerciseEditor } from "../workout/exercise.js";
 import { conversionPrompt, FILE_SUFFIX } from "../workout/programformat.js";
+import { SAMPLE_PROGRAMS } from "../workout/samples.js";
 import { checkTarget, fileNameOf, fingerprint, fixMessage, readProgramFile, sameImport, toProgramFile, toSavedProgram, updateChanges, updateFromFile } from "../workout/programfile.js";
 
 const MAX_PROGRAMS = 20; // come AppState.programs in app/schemas.py
@@ -34,6 +35,12 @@ export function openImport(error = null, text = "") {
     </div>
     <hr class="separator">
     <div class="pick-group">
+      <span class="eyebrow">Parti da un esempio</span>
+      <ul class="rows">${SAMPLE_PROGRAMS.map((p, i) => `<li><button type="button" class="row" data-sample="${i}"><span class="row-main"><strong>${esc(p.title)}</strong><small>${esc(p.description)}</small></span>${icon("chevron-right", "sm")}</button></li>`).join("")}</ul>
+      <p class="subtle">Programmi generici scritti per Adnixus, da adattare a te: dopo l'anteprima li trovi tra i tuoi programmi e li modifichi come vuoi.</p>
+    </div>
+    <hr class="separator">
+    <div class="pick-group">
       <span class="eyebrow">Converti il PDF con una chat</span>
       <ol class="steps">
         <li>Copia il prompt: dentro ci sono già le regole e il formato.</li>
@@ -47,6 +54,10 @@ export function openImport(error = null, text = "") {
     (t) => {
       if (t.dataset.m === "close") return true;
       if (t.dataset.m === "prompt") return copied("Prompt")(copyText(conversionPrompt())), false;
+      if (t.dataset.sample) {
+        const text = JSON.stringify(SAMPLE_PROGRAMS[num(t.dataset.sample)].file, null, 1);
+        return openPreview(readProgramFile(text), text, true), false;
+      }
       if (t.dataset.m !== "read") return false;
       readInput().then((text) => {
         if (!text.trim()) return toast("Scegli un file o incolla il testo");
@@ -72,7 +83,8 @@ function setsText(ex) {
   return `${sets} × ${ex.reps || "—"}`;
 }
 
-function openPreview(r, text) {
+/** @param sample un programma di esempio (P2.17): solo come programma nuovo, niente testo da correggere. */
+function openPreview(r, text, sample = false) {
   const prog = toSavedProgram(r.file, r.checks, newExerciseId, newProgramId, isoDate());
   const twin = sameImport(app.state, fingerprint(r.file));
   const count = Object.values(prog.routines).flat().length;
@@ -89,8 +101,8 @@ function openPreview(r, text) {
     ${r.limits.length ? `<div class="inline-note">${icon("info")}<div><strong>Non importato: Adnixus non lo gestisce ancora (${r.limits.length})</strong>${issueList(r.limits)}</div></div>` : ""}
     ${days}
     <button type="button" class="btn primary full" data-m="save">${icon("download", "sm")}${twin ? "Importa una copia" : "Importa come nuovo programma"}</button>
-    ${twin?.active ? "" : `<button type="button" class="btn full" data-m="update">${icon("refresh-cw", "sm")}Aggiorna il programma in uso</button>`}
-    <button type="button" class="btn full" data-m="edit">${icon("pencil", "sm")}Correggi il testo</button>
+    ${twin?.active || sample ? "" : `<button type="button" class="btn full" data-m="update">${icon("refresh-cw", "sm")}Aggiorna il programma in uso</button>`}
+    ${sample ? "" : `<button type="button" class="btn full" data-m="edit">${icon("pencil", "sm")}Correggi il testo</button>`}
     ${found.length ? `<button type="button" class="btn full" data-m="fix">${icon("notebook-pen", "sm")}Copia i punti per la chat</button>` : ""}
     <div class="modal-secondary"><button type="button" data-m="close">Annulla</button></div>`,
     (t) => {
