@@ -37,7 +37,7 @@ Quando accedi tramite un indirizzo `http://`:
 
 ### Opzione in uso dalla 1.36.0 — Caddy di Armony con Let's Encrypt (D-113)
 1. Il Caddy di Armony (`/home/gigi/armony/deploy/Caddyfile`) ha un secondo sito `armony-net.ddns.net:8466` che passa a `192.168.222.200:8088`, con lo stesso certificato del sito di Armony e HSTS.
-2. Sul router: una porta pubblica (es. `8443`) inoltrata alla `8466` di `192.168.222.200`, **solo DNAT** (l'indirizzo di chi si collega non va cambiato). Mai inoltrare la `8088`.
+2. Sul router (MikroTik): `dst-nat` della porta pubblica `8443` verso `192.168.222.200:8466` e regola `forward` che la accetta, **solo DNAT** (l'indirizzo di chi si collega non va cambiato). Sul server: `ufw allow 8466/tcp`. Mai inoltrare né aprire la `8088`. Da casa con l'indirizzo pubblico servono le due regole di ritorno come per Armony (`dst-nat` da `192.168.222.0/24` verso l'indirizzo pubblico sulla `8443` e `masquerade` verso `192.168.222.200:8466`); senza, in casa si usa `http://192.168.222.200:8088`. Provato da fuori il 2026-12-18: 200 da 4 nodi di check-host.net.
 3. FitWeek si fida di `X-Forwarded-For`/`-Proto` solo da `127.0.0.1` e `192.168.222.200` (`FORWARDED_ALLOW_IPS` in `docker-compose.yml`). Il cookie è `Secure` da solo quando la richiesta arriva in HTTPS: `COOKIE_SECURE` resta `false` perché in casa si entra anche in HTTP.
 4. Da Internet: 5 tentativi falliti al minuto per indirizzo e 20 ogni 15 minuti per tutti gli indirizzi pubblici insieme. `APP_PASSWORD` deve essere casuale e di almeno 16 caratteri (il server lo segnala nel log all'avvio).
 5. Sul telefono: Impostazioni → Backup e ripristino → **Cambia indirizzo** → `https://armony-net.ddns.net:<porta pubblica>`. Accetta solo lo stesso server.
