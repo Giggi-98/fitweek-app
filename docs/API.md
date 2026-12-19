@@ -168,6 +168,18 @@ Modifiche a endpoint esistenti:
 - `PUT`/`DELETE` di `/meal-templates/{id}` e `/foods/{id}`, `PUT /reminders/{id}`, `PUT /grocery-spend/{data}`: leggono `X-Edited-At` come le altre scritture; una modifica più vecchia del dato salvato risponde `{ok: true, stale: true}` e non viene applicata. `DELETE /reminders/{id}` e `DELETE /grocery-spend/{settimana}` restano eliminazioni definitive senza questo controllo.
 - Blob (`/api/state`): `profile.proteinPowder` = `null` oppure `{name, scoopG?, proteinG?, kcal?, source: "label"|"off"}` (valori per misurino).
 
+## API 1.39.0 (2026-12-19) — pesate in tabella (D-116)
+
+| Metodo | Path | Descrizione |
+|---|---|---|
+| GET | `/api/v1/weights` | `{items: [{date, weight, waist, note, source}]}`, tutte le non eliminate, dalla più vecchia |
+| PUT | `/api/v1/weights/{date}` | body `{weight, waist?, note?, source?}` (`manual` \| `health_connect`); sostituisce la pesata del giorno. `source = health_connect` in un giorno che ha (o ha avuto) una pesata → `{ok, kept: true}`, non applicata; modifica più vecchia del dato salvato → `{ok, stale: true}` |
+| DELETE | `/api/v1/weights/{date}` | segno di eliminazione (la bilancia non riscrive quel giorno) |
+
+- `agenda` (pesata fatta) e `weekly-summary` (`weight_avg`, `weigh_ins`) leggono la tabella; `sync/snapshot` porta `weight_logs` (tutte) e `weight_deleted` (giorni eliminati).
+- `PUT /api/state`: `weights` del blob è congelato; ciò che un'app fino alla 1.38 vi cambia passa nella tabella.
+- Backup `fitweek-backup-v6` con il dominio `weight_logs`; un file fino al v5 porta le pesate in `data.weights`, che il ripristino converte e sostituisce (`replaced` contiene `weight_logs`).
+
 ## API 1.30.1 (2026-12-10) — unione e sedute aperte (D-106)
 - `POST /api/v1/sync/import`: `merge: true` (server con dati) ed `extra_programs` (programmi salvati da aggiungere). Risposta in più: `merged`, `conflicts: [{id, copy}]`, `programs_not_added`. Senza `merge` un server con dati risponde ancora 409.
 - `POST /api/v1/sync/import/{id}/catch-up`: per una seduta in conflitto la versione del telefono resta come copia (`source = "conflict"`).

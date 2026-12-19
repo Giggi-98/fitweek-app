@@ -50,7 +50,7 @@ def agenda_for(c: sqlite3.Connection, d: date, now: datetime | None = None) -> l
     for m in _rows(c, "SELECT id, slot, status, description FROM meal_logs WHERE date=? AND deleted_at IS NULL"
                       " ORDER BY logged_at", (iso,)):
         meals.setdefault(m["slot"], m)
-    weighed = any(w.get("date") == iso for w in _blob(c).get("weights", []))
+    weighed = c.execute("SELECT 1 FROM weight_logs WHERE date=? AND deleted_at IS NULL", (iso,)).fetchone() is not None
     trained = c.execute("SELECT 1 FROM workout_sessions WHERE date=? AND deleted_at IS NULL"
                         " AND status IN ('done','in_progress') LIMIT 1", (iso,)).fetchone() is not None
     now = now or datetime.now(TZ)
@@ -130,7 +130,8 @@ def weekly_summary(c: sqlite3.Connection, week_start: date) -> dict:
                           "sets_planned": planned_by_routine.get(s["routine"], 0)}
                          for s in sessions if s["date"] == iso],
         })
-    weights = [w["weight"] for w in blob.get("weights", []) if first <= w.get("date", "") <= last]
+    weights = [r[0] for r in c.execute("SELECT weight FROM weight_logs WHERE date BETWEEN ? AND ?"
+                                         " AND deleted_at IS NULL", (first, last))]
     nights = sleep_rows(c, first, last)
     sleep_by_day = {n["date"]: n for n in nights}
     for x in out_days:

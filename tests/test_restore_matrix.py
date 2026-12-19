@@ -12,9 +12,10 @@ ALWAYS = ["state", "workouts"]
 V3 = ["meal_templates", "meal_logs", "reminders", "foods"]
 V4 = ["sleep_logs", "exercise_notes", "grocery_spend"]
 V5 = ["health_days"]
+V6 = ["weight_logs"]  # fino al v5 le pesate stanno in data.weights: anche quei file le sostituiscono (D-116)
 # formato → campi presenti nel file oltre a stato e sedute
 FORMATS = {"fitweek-backup-v1": [], "fitweek-backup-v2": [], "fitweek-backup-v3": V3, "fitweek-backup-v4": V3 + V4,
-           "fitweek-backup-v5": V3 + V4 + V5}
+           "fitweek-backup-v5": V3 + V4 + V5, "fitweek-backup-v6": V3 + V4 + V5 + V6}
 STEPS = {"prima": 1111, "dopo": 4444}
 
 
@@ -34,6 +35,7 @@ def write_all(c, db, tag: str) -> None:
     assert c.put("/api/v1/exercise-notes/a1", json={"note": tag}).status_code == 200
     put_legacy(db, "grocery_spend", week_start=WEEK, amount=40, note=tag)
     assert c.put(f"/api/v1/health-days/{DAY}", json={"steps": STEPS[tag]}).status_code == 200
+    assert c.put(f"/api/v1/weights/{DAY}", json={"weight": 80, "note": tag}).status_code == 200
 
 
 def tags(c) -> dict[str, bool]:
@@ -50,6 +52,7 @@ def tags(c) -> dict[str, bool]:
         "exercise_notes": has(c.get("/api/v1/exercise-notes").json()["items"], "note"),
         "grocery_spend": has(c.get("/api/v1/grocery-spend").json()["items"], "note"),
         "health_days": c.get(f"/api/v1/health-days?from={DAY}&to={DAY}").json()["items"][0]["steps"] == STEPS["dopo"],
+        "weight_logs": has(c.get("/api/v1/weights").json()["items"], "note"),
     }
 
 
@@ -62,6 +65,9 @@ def test_restore_replaces_only_the_domains_in_the_file_and_says_so(auth_client, 
     backup = {k: full[k] for k in ("version", "data", "workout_sessions", *present)} | {"format": fmt}
     if fmt == "fitweek-backup-v1":
         del backup["workout_sessions"]  # nel v1 le sedute stavano dentro data.workouts (qui vuoto)
+    if "weight_logs" not in present:  # un file di prima della 1.39 ha le pesate nello stato
+        backup["data"] = {**full["data"], "weights": [
+            {"id": "w1", **{k: w[k] for k in ("date", "weight", "waist", "note", "source")}} for w in full["weight_logs"]]}
 
     write_all(auth_client, settings.db_path, "dopo")
     auth_client.post("/api/v1/workout-sessions", json={"id": "s-dopo", "routine": "B", "week": 1, "date": DAY})
@@ -70,8 +76,9 @@ def test_restore_replaces_only_the_domains_in_the_file_and_says_so(auth_client, 
     r = auth_client.post("/api/v1/restore", json=backup)
     assert r.status_code == 200
     out = r.json()
-    assert out["replaced"] == ALWAYS + present
-    assert out["kept"] == [d for d in V3 + V4 + V5 if d not in present]
+    replaced = present if "weight_logs" in present else present + V6
+    assert out["replaced"] == ALWAYS + replaced
+    assert out["kept"] == [d for d in V3 + V4 + V5 + V6 if d not in replaced]
     after = tags(auth_client)
     assert {d for d, still_new in after.items() if not still_new} == set(out["replaced"]), after
     assert {d for d, still_new in after.items() if still_new} == set(out["kept"]), after

@@ -89,7 +89,7 @@ Programma e Impostazioni.
     una persona.
 21. ~~Distribuzione: APK firmato scaricabile con le istruzioni di `docs/INSTALL.md`~~: dalla 1.38.0 app pubblica `app.adnixus` nelle release di GitHub, aggiornamenti da lì (D-115). Play Store solo dopo P0 completo. *L*
 22. ~~Aggiornamento a Capacitor 7/8 e `connect-client` stabile.~~ Fatto nella 1.37.0 con Capacitor 9.2 (D-114); da provare sul telefono (margini edge-to-edge, notifiche, Health Connect). *M*
-23. Pesate in tabella (migrazione additiva, con backup e test su DB legacy). *M*
+23. ~~Pesate in tabella~~: fatto nella 1.39.0 (`weight_logs`, migrazione 20, D-116).
 
 **P4 — manutenzione continua**
 

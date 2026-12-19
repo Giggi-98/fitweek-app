@@ -18,6 +18,7 @@ from .seed import initial_state, legacy_initial_state
 log = logging.getLogger("fitweek.migrations")
 
 Migration = tuple[int, str, Callable[[sqlite3.Connection], None]]
+EPOCH = "1970-01-01T00:00:00+00:00"  # orario di modifica sconosciuto: qualunque modifica vera è più recente
 
 
 def _m001_app_state(c: sqlite3.Connection) -> None:
@@ -563,6 +564,29 @@ def _m019_set_notes(c: sqlite3.Connection) -> None:
         c.execute("ALTER TABLE set_logs ADD COLUMN note TEXT NOT NULL DEFAULT ''")
 
 
+def _m020_weight_logs(c: sqlite3.Connection) -> None:
+    """Pesate in tabella (1.39.0, D-116): una per giorno, con il segno di eliminazione come il sonno. Le pesate del
+    blob vengono copiate (la prima di ogni giorno, se ce ne fosse più d'una); il campo `weights` del blob resta com'è,
+    congelato come `workouts` dalla migrazione 4: nulla viene tolto."""
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS weight_logs (
+            date TEXT PRIMARY KEY,
+            weight REAL NOT NULL CHECK(weight > 0),
+            waist REAL,
+            note TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'manual',
+            updated_at TEXT NOT NULL,
+            deleted_at TEXT
+        )"""
+    )
+    row = c.execute("SELECT json FROM app_state WHERE id=1").fetchone()
+    for w in (json.loads(row[0]).get("weights", []) if row else []):
+        c.execute("INSERT OR IGNORE INTO weight_logs (date, weight, waist, note, source, updated_at)"
+                  " VALUES (?, ?, ?, ?, ?, ?)",
+                  (w["date"], w["weight"], w.get("waist"), w.get("note") or "", w.get("source") or "manual",
+                   EPOCH))
+
+
 MIGRATIONS: list[Migration] = [
     (1, "app_state", _m001_app_state),
     (2, "sessions", _m002_sessions),
@@ -583,6 +607,7 @@ MIGRATIONS: list[Migration] = [
     (17, "set_times_and_session_layout", _m017_set_times_and_session_layout),
     (18, "server_identity", _m018_server_identity),
     (19, "set_notes", _m019_set_notes),
+    (20, "weight_logs", _m020_weight_logs),
 ]
 
 

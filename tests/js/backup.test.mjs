@@ -13,18 +13,26 @@ const file = (format, fields) => ({ format, data: {}, workout_sessions: [], ...O
 test("FW-ARCH-001: stesso elenco di domini del server, nello stesso ordine", () => {
   const py = readFileSync(new URL("../../app/schemas.py", import.meta.url), "utf8");
   const server = [...py.match(/BACKUP_OPTIONAL_DOMAINS = \(([^)]*)\)/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(restorePlan(file("fitweek-backup-v4", [])).kept, server);
+  assert.deepEqual(restorePlan(file("fitweek-backup-v6", [])).kept, server);
   for (const d of ["state", "workouts", ...server]) assert.ok(DOMAIN_LABELS[d], `manca il nome leggibile di ${d}`);
 });
 
 test("FW-ARCH-001: backup v1 e v2 sostituiscono solo stato e sedute, il resto resta", () => {
   for (const format of ["fitweek-backup-v1", "fitweek-backup-v2"]) {
-    assert.deepEqual(restorePlan(file(format, [])), { replaced: ["state", "workouts"], kept: [...V3, ...V4, ...V5] });
+    assert.deepEqual(restorePlan(file(format, [])), { replaced: ["state", "workouts", "weight_logs"], kept: [...V3, ...V4, ...V5] });
     const text = restoreConfirmText(file(format, []));
     assert.match(text, /RESTANO come sono ora/);
     assert.match(text, /diario dei pasti/);
     assert.doesNotMatch(text, /tutti i dati attuali \(/, "non promette più di sostituire tutto");
   }
+});
+
+test("D-116: fino al v5 le pesate vengono dallo stato e si sostituiscono; un v6 le sostituisce solo se le ha", () => {
+  assert.ok(restorePlan(file("fitweek-backup-v5", [])).replaced.includes("weight_logs"));
+  assert.ok(restorePlan(file("fitweek-backup-v6", ["weight_logs"])).replaced.includes("weight_logs"));
+  assert.ok(restorePlan(file("fitweek-backup-v6", [])).kept.includes("weight_logs"));
+  assert.match(restoreConfirmText(file("fitweek-backup-v6", ["weight_logs"])), /• pesate/);
+  assert.equal(isBackup(file("fitweek-backup-v6", [])), true);
 });
 
 test("FW-ARCH-001: backup v3 tiene sonno, note e spese; v4 tiene i dati dell'orologio; v5 sostituisce tutto", () => {

@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from .config import Settings
 from .daily import parse_items
 from .db import connect, snapshot
-from .tracking import HEALTH_COLS, SLEEP_COLS
+from .tracking import HEALTH_COLS, SLEEP_COLS, weight_rows
 from .workouts import now_iso, today
 
 
@@ -29,7 +29,9 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
     def get_snapshot(days: int = Query(default=60, ge=7, le=400)):
         """Righe non eliminate dei domini giornalieri. Diario, sonno, dati dell'orologio e conferme dei promemoria
         sono limitati agli ultimi `days` giorni; cataloghi e promemoria sono completi. `sleep_owned` elenca le
-        notti scritte o eliminate dall'utente, che l'importazione dall'orologio non tocca (D-040). Lo stato a blob e le sedute hanno
+        notti scritte o eliminate dall'utente, che l'importazione dall'orologio non tocca (D-040). Le pesate sono tutte
+        (servono a grafici e medie); `weight_deleted` elenca i giorni di quelle eliminate, dove la bilancia non
+        scrive (D-116). Lo stato a blob e le sedute hanno
         già le loro API (`/api/state`, `/api/v1/workout-sessions`)."""
         since = (today() - timedelta(days=days - 1)).isoformat()
         with connect(settings.db_path) as c, snapshot(c):
@@ -52,6 +54,9 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                     " ORDER BY date", (since,))],
                 "health_days": _rows(c, f"SELECT {HEALTH_COLS} FROM health_days WHERE date >= ? ORDER BY date",
                                      (since,)),
+                "weight_logs": weight_rows(c),
+                "weight_deleted": [r[0] for r in c.execute(
+                    "SELECT date FROM weight_logs WHERE deleted_at IS NOT NULL ORDER BY date")],
                 "exercise_notes": _rows(c, "SELECT exercise_id, note, updated_at FROM exercise_notes WHERE note <> ''"),
                 "grocery_spend": _rows(c, "SELECT week_start, amount, note FROM grocery_spend ORDER BY week_start DESC"),
             }

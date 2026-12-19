@@ -1,10 +1,11 @@
-"""API v1 per i dati "leggeri" della routine: sonno, note per esercizio, passi,
+"""API v1 per i dati "leggeri" della routine: pesate, sonno, note per esercizio, passi,
 battito a riposo, HRV e SpO2 letti dall'orologio; spesa reale settimanale in sola lettura (legacy).
 
 Sono tutti inserimenti facoltativi e modificabili; lo storico non viene mai sovrascritto in blocco.
 Il sonno è indicizzato sul giorno del RISVEGLIO (la notte tra lunedì e martedì è di martedì).
 Le notti importate dall'orologio (`source = health_connect`) non prendono mai il posto di una notte scritta o
-eliminata dall'utente (D-040).
+eliminata dall'utente (D-040). Le pesate (D-116) sono una per giorno; una pesata dalla bilancia entra solo in un giorno
+che non ne ha mai avuta una, nemmeno eliminata.
 """
 import sqlite3
 from datetime import date, timedelta
@@ -15,9 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from . import domain
 from .config import Settings
 from .db import connect, transaction
-from .schemas import ExerciseNotePut, HealthDayPut, IsoDate, SleepPut
+from .schemas import ExerciseNotePut, HealthDayPut, IsoDate, SleepPut, WeightPut
 from .security import check_origin
-from .workouts import STALE, edit_time, is_stale, today
+from .workouts import STALE, edit_time, is_stale, now_iso, today
 
 
 def _rows(c: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict]:
@@ -62,6 +63,59 @@ def user_owns_night(c: sqlite3.Connection, day: str) -> bool:
     return bool(row and (row[0] == "manual" or row[1]))
 
 
+WEIGHT_COLS = "date, weight, waist, note, source"
+
+
+def weight_rows(c: sqlite3.Connection) -> list[dict]:
+    """Tutte le pesate non eliminate, dalla più vecchia: lo storico serve intero a grafici e medie."""
+    return _rows(c, f"SELECT {WEIGHT_COLS} FROM weight_logs WHERE deleted_at IS NULL ORDER BY date")
+
+
+def save_weight(c: sqlite3.Connection, day: str, body: WeightPut, edited: str) -> dict:
+    """Scrive la pesata del giorno. Dalla bilancia solo in un giorno senza righe (stessa regola sul telefono:
+    `weight` in `applyWrite`, static/js/local.js)."""
+    saved = c.execute("SELECT updated_at FROM weight_logs WHERE date=?", (day,)).fetchone()
+    if body.source == "health_connect" and saved:
+        return KEPT
+    if is_stale(saved and saved[0], edited):
+        return STALE
+    c.execute(
+        "INSERT INTO weight_logs (date, weight, waist, note, source, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(date) DO UPDATE SET weight=excluded.weight, waist=excluded.waist, note=excluded.note,"
+        " source=excluded.source, updated_at=excluded.updated_at, deleted_at=NULL",
+        (day, body.weight, body.waist, body.note, body.source, edited),
+    )
+    return {"ok": True}
+
+
+def delete_weight(c: sqlite3.Connection, day: str, edited: str) -> dict:
+    if is_stale(_saved_at(c, "weight_logs", "date", day), edited):
+        return STALE
+    c.execute("UPDATE weight_logs SET deleted_at=?, updated_at=? WHERE date=?", (edited, edited, day))
+    return {"ok": True}
+
+
+def by_day(weights: list[dict]) -> dict[str, dict]:
+    """Pesate del blob per giorno, la prima di ogni giorno (come la migrazione 20)."""
+    days: dict[str, dict] = {}
+    for w in weights:
+        days.setdefault(w["date"], w)
+    return days
+
+
+def bridge_blob_weights(c: sqlite3.Connection, old: list[dict], new: list[dict]) -> None:
+    """App fino alla 1.38 (D-116): scrivono le pesate nello stato a blob. Ciò che cambiano lì rispetto al blob salvato
+    passa nella tabella; le app nuove non toccano più `weights` del blob, che per loro resta uguale."""
+    before, after = by_day(old), by_day(new)
+    fields = ("weight", "waist", "note", "source")
+    now = now_iso()
+    for day, w in after.items():
+        if day not in before or any(w.get(f) != before[day].get(f) for f in fields):
+            save_weight(c, day, WeightPut(**{f: w[f] for f in fields if w.get(f) is not None}), now)
+    for day in before.keys() - after.keys():
+        delete_weight(c, day, now)
+
+
 def build_router(settings: Settings, require_session: Callable) -> APIRouter:
     r = APIRouter(prefix="/api/v1", dependencies=[Depends(require_session)])
     writes = [Depends(check_origin)]
@@ -103,6 +157,22 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
                 return STALE
             c.execute("UPDATE sleep_logs SET deleted_at=?, updated_at=? WHERE date=?", (edited, edited, day))
         return {"ok": True}
+
+    # ---- pesate (D-116) ----------------------------------------------------------------------
+    @r.get("/weights")
+    def list_weights():
+        with connect(settings.db_path) as c:
+            return {"items": weight_rows(c)}
+
+    @r.put("/weights/{day}", dependencies=writes)
+    def put_weight(day: IsoDate, body: WeightPut, edited: str = Depends(edit_time)):
+        with connect(settings.db_path) as c, transaction(c):
+            return save_weight(c, day, body, edited)
+
+    @r.delete("/weights/{day}", dependencies=writes)
+    def remove_weight(day: IsoDate, edited: str = Depends(edit_time)):
+        with connect(settings.db_path) as c, transaction(c):
+            return delete_weight(c, day, edited)
 
     # ---- note per esercizio (restano tra una seduta e l'altra: sedile, presa, fastidi) ----------
     @r.get("/exercise-notes")

@@ -18,7 +18,24 @@ const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 const copy = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 // Domini facoltativi di un backup, come BACKUP_OPTIONAL_DOMAINS in app/schemas.py
-const OPTIONAL = ["meal_templates", "meal_logs", "reminders", "foods", "sleep_logs", "exercise_notes", "grocery_spend", "health_days"];
+const OPTIONAL = ["meal_templates", "meal_logs", "reminders", "foods", "sleep_logs", "exercise_notes", "grocery_spend", "health_days", "weight_logs"];
+
+/** Pesate di un backup: `weight_logs` dal v6, prima quelle di data.weights, la prima di ogni giorno (come
+ *  `BackupRestore.weights` in app/schemas.py). null = un v6 senza pesate. */
+export function backupWeights(body) {
+  if (body.weight_logs != null || body.format === "fitweek-backup-v6") return body.weight_logs ?? null;
+  const days = new Map();
+  for (const w of body.data?.weights || []) if (!days.has(w.date)) days.set(w.date, { date: w.date, weight: w.weight, waist: w.waist ?? null, note: w.note || "", source: w.source || "manual" });
+  return [...days.values()];
+}
+
+/** Dati salvati sul telefono prima della 1.39 (D-116): le pesate stanno solo nello stato. Si copiano nella tabella,
+ *  come la migrazione 20 del server; lo stato resta com'è. @returns true se ha copiato */
+export function adoptWeightTable(db) {
+  if (db.daily.weight_logs) return false;
+  db.daily = { ...db.daily, weight_logs: backupWeights({ data: db.state }), weight_deleted: [] };
+  return true;
+}
 
 /** Stato di un'installazione nuova: come initial_state() in app/seed.py. */
 export const initialState = (todayIso) => ({
@@ -137,22 +154,25 @@ function putSet(db, id, exercise_id, set_index, body, at) {
 function backup(db) {
   const d = db.daily;
   return {
-    format: "fitweek-backup-v5", version: db.version, data: copy(db.state), workout_sessions: live(db).map(outward),
+    format: "fitweek-backup-v6", version: db.version, data: copy(db.state), workout_sessions: live(db).map(outward),
     meal_templates: copy(d.meal_templates), meal_logs: copy(d.meal_logs), reminders: copy(d.reminders), foods: copy(d.foods),
     sleep_logs: copy(d.sleep_logs), exercise_notes: copy(d.exercise_notes), grocery_spend: copy(d.grocery_spend), health_days: copy(d.health_days),
+    weight_logs: copy(d.weight_logs),
   };
 }
 
 function restore(db, body, at) {
-  if (!/^fitweek-backup-v[2-5]$/.test(body?.format || "") || !body.data?.profile || !Array.isArray(body.workout_sessions)) {
+  if (!/^fitweek-backup-v[2-6]$/.test(body?.format || "") || !body.data?.profile || !Array.isArray(body.workout_sessions)) {
     throw new LocalError(422, "backup non valido");
   }
-  const present = OPTIONAL.filter((k) => body[k] != null);
+  const weights = backupWeights(body);
+  const present = OPTIONAL.filter((k) => (k === "weight_logs" ? weights : body[k]) != null);
   db.version += 1;
   db.state = copy(body.data);
   db.sessions = body.workout_sessions.map((s) => ({ ...copy(s), deleted_at: null, sets: copy(s.sets || []), heart: copy(s.heart || null) }));
   const daily = { ...db.daily };
-  for (const k of present) daily[k] = copy(body[k]);
+  for (const k of present) daily[k] = copy(k === "weight_logs" ? weights : body[k]);
+  if (present.includes("weight_logs")) daily.weight_deleted = [];
   if (present.includes("reminders")) daily.reminder_acks = [];
   if (present.includes("sleep_logs")) daily.sleep_owned = daily.sleep_logs.filter((n) => n.source !== "health_connect").map((n) => n.date);
   db.daily = normalizeDb(daily);

@@ -30,7 +30,7 @@ PROTOCOL = 1  # forma di info/import; cambia solo se un telefono più vecchio no
 
 # Tabelle con dati dell'utente oltre a stato e sedute (i dati alimentari legacy sono dati dell'utente: D-049).
 USER_TABLES = {
-    "sleep_logs": "deleted_at IS NULL", "exercise_notes": "1", "health_days": "1", "reminders": "1",
+    "sleep_logs": "deleted_at IS NULL", "weight_logs": "deleted_at IS NULL", "exercise_notes": "1", "health_days": "1", "reminders": "1",
     "meal_logs": "deleted_at IS NULL", "meal_templates": "deleted_at IS NULL", "foods": "deleted_at IS NULL", "grocery_spend": "1",
 }
 
@@ -69,8 +69,6 @@ def user_data(c: sqlite3.Connection) -> list[str]:
     state = json.loads(c.execute("SELECT json FROM app_state WHERE id=1").fetchone()[0])
     if any(state.get("routines", {}).values()) or state.get("programs") or state.get("exerciseArchive"):
         found.append("programmi")
-    if state.get("weights"):
-        found.append("pesate")
     if (state.get("profile") or {}).get("name"):
         found.append("profilo")
     for table, where in USER_TABLES.items():
@@ -94,8 +92,8 @@ def merge_phone(c: sqlite3.Connection, body: ImportBody, write_backup: Callable,
     - seduta assente → entra; uguale (stessa revisione e orario) → nulla; diversa → restano tutte e due, quella del
       telefono come copia con `source = "conflict"`, e il conflitto torna nella risposta;
     - stato del server: resta com'è (programma in uso, profilo, scelte); i programmi del telefono si aggiungono tra i
-      salvati se non ci sono già; le pesate con id nuovo si aggiungono;
-    - note, notti, dati dell'orologio, promemoria: entrano solo quelli che il server non ha.
+      salvati se non ci sono già;
+    - pesate, note, notti, dati dell'orologio, promemoria: entrano solo quelli che il server non ha.
     I dati alimentari legacy del server non si toccano e quelli del telefono non entrano (D-049)."""
     b = body.backup
     added, conflicts = 0, []
@@ -117,8 +115,6 @@ def merge_phone(c: sqlite3.Connection, body: ImportBody, write_backup: Callable,
     programs = [p.model_dump(mode="json", exclude_none=True) for p in body.extra_programs if p.id not in known]
     room = MAX_PROGRAMS - len(state.get("programs", []))
     state["programs"] = [*state.get("programs", []), *programs[:room]]
-    weights = {w["id"] for w in state.get("weights", [])}
-    state["weights"] = [*state.get("weights", []), *[w.model_dump(mode="json") for w in b.data.weights if w.id not in weights]]
     c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (version + 1, json.dumps(state, ensure_ascii=False)))
 
     def absent(rows, table, key, attr):
@@ -129,6 +125,7 @@ def merge_phone(c: sqlite3.Connection, body: ImportBody, write_backup: Callable,
         "sleep_logs": absent(b.sleep_logs, "sleep_logs", "date", "date"),
         "exercise_notes": absent(b.exercise_notes, "exercise_notes", "exercise_id", "exercise_id"),
         "health_days": absent(b.health_days, "health_days", "date", "date"),
+        "weight_logs": absent(b.weights(), "weight_logs", "date", "date") or [],
         "reminders": absent(b.reminders, "reminders", "id", "id"),
     })
     write_backup(c, rest, replace=False)

@@ -1,6 +1,7 @@
 // Progressi: peso e girovita (registrati), medie settimanali (calcolate), storico e carichi.
 import { request } from "../api.js";
-import { app, persistState, recordWeight, refreshDaily, refreshWorkouts } from "../store.js";
+import { app, persistState, refreshDaily, refreshWorkouts } from "../store.js";
+import { removeWeight, saveWeight } from "../weights.js";
 import { lineChart } from "../chart.js";
 import { heartChart, sessionPeaks, setHeartList } from "../workout/heart.js";
 import { DAYSHORT, PROGRAM_WEEKS, dayLabel, scheduleOf, sessionLabel, tracks } from "../constants.js";
@@ -18,12 +19,11 @@ import { fmtW, inputW, massUnit, toUnit, typedKg } from "../units.js";
 
 const ui = { exercise: null, tab: "training", month: null };
 
-const readings = () =>
-  [...app.state.weights].filter((a) => num(a.weight) > 0).sort((a, b) => a.date.localeCompare(b.date));
+const readings = () => app.weights.filter((a) => num(a.weight) > 0); // già dalla più vecchia
 
 function weeklyAverages() {
   const groups = new Map();
-  for (const w of app.state.weights) {
+  for (const w of app.weights) {
     const k = mondayOf(w.date);
     groups.set(k, [...(groups.get(k) || []), num(w.weight)]);
   }
@@ -197,12 +197,12 @@ function consistencyPanel() {
 
 function weightTab() {
   const arr = readings();
-  const weigh = [...app.state.weights].sort((a, b) => b.date.localeCompare(a.date));
+  const weigh = [...app.weights].reverse();
   const weekly = weeklyAverages();
   const add = `<button type="button" class="btn primary full add-btn" data-add-weight>${icon("plus", "sm")}Registra pesata</button>`;
   const list = weigh.length
     ? `<ul class="records">${weigh.slice(0, 7).map((a) => listRow(
-        `data-edit-weight="${esc(a.id)}" aria-label="Modifica la pesata del ${esc(fmtDate(a.date))}"`,
+        `data-edit-weight="${esc(a.date)}" aria-label="Modifica la pesata del ${esc(fmtDate(a.date))}"`,
         esc(fmtDate(a.date)),
         [a.waist ? `vita ${esc(fmtNum(a.waist))} cm` : "", a.source === "health_connect" ? "dalla bilancia" : "", esc(a.note || "")].filter(Boolean).join(" · "),
         `${fmtW(a.weight)}<small> ${massUnit()}</small>`)).join("")}</ul>${weigh.length > 7 ? `<p class="subtle">Ultime 7 di ${weigh.length}.</p>` : ""}`
@@ -456,7 +456,7 @@ function weightForm(w = null) {
       let message = "Pesata aggiornata";
       if (t.dataset.m === "delete") {
         if (!confirm("Eliminare questa pesata?")) return false;
-        app.state.weights = app.state.weights.filter((x) => x.id !== w.id);
+        removeWeight(w.date);
         message = "Pesata eliminata";
       } else if (t.dataset.m === "save") {
         const kg = typedKg(parse(document.getElementById("ew-kg").value), w?.weight ?? null);
@@ -465,11 +465,10 @@ function weightForm(w = null) {
           date: document.getElementById("ew-date").value, weight: kg,
           waist: parse(document.getElementById("ew-waist").value), note: document.getElementById("ew-note").value,
         };
-        if (w) Object.assign(w, values);
-        else message = recordWeight(values) ? "Pesata di quel giorno aggiornata" : "Pesata registrata";
+        const had = saveWeight(values, w);
+        if (!w) message = had ? "Pesata di quel giorno aggiornata" : "Pesata registrata";
       } else return false;
-      if (await persistState()) toast(message);
-      refreshDaily().then(() => app.render()).catch(() => {});
+      toast(message);
       app.render();
       return true;
     },
@@ -549,7 +548,7 @@ export async function onClick(t) {
   if (t.matches("[data-add-measure]")) return measureForm(), false;
   if (t.dataset.editMeasure) return measureForm((app.state.measurements || []).find((x) => x.id === t.dataset.editMeasure)), false;
   if (t.dataset.editWeight) {
-    const w = app.state.weights.find((x) => x.id === t.dataset.editWeight);
+    const w = app.weights.find((x) => x.date === t.dataset.editWeight);
     if (w) weightForm(w);
     return false;
   }

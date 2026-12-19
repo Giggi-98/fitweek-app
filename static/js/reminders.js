@@ -5,12 +5,13 @@
 import { fmtW, inputW, massUnit, typedKg } from "./units.js";
 import { request } from "./api.js";
 import { activeReminder } from "./constants.js";
-import { app, persistState, recordWeight } from "./store.js";
+import { app } from "./store.js";
 import { closeModal, dayOptions, modalOpen, openModal, toast } from "./ui.js";
 import { $, TIME24, esc, fmtDuration, isoDate, normalizeTime, num } from "./util.js";
 import { icon } from "./icons.js";
 import { haptic } from "./motion.js";
 import { commit, enqueue } from "./workout/queue.js";
+import { saveWeight, weightOn } from "./weights.js";
 
 const SNOOZE_MIN = 15;
 const shownThisSession = new Set(); // non riproporre lo stesso popup finché l'app resta aperta
@@ -46,8 +47,8 @@ async function handleCommon(t, reminderId) {
 
 // ---- pesata ------------------------------------------------------------------------------
 export function openWeighIn({ reminderId = null } = {}) {
-  const last = [...app.state.weights].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const today = app.state.weights.find((w) => w.date === todayIso()); // già pesato oggi: si corregge quella
+  const last = app.weights.at(-1);
+  const today = weightOn(todayIso()); // già pesato oggi: si corregge quella
   openModal(
     `<h2 id="modal-title">Pesata</h2>
     <p class="subtle">${today ? "Pesata di oggi già registrata: salvando la correggi." : `Stesse condizioni ogni volta: al mattino, a digiuno, dopo il bagno.${last ? ` Ultima: ${esc(fmtW(last.weight))} ${massUnit()}.` : ""}`}</p>
@@ -60,9 +61,7 @@ export function openWeighIn({ reminderId = null } = {}) {
       if (t.dataset.m !== "save") return false;
       const w = typedKg(num($("#m-weight").value.replace(",", ".")), today?.weight ?? null); // kg anche se scritto in lb (D-094)
       if (w < 20 || w > 500) return toast("Inserisci un peso valido"), false;
-      const updated = recordWeight({ date: todayIso(), weight: w });
-      if (await persistState()) toast(updated ? "Pesata di oggi aggiornata" : "Peso registrato");
-      commit();
+      toast(saveWeight({ date: todayIso(), weight: w }) ? "Pesata di oggi aggiornata" : "Peso registrato");
       return true;
     },
   );

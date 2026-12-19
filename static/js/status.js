@@ -15,7 +15,7 @@ import { acceptServer } from "./pairing.js";
 
 const DOMAIN = {
   "workout-sessions": "allenamento", "workout-heart": "battito delle sedute", "meal-logs": "pasti", "meal-templates": "pasti abituali",
-  foods: "catalogo dei piatti", reminders: "promemoria", sleep: "sonno", "health-days": "dati dell'orologio",
+  foods: "catalogo dei piatti", reminders: "promemoria", weights: "pesate", sleep: "sonno", "health-days": "dati dell'orologio",
   "exercise-notes": "note degli esercizi", "grocery-spend": "spese",
 };
 

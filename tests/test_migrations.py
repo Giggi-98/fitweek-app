@@ -241,3 +241,25 @@ def test_migration_15_adds_the_session_plan_and_keeps_old_sessions(tmp_path):
     assert c.execute("SELECT id, routine, week, status, plan FROM workout_sessions").fetchall() == [("s1", "A", 3, "done", None)]
     c.close()
     assert len(list((tmp_path / "backups").glob("pre-migration-015-*.sqlite"))) == 1
+
+
+def test_migration_20_copies_the_weights_and_leaves_the_blob_as_it_was(tmp_path):
+    """D-116: le pesate del blob passano in `weight_logs`, una per giorno (la prima, se due nello stesso giorno);
+    il blob non cambia, con un backup prima della migrazione."""
+    db = tmp_path / "w.sqlite"
+    weights = [{"id": "w1", "date": "2026-11-02", "weight": 81.2, "waist": 90, "note": "a digiuno", "source": "manual"},
+               {"id": "w2", "date": "2026-11-03", "weight": 80.9, "waist": None, "note": "", "source": "health_connect"},
+               {"id": "w3", "date": "2026-11-03", "weight": 70, "waist": None, "note": "doppione", "source": "manual"},
+               {"id": "w4", "date": "2026-11-04", "weight": 80.5, "waist": None, "note": ""}]  # source assente: 1.13
+    legacy_db(db, lambda s: s.update(weights=weights))
+    run_migrations(db, tmp_path / "backups")
+    before = db_state(db)
+    c = sqlite3.connect(db)
+    rows = c.execute("SELECT date, weight, waist, note, source, deleted_at FROM weight_logs ORDER BY date").fetchall()
+    assert rows == [("2026-11-02", 81.2, 90, "a digiuno", "manual", None),
+                    ("2026-11-03", 80.9, None, "", "health_connect", None),
+                    ("2026-11-04", 80.5, None, "", "manual", None)]
+    assert before[1]["weights"] == weights, "il blob resta com'era"
+    c.close()
+    assert run_migrations(db, tmp_path / "backups") == len(MIGRATIONS) and db_state(db) == before
+    assert list((tmp_path / "backups").glob("pre-migration-*.sqlite"))

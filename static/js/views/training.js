@@ -73,7 +73,7 @@ function todayList() {
   });
   const has = (kind) => items.some((i) => i.kind === kind);
   if (tracks(app.state.features, "weight") && !has("weigh_in")) {
-    const w = app.state.weights.find((x) => x.date === app.today.date);
+    const w = app.weights.find((x) => x.date === app.today.date);
     rows.push(row("data-weigh", "", "Peso", w ? `${fmtW(w.weight)} ${massUnit()}` : "Non ancora registrato oggi", !w));
   }
   if (tracks(app.state.features, "sleep")) { // un promemoria "a letto" non registra la notte: la riga resta

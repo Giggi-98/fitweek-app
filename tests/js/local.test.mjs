@@ -63,8 +63,10 @@ test("riepilogo locale: pasti, proteine, sedute e serie previste della settimana
     meal("m3", MON, "other"), meal("m4", "2026-11-10", "lunch", { kcal: 434, protein_g: 0 }));
   db = put(db, `/api/v1/sleep/${MON}`, { bed_time: "23:30", wake_time: "07:00" });
   db = put(db, "/api/v1/sleep/2026-11-10", { bed_time: "00:30", wake_time: "07:30" });
+  db = put(db, `/api/v1/weights/${MON}`, { weight: 90 });
+  db = put(db, "/api/v1/weights/2026-11-10", { weight: 89.5 });
   const sessions = [{ date: MON, status: "done", routine: "A", sets: [{ completed: 1 }, { completed: 1 }, { completed: 0 }] }, { date: "2026-11-11", status: "in_progress", routine: "B", sets: [] }];
-  const w = readLocal("/api/v1/weekly-summary", db, ctx({ sessions, state: { ...ctx().state, weights: [{ date: MON, weight: 90 }, { date: "2026-11-10", weight: 89.5 }] } }));
+  const w = readLocal("/api/v1/weekly-summary", db, ctx({ sessions }));
   assert.equal(w.week_start, MON);
   assert.equal(w.program_week, 2);
   const mon = w.days[0];
@@ -137,4 +139,21 @@ test("una giornata registrata più volte lo stesso giorno conta una volta, con l
   const setsDone = (x) => x.sets.filter((y) => y.completed).length;
   const out = onePerDay([s("r1", "2026-12-09", "B", 24), s("r2", "2026-12-09", "B", 0), s("r3", "2026-12-09", "B", 25), s("r4", "2026-12-09", "A", 3), s("r5", "2026-12-07", "B", 1)], setsDone);
   assert.deepEqual(out.map((x) => x.id).sort(), ["r3", "r4", "r5"]);
+});
+
+test("pesate sul telefono (D-116): una per giorno, la bilancia non scrive dove l'utente ha pesato o eliminato", () => {
+  let db = put(base(), `/api/v1/weights/${MON}`, { weight: 90, waist: 95 });
+  db = put(db, `/api/v1/weights/${MON}`, { weight: 89.6 }); // correzione: sostituisce tutta la riga, come il server
+  db = put(db, "/api/v1/weights/2026-11-10", { weight: 89 });
+  db = del(db, "/api/v1/weights/2026-11-10");
+  const scale = { weight: 70, source: "health_connect" };
+  db = put(db, `/api/v1/weights/${MON}`, scale);
+  db = put(db, "/api/v1/weights/2026-11-10", scale);
+  db = put(db, "/api/v1/weights/2026-11-11", scale);
+  assert.deepEqual(readLocal("/api/v1/weights", db, ctx()).items, [
+    { date: MON, weight: 89.6, waist: null, note: "", source: "manual" },
+    { date: "2026-11-11", weight: 70, waist: null, note: "", source: "health_connect" },
+  ]);
+  db = put(db, "/api/v1/weights/2026-11-10", { weight: 88 }); // l'utente può riscrivere un giorno eliminato
+  assert.deepEqual([db.weight_deleted, readLocal("/api/v1/weights", db, ctx()).items.length], [[], 3]);
 });

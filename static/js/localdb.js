@@ -1,7 +1,7 @@
 // Uso senza server (D-100): `request()` in api.js passa di qui invece che dalla rete. Una richiesta alla volta,
 // come una transazione del server: si applica (localserver.js), si salva (archive.js) e solo dopo si risponde.
 import { saveLocal, loadLocal } from "./archive.js";
-import { emptyDb, handle } from "./localserver.js";
+import { adoptWeightTable, emptyDb, handle } from "./localserver.js";
 import { normalizeDb } from "./local.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -12,7 +12,11 @@ let chain = Promise.resolve();
 async function opened() {
   if (db) return db;
   const saved = await loadLocal();
-  if (saved) return (db = { ...saved, daily: normalizeDb(saved.daily) });
+  if (saved) {
+    const local = { ...saved, daily: saved.daily || {} };
+    if (adoptWeightTable(local)) await saveLocal(local, { daily: true }); // dati di prima della 1.39 (D-116)
+    return (db = { ...local, daily: normalizeDb(local.daily) });
+  }
   const fresh = emptyDb(isoOf(new Date()));
   await saveLocal(fresh, { state: true, daily: true });
   return (db = fresh);

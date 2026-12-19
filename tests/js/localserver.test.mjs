@@ -91,7 +91,7 @@ test("senza server: il backup si ripristina uguale, e un file non valido non cam
   ok(call(db, "PUT", "/api/v1/workout-sessions/s1/sets/a1/1", { kg: 60, reps: 10 }));
   ok(call(db, "PUT", "/api/v1/reminders/r1", { weekday: 3, time: "18:00", kind: "custom", slot: null, title: "Borsa", action: "none", enabled: true }));
   const file = ok(call(db, "GET", "/api/backup"));
-  assert.equal(file.format, "fitweek-backup-v5");
+  assert.equal(file.format, "fitweek-backup-v6");
   const other = emptyDb("2026-12-01");
   assert.equal(call(other, "POST", "/api/v1/restore", { format: "nope" }).status, 422);
   assert.equal(other.version, 1);
@@ -151,4 +151,26 @@ test("senza server: due sedute aperte restano tutte e due, come in /today del se
   const today = ok(call(db, "GET", "/api/v1/today"));
   assert.equal(today.active_session.id, "s-pc");
   assert.deepEqual(today.other_open.map((x) => [x.id, x.sets, x.status, x.layout]), [["s-phone", [], "in_progress", { v: {}, at: {} }]]);
+});
+
+test("senza server (D-116): le pesate di prima della 1.39 passano nella tabella, il backup v5 le porta dallo stato", async () => {
+  const { adoptWeightTable, backupWeights } = await import("../../static/js/localserver.js");
+  const old = emptyDb("2026-12-01");
+  old.state.weights = [{ id: "w1", date: "2026-12-01", weight: 80, waist: null, note: "" }, { id: "w2", date: "2026-12-01", weight: 70, waist: null, note: "" }];
+  delete old.daily.weight_logs;
+  assert.equal(adoptWeightTable(old), true);
+  assert.equal(adoptWeightTable(old), false, "una volta sola");
+  assert.deepEqual(ok(call(old, "GET", "/api/v1/weights")).items, [{ date: "2026-12-01", weight: 80, waist: null, note: "", source: "manual" }]);
+  assert.equal(old.state.weights.length, 2, "lo stato resta com'era");
+
+  const v5 = { format: "fitweek-backup-v5", data: old.state, workout_sessions: [] };
+  assert.equal(backupWeights(v5).length, 1);
+  assert.equal(backupWeights({ ...v5, format: "fitweek-backup-v6" }), null);
+  const other = emptyDb("2026-12-01");
+  ok(call(other, "PUT", "/api/v1/weights/2026-12-05", { weight: 99 }));
+  const out = ok(call(other, "POST", "/api/v1/restore", v5));
+  assert.ok(out.replaced.includes("weight_logs"));
+  assert.deepEqual(ok(call(other, "GET", "/api/v1/weights")).items.map((w) => w.weight), [80]);
+  assert.deepEqual(ok(call(other, "GET", "/api/backup")).weight_logs.map((w) => w.date), ["2026-12-01"]);
+  assert.equal(call(other, "PUT", "/api/v1/weights/2026-12-06", { weight: 0 }).status, 422);
 });

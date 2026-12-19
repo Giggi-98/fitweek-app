@@ -87,8 +87,8 @@ const check = (name, ok, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name
     const saved = await page.evaluate(() => window.__saved);
     const file = JSON.parse(saved.text);
     await page.screenshot({ path: `${SHOTS}/nosrv-data.png`, fullPage: true });
-    check('Backup senza server: file v5 salvato con la finestra di Android, con la seduta e il programma',
-      /^fitweek-backup-\d{8}\.json$/.test(saved.name) && file.format === 'fitweek-backup-v5' && file.workout_sessions.length === 1 && file.data.routines.A[0].id === 'n-squat', saved.name);
+    check('Backup senza server: file v6 salvato con la finestra di Android, con la seduta e il programma',
+      /^fitweek-backup-\d{8}\.json$/.test(saved.name) && file.format === 'fitweek-backup-v6' && file.workout_sessions.length === 1 && file.data.routines.A[0].id === 'n-squat', saved.name);
     check('Senza server: niente uscita né elenco dei dispositivi', sessionsPanel === 0);
 
     // ripristino sul telefono (D-107): un file con una serie impossibile non cambia nulla; quello buono sostituisce e

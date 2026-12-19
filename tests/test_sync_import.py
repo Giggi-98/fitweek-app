@@ -64,6 +64,17 @@ def test_a_server_with_user_data_refuses_the_import(auth_client):
     assert [s["id"] for s in auth_client.get("/api/v1/workout-sessions").json()["items"]] == [SID]
 
 
+def test_merge_takes_the_weights_of_a_v6_phone_backup(auth_client):
+    _server_with_data(auth_client)
+    backup = phone_backup() | {"format": "fitweek-backup-v6", "weight_logs": [
+        {"date": "2026-12-02", "weight": 78.5, "waist": None, "note": "", "source": "manual"},
+        {"date": "2026-11-30", "weight": 99, "waist": None, "note": "", "source": "manual"}]}
+    r = auth_client.post("/api/v1/sync/import", json={"import_id": "m-6", "merge": True, "backup": backup})
+    assert r.status_code == 200, r.text
+    weights = {(w["date"], w["weight"]) for w in auth_client.get("/api/v1/weights").json()["items"]}
+    assert weights == {("2026-11-30", 80), ("2026-12-02", 78.5)}
+
+
 def test_a_program_or_a_measure_makes_the_server_not_empty(auth_client):
     state = auth_client.get("/api/state").json()
     data = {**state["data"], "weights": [{"id": "w1", "date": "2026-12-01", "weight": 80, "waist": None, "note": ""}]}
@@ -136,9 +147,7 @@ def test_a_session_deleted_on_the_phone_during_the_transfer_is_deleted_on_the_se
 
 def _server_with_data(auth_client):
     new_session(auth_client)  # la seduta SID del server
-    state = auth_client.get("/api/state").json()
-    data = {**state["data"], "weights": [{"id": "w-srv", "date": "2026-11-30", "weight": 80, "waist": None, "note": ""}]}
-    auth_client.put("/api/state", json={"version": state["version"], "data": data})
+    auth_client.put("/api/v1/weights/2026-11-30", json={"weight": 80})
     return auth_client.get("/api/state").json()["data"]
 
 
@@ -159,7 +168,8 @@ def test_merge_adds_what_the_server_lacks_and_keeps_the_server_state(auth_client
     after = auth_client.get("/api/state").json()["data"]
     assert after["routines"] == before["routines"], "il programma in uso sul server resta"
     assert [p["id"] for p in after["programs"]] == ["p-phone"], "quello del telefono si aggiunge tra i salvati"
-    assert {(w["id"], w["weight"]) for w in after["weights"]} == {("w-srv", 80), ("w-ph", 79)}, "stessa pesata: vale quella del server"
+    weights = {(w["date"], w["weight"]) for w in auth_client.get("/api/v1/weights").json()["items"]}
+    assert weights == {("2026-11-30", 80), ("2026-12-01", 79)}, "stesso giorno: vale la pesata del server"
     assert auth_client.get("/api/v1/exercise-notes").json()["items"][0]["note"] == "sedile 4"
 
 

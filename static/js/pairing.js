@@ -17,7 +17,7 @@ export function categoriesOf(backup) {
     ["Sedute", backup.workout_sessions.length],
     ["Serie", backup.workout_sessions.reduce((n, s) => n + s.sets.length, 0)],
     ["Programmi", (Object.values(state.routines || {}).some((l) => l.length) ? 1 : 0) + (state.programs || []).length],
-    ["Pesate", (state.weights || []).length],
+    ["Pesate", (backup.weight_logs || state.weights || []).length], // fino al v5 nello stato (D-116)
     ["Notti", (backup.sleep_logs || []).length],
     ["Note sugli esercizi", (backup.exercise_notes || []).length],
     ["Promemoria", (backup.reminders || []).length],

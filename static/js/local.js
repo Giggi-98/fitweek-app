@@ -7,8 +7,9 @@ import { scheduleOf, weekSets, weeksOf } from "./constants.js";
 import { addDays, mondayOf, onePerDay } from "./stats.js";
 import { programClock, programWeek } from "./sync.js";
 
-// `sleep_owned`: giorni delle notti scritte o eliminate dall'utente, che un'importazione dall'orologio non tocca.
-const TABLES = ["meal_logs", "meal_templates", "foods", "reminders", "reminder_acks", "sleep_logs", "sleep_owned", "exercise_notes", "grocery_spend", "health_days"];
+// `sleep_owned`: giorni delle notti scritte o eliminate dall'utente, che un'importazione dall'orologio non tocca;
+// `weight_deleted`: giorni delle pesate eliminate, dove la bilancia non scrive (D-116).
+const TABLES = ["meal_logs", "meal_templates", "foods", "reminders", "reminder_acks", "sleep_logs", "sleep_owned", "exercise_notes", "grocery_spend", "health_days", "weight_logs", "weight_deleted"];
 const STAGES = ["deep_min", "light_min", "rem_min", "awake_min"];
 const pad = (n) => String(n).padStart(2, "0");
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -60,7 +61,7 @@ function agenda(db, ctx, day) {
   const acks = new Map(db.reminder_acks.filter((a) => a.date === day).map((a) => [a.reminder_id, a]));
   const meals = new Map();
   for (const m of db.meal_logs.filter((x) => x.date === day).sort(by("logged_at"))) if (!meals.has(m.slot)) meals.set(m.slot, m);
-  const weighed = ctx.state.weights.some((w) => w.date === day);
+  const weighed = db.weight_logs.some((w) => w.date === day);
   const trained = ctx.sessions.some((s) => s.date === day && (s.status === "done" || s.status === "in_progress"));
   return db.reminders
     .filter((r) => r.weekday === weekdayOf(day) && r.enabled)
@@ -111,7 +112,7 @@ function weeklySummary(db, ctx, weekStart) {
       sleep: nights.find((n) => n.date === iso) ?? null,
     };
   });
-  const weights = ctx.state.weights.filter((w) => inWeek(w.date || "")).map((w) => w.weight);
+  const weights = db.weight_logs.filter((w) => inWeek(w.date)).map((w) => w.weight);
   const logged = outDays.filter((x) => x.kcal_estimate != null);
   const scheduled = Object.values(scheduleOf(ctx.state)).filter((r) => r in planned);
   const avg = (key) => (logged.length ? round(logged.reduce((s, x) => s + x[key], 0) / logged.length) : null);
@@ -153,6 +154,8 @@ export function readLocal(path, db, ctx) {
       return { items: [...db.reminders].sort(by((a, b) => a.weekday - b.weekday, "time", "id")) };
     case "/api/v1/exercise-notes":
       return { items: db.exercise_notes.filter((n) => n.note) };
+    case "/api/v1/weights":
+      return { items: [...db.weight_logs].sort(by("date")).map(({ date, weight, waist, note, source }) => ({ date, weight, waist, note, source })) };
     case "/api/v1/sleep": {
       const last = q("to") || today;
       const items = sleepRows(db, q("from") || addDays(last, -59), last);
@@ -207,6 +210,13 @@ export function applyWrite(db, { method, path, body = {}, at }) {
       const owned = imported ? db.sleep_owned : [...new Set([...db.sleep_owned, id])].sort();
       return { ...db, sleep_owned: owned, sleep_logs: del ? without(db.sleep_logs, "date", id)
         : upsert(db.sleep_logs, "date", { source: "manual", note: "", ...Object.fromEntries(STAGES.map((k) => [k, null])), ...body, date: id }) };
+    }
+    case "weights": {
+      const deleted = db.weight_deleted.filter((d) => d !== id);
+      if (del) return { ...db, weight_logs: without(db.weight_logs, "date", id), weight_deleted: [...deleted, id].sort() };
+      // come save_weight in app/tracking.py: la bilancia scrive solo in un giorno mai pesato, nemmeno eliminato
+      if (body.source === "health_connect" && (db.weight_deleted.includes(id) || db.weight_logs.some((w) => w.date === id))) return db;
+      return { ...db, weight_deleted: deleted, weight_logs: [...without(db.weight_logs, "date", id), { waist: null, note: "", source: "manual", ...body, date: id }] };
     }
     case "health-days":
       return del ? db : { ...db, health_days: upsert(db.health_days, "date", { steps: null, resting_hr: null, hrv_ms: null, spo2: null, ...body, date: id }) };

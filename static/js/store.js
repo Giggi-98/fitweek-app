@@ -19,13 +19,14 @@ const STATE_PENDING = "fitweek.statePending.v1"; // modifiche allo stato non anc
 const STATE_REJECTED = "fitweek.stateRejected.v1"; // modifiche rifiutate dal server (422), tenute da parte
 
 export const app = {
-  state: null, // blob v1: profile, routines, weights… (meals, groceries, inventory: dati legacy, D-049)
+  state: null, // blob v1: profile, routines… (meals, groceries, inventory: dati legacy, D-049; weights congelato, D-116)
   version: 0,
   today: null, // /api/v1/today
   sessions: [], // sedute recenti (API v1), più recenti prima
   agenda: [], // promemoria di oggi con stato (/api/v1/agenda)
   weekly: null, // /api/v1/weekly-summary
   sleep: { items: [], summary: null }, // ultime 60 notti (/api/v1/sleep)
+  weights: [], // tutte le pesate, dalla più vecchia (/api/v1/weights, D-116)
   health: [], // passi e battito a riposo degli ultimi 60 giorni, dall'orologio (/api/v1/health-days)
   exNotes: {}, // note per esercizio: id → testo
   view: "training",
@@ -164,18 +165,20 @@ export async function refreshExtras() {
   app.exNotes = Object.fromEntries(notes.items.map((n) => [n.exercise_id, n.note]));
 }
 
-/** Agenda di oggi, riepilogo settimanale, sonno e dati dell'orologio. */
+/** Agenda di oggi, riepilogo settimanale, pesate, sonno e dati dell'orologio. */
 export async function refreshDaily() {
   if (standalone) await pullMirror().catch(() => {}); // senza una copia valgono le vecchie risposte in memoria
-  const [agenda, weekly, sleep, health, reminders] = await Promise.all([
+  const [agenda, weekly, weights, sleep, health, reminders] = await Promise.all([
     request("/api/v1/agenda"),
     request("/api/v1/weekly-summary"),
+    request("/api/v1/weights"),
     request("/api/v1/sleep"),
     request("/api/v1/health-days"),
     standalone ? request("/api/v1/reminders") : null, // nell'app serve per ricostruire l'agenda senza rete
   ]);
   app.agenda = agenda.items.filter((r) => activeReminder(r, app.state.features));
   app.weekly = weekly;
+  app.weights = weights.items;
   app.sleep = sleep;
   app.health = health.items;
   if (net.offlineSince != null) adoptOfflineDay(agenda, reminders);
@@ -218,18 +221,6 @@ export async function refreshState() {
 async function reloadState() {
   adoptState(await request("/api/state"));
   app.render();
-}
-
-/** Una pesata per giorno: una seconda misura nello stesso giorno corregge la prima invece di affiancarla.
- *  @returns true se ha aggiornato una pesata già presente */
-export function recordWeight({ date, weight, waist = null, note = "" }) {
-  const existing = app.state.weights.find((w) => w.date === date);
-  if (!existing) {
-    app.state.weights.push({ id: uid(), date, weight, waist, note });
-    return false;
-  }
-  Object.assign(existing, { weight, waist: waist ?? existing.waist, note: note || existing.note });
-  return true;
 }
 
 // ---- salvataggio dello stato (blob) -----------------------------------------------------------

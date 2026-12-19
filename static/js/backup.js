@@ -3,9 +3,9 @@
 // (stesso elenco e stesso ordine di BACKUP_OPTIONAL_DOMAINS in app/schemas.py). I backup più vecchi non li
 // hanno tutti: quei dati restano come sono ora, e l'utente lo deve leggere PRIMA di confermare.
 const ALWAYS = ["state", "workouts"];
-const OPTIONAL = ["meal_templates", "meal_logs", "reminders", "foods", "sleep_logs", "exercise_notes", "grocery_spend", "health_days"];
+const OPTIONAL = ["meal_templates", "meal_logs", "reminders", "foods", "sleep_logs", "exercise_notes", "grocery_spend", "health_days", "weight_logs"];
 export const DOMAIN_LABELS = {
-  state: "profilo, scheda, piano pasti, lista della spesa, dispensa e pesate",
+  state: "profilo, scheda, piano pasti, lista della spesa e dispensa",
   workouts: "sedute e serie di allenamento",
   meal_templates: "pasti abituali",
   meal_logs: "diario dei pasti",
@@ -15,13 +15,16 @@ export const DOMAIN_LABELS = {
   exercise_notes: "note degli esercizi",
   grocery_spend: "spese settimanali",
   health_days: "passi, battito a riposo, HRV e SpO2 dall'orologio",
+  weight_logs: "pesate",
 };
 
-export const isBackup = (obj) => /^fitweek-backup-v[1-5]$/.test(obj?.format || "");
+export const isBackup = (obj) => /^fitweek-backup-v[1-6]$/.test(obj?.format || "");
+// fino al v5 le pesate stanno nello stato (data.weights) e il ripristino le sostituisce comunque (D-116)
+const hasDomain = (obj, d) => obj?.[d] != null || (d === "weight_logs" && obj?.format !== "fitweek-backup-v6");
 
 /** @returns {{replaced: string[], kept: string[]}} chiavi dei domini, come nella risposta di /api/v1/restore */
 export function restorePlan(obj) {
-  const present = OPTIONAL.filter((d) => obj?.[d] != null);
+  const present = OPTIONAL.filter((d) => hasDomain(obj, d));
   return { replaced: [...ALWAYS, ...present], kept: OPTIONAL.filter((d) => !present.includes(d)) };
 }
 

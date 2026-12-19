@@ -60,6 +60,10 @@ function layout(body) {
   return wrong ? `Voce della seduta non valida: ${wrong[0]}` : null;
 }
 
+const WEIGHT = { // come WeightPut in app/schemas.py
+  weight: (v) => isNum(v, 1e-9, 500), waist: opt((v) => isNum(v, 0, 300)), note: text(500), source: (v) => ["manual", "health_connect"].includes(v),
+};
+
 /** @returns null se la scrittura è valida (o non è tra quelle controllate qui), altrimenti il motivo del rifiuto. */
 export function invalidWrite(method, path, body) {
   const p = new URL(path, "http://local").pathname;
@@ -71,6 +75,8 @@ export function invalidWrite(method, path, body) {
   }
   if (/^\/api\/v1\/workout-sessions\/[^/]+\/layout$/.test(p) && method === "PUT") return layout(body);
   if (/^\/api\/v1\/workout-sessions\/[^/]+$/.test(p) && method === "PATCH") return fields(body, PATCH);
+  const weight = /^\/api\/v1\/weights\/([^/]+)$/.exec(p);
+  if (weight) return !isDate(weight[1]) ? "Giorno non valido" : method === "PUT" ? fields(body, WEIGHT, ["weight"]) : null;
   if (p === "/api/v1/workout-sessions" && method === "POST") return fields(body, CREATE, ["id", "routine", "week", "date"]);
   return null;
 }

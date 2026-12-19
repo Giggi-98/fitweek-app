@@ -141,7 +141,8 @@ export function liveHeart(samples, start) {
 
 /**
  * Pesate dalla bilancia: la prima misura di ogni giorno (quella del mattino), solo nei giorni senza una pesata.
- * Una pesata già salvata, a mano o importata, non viene mai cambiata.
+ * Una pesata già salvata, a mano o importata, non viene mai cambiata; un giorno con la pesata eliminata lo
+ * scarta il server (o la copia sul telefono), che ne conserva il segno (D-116).
  * @param records [{time, kg}] @returns [{date, weight}] col peso a un decimale
  */
 export function weightWrites(records, weights) {

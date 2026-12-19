@@ -8,11 +8,11 @@ prove sul telefono mancano ancora (stato in `docs/ROADMAP.md`).
 | Parte | Dove | Regola |
 |---|---|---|
 | Versione | `APP_VERSION` in `app/__init__.py` | uguale per server, webapp e APK della stessa build |
-| Schema del DB | `MIGRATIONS` in `app/migrations.py` (19 alla 1.34.0: `set_logs.note`; 18 alla 1.30.0) | solo in avanti, additivo e idempotente; backup automatico prima di ogni migrazione |
+| Schema del DB | `MIGRATIONS` in `app/migrations.py` (20 alla 1.39.0: `weight_logs`; 19 alla 1.34.0: `set_logs.note`; 18 alla 1.30.0) | solo in avanti, additivo e idempotente; backup automatico prima di ogni migrazione |
 | Protocollo di collegamento | `PROTOCOL` in `app/sync.py` e `static/js/pairing.js` (1 dalla 1.30.0) | cambia solo se un'app più vecchia non può più capire `/api/v1/sync/*` |
 | Archivio del telefono | `MIGRATIONS` in `static/js/archive.js` (3 dalla 1.29.1) | solo in avanti, sul telefono |
 | Bozza del primo avvio | `WIZARD_VERSION` in `static/js/wizard.js` (1) | una bozza più nuova non si prosegue: resta intera (`unrecoverable`) |
-| Backup | `fitweek-backup-v1`…`v5` | il server legge tutte; scrive v5 |
+| Backup | `fitweek-backup-v1`…`v6` | il server e l'app leggono tutte; scrivono v6 dalla 1.39.0 (`weight_logs`); un'app fino alla 1.38 rifiuta un file v6 |
 | Programma | `fitweek.program` v1, v2 | l'app legge entrambe; scrive v2 |
 | `versionCode` Android | MAJOR·10000 + MINOR·100 + PATCH | PATCH sotto 100; non scende mai |
 
@@ -23,6 +23,10 @@ prove sul telefono mancano ancora (stato in `docs/ROADMAP.md`).
 | **fino alla 1.28** | funziona | funziona: ignora `other_open`, `owner`, `/sync/*`; una 1.28 non ha il layout della seduta |
 | **1.29.x** (mai rilasciata) | funziona | **da non usare**: `choicesOf` della 1.29 si ferma sulla voce `owner` scritta da un'app 1.30.1 (corretto nella 1.30.1) |
 | **1.30.x** | funziona, ma "Collega a un server" dice che il server è troppo vecchio (manca `/api/v1/sync/info`); il controllo di identità e generazione all'avvio si salta | funziona |
+
+Pesate (1.39.0, D-116): un'app fino alla 1.38 con un server 1.39 continua a salvarle (passano dal blob alla tabella),
+ma non vede quelle scritte da un'app 1.39 finché non si aggiorna. Un'app 1.39 con un server fino alla 1.38 non funziona
+(`/api/v1/weights` assente): server prima. Un telefono senza server 1.39 si collega solo a un server 1.39 (backup v6).
 
 Regola generale: **prima si aggiorna il server, poi l'app** (l'APK si compila solo dopo il deploy). Un server più
 nuovo deve accettare le scritture di un'app più vecchia: nuovi campi solo facoltativi, nessun campo tolto

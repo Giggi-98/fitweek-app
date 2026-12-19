@@ -38,7 +38,7 @@ Esposizione: solo LAN, `192.168.222.200:8088 → 8080`, HTTP non cifrato (rischi
 
 | Dominio | Dove | Scrittura | Concorrenza tra dispositivi |
 |---|---|---|---|
-| Profilo, scheda (`routines`), piano pasti, lista spesa, dispensa, pesate | blob `app_state` | `PUT /api/state` con l'intero stato e la versione letta | controllo ottimistico: 409 se la versione è cambiata, poi fusione a tre vie nel client (`static/js/sync.js`) |
+| Profilo, scheda (`routines`), piano pasti, lista spesa, dispensa (pesate in `weight_logs` dalla 1.39, D-116) | blob `app_state` | `PUT /api/state` con l'intero stato e la versione letta | controllo ottimistico: 409 se la versione è cambiata, poi fusione a tre vie nel client (`static/js/sync.js`) |
 | Sedute e serie | `workout_sessions`, `set_logs`, `set_tombstones` | una richiesta per serie (`PUT`/`DELETE` idempotenti) | vince l'ultima modifica **fatta**: `X-Edited-At` al millisecondo; un'eliminazione lascia un segno |
 | Diario pasti, sonno, note esercizi | `meal_logs`, `sleep_logs`, `exercise_notes` | `PUT`/`DELETE` per voce | come sopra (`X-Edited-At`) |
 | Dati dall'orologio (1.14, 1.15) | `health_days` (con HRV e SpO2), `workout_heart`, `sleep_logs` (`source = health_connect`) | `PUT` per giorno / per seduta, solo dall'app Android | come sopra; un'importazione non tocca le notti scritte o eliminate dall'utente |
@@ -93,7 +93,7 @@ Moduli che fanno da contratto: `api.js` (unico punto HTTP, tempi massimi e stato
 
 ### Non implementato (pianificato o solo ipotizzato)
 
-Service worker e PWA installabile; copia offline nella webapp da browser; accesso da Internet con HTTPS; assistente AI (M8) e lettura del menu della mensa sul telefono; estrazione dal blob di pesate, spesa e dispensa; controllo di versione tra APK e server.
+Service worker e PWA installabile; copia offline nella webapp da browser; accesso da Internet con HTTPS; assistente AI (M8) e lettura del menu della mensa sul telefono; estrazione dal blob di spesa e dispensa; controllo di versione tra APK e server.
 
 ---
 

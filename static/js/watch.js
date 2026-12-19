@@ -2,11 +2,11 @@
 // Connect sul telefono; da qui partono verso il server, dalla coda come ogni altra modifica, solo i valori
 // cambiati (regole in health.js). Il server non legge mai l'orologio. Nel browser il plugin non c'è e non
 // succede nulla.
-import { app, localCopy, persistState } from "./store.js";
+import { app, localCopy } from "./store.js";
 import { standalone } from "./platform.js";
 import { tracks } from "./constants.js";
 import { commit, enqueue } from "./workout/queue.js";
-import { storage, uid } from "./util.js";
+import { storage } from "./util.js";
 import { watchSamples } from "./wear.js";
 import { averageByDay, healthDays, healthDayWrites, heartChanged, heartSummary, MIN_HEART_SAMPLES, heartWindows, importStart, liveHeart, nightsFromSessions, restingByDay, sleepWrites, stepsByDay, weightWrites } from "./health.js";
 
@@ -87,12 +87,9 @@ async function run() {
         app.sessions = app.sessions.map((s) => (s.id === w.id ? { ...s, heart } : s)); // le sedute non sono nella copia
       }
     }
-    if (has("weight") && app.state) {
-      const added = weightWrites((await p.readWeight({ from, to })).records, app.state.weights);
-      for (const w of added) app.state.weights.push({ id: uid(), date: w.date, weight: w.weight, waist: null, note: "", source: "health_connect" });
-      if (added.length) {
-        count += added.length;
-        await persistState({ quiet: true }); // le pesate sono ancora nello stato a blob
+    if (has("weight")) {
+      for (const w of weightWrites((await p.readWeight({ from, to })).records, app.weights)) {
+        send(`/api/v1/weights/${w.date}`, { weight: w.weight, source: "health_connect" }, `weight:${w.date}`);
       }
     }
     storage.set(LAST_KEY, to);

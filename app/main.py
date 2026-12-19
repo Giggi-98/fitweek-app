@@ -71,7 +71,8 @@ def write_backup(c: sqlite3.Connection, body: BackupRestore, replace: bool = Tru
     di un telefono in un server vuoto (sync.py, D-105). Con `replace=False` (unione con un server che ha già dati,
 D-106) non cancella nulla e non tocca stato e sedute: chi chiama passa solo righe che il server non ha.
 @returns (nuova versione dello stato, domini scritti, sedute)"""
-    present = [d for d in BACKUP_OPTIONAL_DOMAINS if getattr(body, d) is not None]
+    weights = body.weights()  # fino al v5 dentro data.weights (D-116)
+    present = [d for d in BACKUP_OPTIONAL_DOMAINS if (weights if d == "weight_logs" else getattr(body, d)) is not None]
     sessions_in = [s.model_dump() for s in body.workout_sessions]
     if body.format == "fitweek-backup-v1":
         now = now_iso()
@@ -152,6 +153,12 @@ D-106) non cancella nulla e non tocca stato e sedute: chi chiama passa solo righ
         for r in body.reminders:
             c.execute("INSERT INTO reminders VALUES (?,?,?,?,?,?,?,?,?,?)",
                       (r.id, r.weekday, r.time, r.kind, r.slot, r.title, r.action, int(r.enabled), now, now))
+    if weights is not None:
+        if replace:
+            c.execute("DELETE FROM weight_logs")
+        for w in weights:
+            c.execute("INSERT INTO weight_logs (date, weight, waist, note, source, updated_at) VALUES (?,?,?,?,?,?)",
+                      (w.date, w.weight, w.waist, w.note, w.source, now))
     return version + 1, present, len(sessions_in)
 
 
@@ -321,7 +328,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     detail="Dati modificati da un altro dispositivo.",
                     headers={"X-Current-Version": str(current)},
                 )
-            legacy.reject_legacy_changes(json.loads(blob), json.loads(current_json))
+            new, old = json.loads(blob), json.loads(current_json)
+            legacy.reject_legacy_changes(new, old)
+            tracking.bridge_blob_weights(c, old.get("weights", []), new.get("weights", []))
             c.execute("UPDATE app_state SET version=?, json=? WHERE id=1", (current + 1, blob))
         return {"ok": True, "version": current + 1}
 
@@ -344,9 +353,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             extra["exercise_notes"] = [dict(r) for r in c.execute("SELECT * FROM exercise_notes")]
             extra["grocery_spend"] = [dict(r) for r in c.execute("SELECT * FROM grocery_spend")]
             extra["health_days"] = [dict(r) for r in c.execute("SELECT * FROM health_days")]
+            extra["weight_logs"] = [dict(r) for r in c.execute("SELECT * FROM weight_logs WHERE deleted_at IS NULL")]
         stamp = time.strftime("%Y%m%d")
         return JSONResponse(
-            {"format": "fitweek-backup-v5", "version": version, "data": json.loads(blob),
+            {"format": "fitweek-backup-v6", "version": version, "data": json.loads(blob),
              "workout_sessions": sessions_, **extra},
             headers={"Content-Disposition": f'attachment; filename="fitweek-backup-{stamp}.json"'},
         )

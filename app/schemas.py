@@ -442,19 +442,19 @@ class ProgramWeekPut(Strict):
     week: int = Field(ge=1, le=52)
 
 
-# Domini facoltativi di un backup JSON, nell'ordine in cui sono stati aggiunti al formato (v3, v4, v5).
+# Domini facoltativi di un backup JSON, nell'ordine in cui sono stati aggiunti al formato (v3, v4, v5, v6).
 # Stato a blob e sedute ci sono sempre. Vedi `BackupRestore` e il contratto del ripristino in docs/API.md.
 BACKUP_OPTIONAL_DOMAINS = ("meal_templates", "meal_logs", "reminders", "foods",
-                           "sleep_logs", "exercise_notes", "grocery_spend", "health_days")
+                           "sleep_logs", "exercise_notes", "grocery_spend", "health_days", "weight_logs")
 
 
 class BackupRestore(BaseModel):
-    """Backup v1 (solo stato), v2 (stato + sedute), v3, v4 e v5 (più i domini facoltativi). Conta la presenza del
+    """Backup v1 (solo stato), v2 (stato + sedute), v3, v4, v5 e v6 (più i domini facoltativi). Conta la presenza del
     campo, non l'etichetta del formato: un dominio assente (o `null`) NON viene toccato dal ripristino, uno
     presente, anche vuoto, viene sostituito. Le sedute sono validate qui sotto."""
     model_config = ConfigDict(extra="ignore")
     format: Literal["fitweek-backup-v1", "fitweek-backup-v2", "fitweek-backup-v3", "fitweek-backup-v4",
-                    "fitweek-backup-v5"]
+                    "fitweek-backup-v5", "fitweek-backup-v6"]
     data: AppState
     workout_sessions: list["BackupSession"] = Field(default_factory=list, max_length=10_000)
     # v3: assenti nei backup precedenti → None = non toccare le tabelle esistenti
@@ -468,6 +468,19 @@ class BackupRestore(BaseModel):
     grocery_spend: Optional[list["BackupGrocerySpend"]] = Field(default=None, max_length=2000)
     # v5
     health_days: Optional[list["BackupHealthDay"]] = Field(default=None, max_length=20_000)
+    # v6: le pesate in tabella (D-116); fino al v5 stanno in data.weights
+    weight_logs: Optional[list["BackupWeight"]] = Field(default=None, max_length=20_000)
+
+    def weights(self) -> Optional[list["BackupWeight"]]:
+        """Le pesate del file: `weight_logs` dal v6, altrimenti quelle di data.weights, una per giorno (la prima,
+        come nella migrazione 20; sul telefono `backupWeights` in static/js/localserver.js). None = un file v6 senza
+        pesate: la tabella resta com'è."""
+        if self.weight_logs is not None or self.format == "fitweek-backup-v6":
+            return self.weight_logs
+        days: dict[str, BackupWeight] = {}
+        for w in self.data.weights:
+            days.setdefault(w.date, BackupWeight(**w.model_dump(exclude={"id"})))
+        return list(days.values())
 
 
 class BackupSet(Strict):
@@ -597,6 +610,14 @@ class SleepPut(Strict):
     awake_min: StageMinutes = None
 
 
+class WeightPut(Strict):
+    """Una pesata per giorno (1.39.0, D-116): stessi limiti di `WeightReading`, la pesata del blob congelato."""
+    weight: float = Field(gt=0, le=500)
+    waist: Optional[float] = Field(default=None, ge=0, le=300)
+    note: Text(500) = ""
+    source: Literal["manual", "health_connect"] = "manual"  # health_connect = dalla bilancia, via Health Connect
+
+
 class HealthDayPut(Strict):
     """Valori del giorno letti dall'orologio; null = l'orologio non li ha registrati."""
     steps: Optional[int] = Field(default=None, ge=0, le=200_000)
@@ -658,6 +679,11 @@ class BackupGrocerySpend(_Stamps, GrocerySpendPut):
 
 
 class BackupHealthDay(_Stamps, HealthDayPut):
+    model_config = ConfigDict(extra="ignore")
+    date: IsoDate
+
+
+class BackupWeight(_Stamps, WeightPut):
     model_config = ConfigDict(extra="ignore")
     date: IsoDate
 
