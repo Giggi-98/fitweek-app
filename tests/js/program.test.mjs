@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { duplicateProgram, findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, setVideo, withRevision } from "../../static/js/workout/program.js";
+import { duplicateProgram, setsFromWeek, findExercise, library, moveExercise, muscleOf, removeExercise, repeatExercise, replaceExercise, restoreRevision, restoreRoutine, revisionChanges, revisionsOf, routineChanges, saveExercise, sessionExercises, setVideo, withRevision } from "../../static/js/workout/program.js";
 
 const ex = (id, name, extra = {}) => ({ id, name, reps: "8–10", sets: [3, 3, 4], video: "", ...extra });
 const ORIGINAL = [ex("a1", "Lat machine"), ex("a2", "Face pull"), ex("a3", "Military press")];
@@ -299,4 +299,10 @@ test("settimana di scarico: metà serie per eccesso nella seduta e nella fotogra
   assert.deepEqual(sessionExercises(state, "A", 2).map((e) => e.planned), [2, 1]);
   assert.deepEqual(sessionPlan(state, "A", 2).exercises.map((e) => e.sets), [2, 1]);
   assert.deepEqual(sessionExercises(state, "A", 1).map((e) => e.planned), [3, 1]);
+});
+
+test("serie dalla settimana in poi, prima invariate (D-118)", () => {
+  assert.deepEqual(setsFromWeek([3, 3, 4, 4], 3, 5), [3, 3, 5, 5]);
+  assert.deepEqual(setsFromWeek([3, 4], 4, 2), [3, 4, 4, 2], "una colonna mancante prende l'ultimo valore");
+  assert.deepEqual(setsFromWeek([3], 1, 4), [4]);
 });

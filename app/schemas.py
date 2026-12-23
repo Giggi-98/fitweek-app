@@ -313,7 +313,7 @@ class SessionPlan(Strict):
 
 # Scelte della seduta (D-102): voci "tipo.esercizio" (o "order"), ognuna con il suo orario, così due dispositivi
 # che cambiano voci diverse non si sovrascrivono. Stesse regole in static/js/workout/session.js (`validChange`).
-LAYOUT_ENTRY = re.compile(r"^(order|owner|(closed|later|skipped|added|swapped|replaced|extra)\.[A-Za-z0-9_-]{1,64})$")
+LAYOUT_ENTRY = re.compile(r"^(order|owner|(closed|later|skipped|added|swapped|replaced|extra|reps|rest)\.[A-Za-z0-9_-]{1,64})$")
 LAYOUT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_LAYOUT_ENTRIES = 400
 
@@ -331,6 +331,10 @@ def valid_layout_value(entry: str, value: Any) -> bool:
         return isinstance(value, str) and bool(LAYOUT_ID.match(value))
     if kind == "extra":
         return isinstance(value, int) and not isinstance(value, bool) and -20 <= value <= 20
+    if kind == "reps":  # ripetizioni solo per oggi (D-118)
+        return isinstance(value, str) and 0 < len(value.strip()) and len(value) <= 20
+    if kind == "rest":  # recupero solo per oggi, in secondi (D-118)
+        return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 900
     return value is True
 
 

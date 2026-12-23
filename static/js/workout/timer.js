@@ -47,6 +47,8 @@ function paint() {
   const label = left > 0 ? `Recupero${t.label ? ` · ${t.label}` : ""}` : "Recupero terminato";
   for (const el of document.querySelectorAll(".js-rest-label")) el.textContent = label;
   for (const el of document.querySelectorAll(".js-rest-time")) el.textContent = fmtClock(Math.max(0, left));
+  const share = t.total > 0 ? Math.min(1, Math.max(0, left / t.total)) : 0; // tempo che resta, per la barra del logger
+  for (const el of document.querySelectorAll(".js-rest-bar")) el.style.transform = `scaleX(${share.toFixed(3)})`;
   if (left <= 0 && !t.alerted) {
     storage.set(KEY, { ...t, alerted: true });
     if (prefs().vibrate) navigator.vibrate?.([250, 120, 250]);

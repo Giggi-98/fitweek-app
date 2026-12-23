@@ -12,10 +12,12 @@
 //   swapped.<id> <id2>  esercizio della giornata sostituito da <id2> prima di iniziarlo
 //   replaced.<id> <id2> sostituito dopo alcune serie: le sue serie restano sue, il lavoro dopo va a <id2>
 //   extra.<id>   n      serie in più (o in meno) rispetto alle previste, solo oggi
+//   reps.<id>    "8-10" ripetizioni di oggi al posto di quelle della scheda (1.41, D-118)
+//   rest.<id>    s      recupero di oggi in secondi al posto di quello della scheda (1.41, D-118)
 // Ogni voce vince se la sua modifica è la più recente: due dispositivi che cambiano voci diverse non si
 // sovrascrivono, e la coda può ripetere una scrittura senza effetti.
 export const EMPTY_LAYOUT = Object.freeze({ v: {}, at: {} });
-const ENTRY = /^(order|owner|(closed|later|skipped|added|swapped|replaced|extra)\.[A-Za-z0-9_-]{1,64})$/;
+const ENTRY = /^(order|owner|(closed|later|skipped|added|swapped|replaced|extra|reps|rest)\.[A-Za-z0-9_-]{1,64})$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Come `valid_layout_value` in app/schemas.py. */
@@ -35,6 +37,8 @@ export function validChange(entry, value) {
   if (kind === "order") return Array.isArray(value) && value.length <= 80 && value.every((x) => typeof x === "string" && ID.test(x));
   if (kind === "swapped" || kind === "replaced") return typeof value === "string" && ID.test(value);
   if (kind === "extra") return Number.isInteger(value) && value >= -20 && value <= 20;
+  if (kind === "reps") return typeof value === "string" && value.trim().length > 0 && value.length <= 20;
+  if (kind === "rest") return Number.isInteger(value) && value >= 0 && value <= 900;
   return value === true;
 }
 
@@ -58,7 +62,7 @@ export function mergeLayout(layout = EMPTY_LAYOUT, changes, at) {
 
 /** Le scelte della seduta in forma comoda: piano per `sessionExercises` (program.js) e mappe per esercizio. */
 export function choicesOf(layout = EMPTY_LAYOUT) {
-  const c = { skipped: {}, swapped: {}, added: [], order: layout.v.order || [], closed: {}, later: {}, extra: {}, replaced: {} };
+  const c = { skipped: {}, swapped: {}, added: [], order: layout.v.order || [], closed: {}, later: {}, extra: {}, replaced: {}, reps: {}, rest: {} };
   for (const [entry, value] of Object.entries(layout.v)) {
     const [kind, id] = entry.split(".");
     if (kind === "added") c.added.push(id);
@@ -136,6 +140,9 @@ export function swap(exs, sets, ex, newId) {
 
 export const addToday = (exs, newId) => (exs.some((e) => e.id === newId) ? null : { [`added.${newId}`]: true });
 export const extraSets = (c, exId, delta) => ({ [`extra.${exId}`]: (c.extra[exId] || 0) + delta || null });
+/** Ripetizioni e recupero solo per oggi (D-118): null torna a quelli della scheda. */
+export const repsToday = (exId, reps) => ({ [`reps.${exId}`]: reps || null });
+export const restToday = (exId, seconds) => ({ [`rest.${exId}`]: seconds ?? null });
 
 /** Riordino esplicito, valido solo per questa seduta. */
 export function move(exs, exId, dir) {

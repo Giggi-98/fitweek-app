@@ -200,6 +200,13 @@ export function repeatExercise(state, routine, ex, id) {
   return { ...ex, id, of, muscle: muscleOf(ex), name: `${base.slice(0, 112)} · ${n}ª` };
 }
 
+/** Serie per settimana con `n` dalla settimana `week` in poi (modifica "anche nel programma" dalla seduta, D-118);
+ *  le settimane prima restano come sono, una colonna mancante prende il valore dell'ultima. */
+export function setsFromWeek(sets, week, n) {
+  const full = Array.from({ length: Math.max(sets.length, week) }, (_, i) => sets[Math.min(i, sets.length - 1)]);
+  return full.map((v, i) => (i + 1 >= week ? n : v));
+}
+
 /** Serie previste per la settimana (oltre l'ultima colonna vale l'ultima). */
 export const plannedSets = (ex, week) => Number(ex.sets[Math.min(Math.max(week, 1), ex.sets.length) - 1]) || 0;
 

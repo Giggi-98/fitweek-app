@@ -1,7 +1,7 @@
 // La seduta come dato persistente (D-102): stesse regole di merge_layout (tests/test_session_layout.py).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_LAYOUT, addToday, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, progressOf, skipToday, swap, validChange } from "../../static/js/workout/session.js";
+import { EMPTY_LAYOUT, addToday, choicesOf, close, exerciseStatus, extraSets, fromDeviceEdits, later, mergeLayout, move, nextExercise, progressOf, repsToday, restToday, skipToday, swap, validChange } from "../../static/js/workout/session.js";
 
 const t = (m) => `2026-12-10T18:${String(m).padStart(2, "0")}:00.000Z`;
 const exs = [{ id: "a1", planned: 3 }, { id: "a2", planned: 3 }, { id: "a3", planned: 2 }];
@@ -23,6 +23,14 @@ test("ogni voce vince con la sua modifica più recente; null toglie e ricorda l'
 test("le voci valide sono le stesse del server", () => {
   assert.ok(validChange("closed.a1", true) && validChange("order", ["a1"]) && validChange("extra.a1", -2) && validChange("swapped.a1", "x9"));
   for (const [k, v] of [["closed.a1", "sì"], ["boh.a1", true], ["extra.a1", 99], ["order", "a1"], ["swapped.a1", true], ["order", null]]) assert.ok(!validChange(k, v), k);
+});
+
+test("ripetizioni e recupero solo per oggi (D-118)", () => {
+  assert.ok(validChange("reps.a1", "6-8") && validChange("rest.a1", 150) && validChange("rest.a1", null));
+  for (const [k, v] of [["reps.a1", ""], ["reps.a1", 8], ["reps.a1", "x".repeat(21)], ["rest.a1", 901], ["rest.a1", "90"], ["rest.a1", 1.5]]) assert.ok(!validChange(k, v), k);
+  const c = choicesOf(mergeLayout(EMPTY_LAYOUT, { ...repsToday("a1", "6-8"), ...restToday("a1", 150) }, "2026-12-23T10:00:00.000Z").layout);
+  assert.deepEqual([c.reps.a1, c.rest.a1], ["6-8", 150]);
+  assert.deepEqual({ ...repsToday("a1", ""), ...restToday("a1", null) }, { "reps.a1": null, "rest.a1": null });
 });
 
 test("fuori ordine: aprire o registrare un altro esercizio non chiude né salta il primo", () => {

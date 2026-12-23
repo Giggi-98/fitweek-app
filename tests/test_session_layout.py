@@ -31,6 +31,15 @@ def test_changes_merge_per_entry_and_bump_the_revision(auth_client):
     assert session(auth_client)["rev"] == 3
 
 
+def test_reps_and_rest_for_today_are_entries_of_the_session(auth_client):
+    new_session(auth_client)
+    r = auth_client.put(LAYOUT, json={"changes": {"reps.a1": "6-8", "rest.a1": 150}}, headers=at(minutes=1))
+    assert r.status_code == 200
+    assert session(auth_client)["layout"]["v"] == {"reps.a1": "6-8", "rest.a1": 150}
+    for bad in ({"reps.a1": ""}, {"rest.a1": 901}, {"rest.a1": "90"}):
+        assert auth_client.put(LAYOUT, json={"changes": bad}, headers=at(minutes=2)).status_code == 422
+
+
 def test_an_older_change_of_the_same_entry_is_reported_and_not_applied(auth_client):
     new_session(auth_client)
     auth_client.put(LAYOUT, json={"changes": {"closed.a1": True}}, headers=at(minutes=1))

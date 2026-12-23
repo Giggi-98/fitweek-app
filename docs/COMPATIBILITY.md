@@ -24,6 +24,8 @@ prove sul telefono mancano ancora (stato in `docs/ROADMAP.md`).
 | **1.29.x** (mai rilasciata) | funziona | **da non usare**: `choicesOf` della 1.29 si ferma sulla voce `owner` scritta da un'app 1.30.1 (corretto nella 1.30.1) |
 | **1.30.x** | funziona, ma "Collega a un server" dice che il server è troppo vecchio (manca `/api/v1/sync/info`); il controllo di identità e generazione all'avvio si salta | funziona |
 
+Seduta 1.41.0 (D-118): le voci `reps.<id>` e `rest.<id>` della seduta ("solo oggi") esistono dalla 1.41: un server fino alla 1.40 le rifiuta con 422 (server prima dell'app) e un'app fino alla 1.40 non apre bene una seduta che le contiene (va aggiornata).
+
 Pesate (1.39.0, D-116): un'app fino alla 1.38 con un server 1.39 continua a salvarle (passano dal blob alla tabella),
 ma non vede quelle scritte da un'app 1.39 finché non si aggiorna. Un'app 1.39 con un server fino alla 1.38 non funziona
 (`/api/v1/weights` assente): server prima. Un telefono senza server 1.39 si collega solo a un server 1.39 (backup v6).
