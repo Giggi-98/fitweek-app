@@ -134,6 +134,7 @@ public class SecureTokenPlugin extends Plugin {
             c.init(Cipher.DECRYPT_MODE, secretKey(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
             return new String(c.doFinal(Base64.decode(enc, Base64.NO_WRAP)), StandardCharsets.UTF_8);
         } catch (Exception e) {
+            NativeLog.add(ctx, "securetoken", "warn", "Token salvato non decifrabile (" + e.getClass().getSimpleName() + ")");
             return null;
         }
     }
@@ -165,6 +166,7 @@ public class SecureTokenPlugin extends Plugin {
                 .apply();
             call.resolve();
         } catch (Exception e) {
+            NativeLog.add(getContext(), "securetoken", "error", "Token non salvato nel Keystore (" + e.getClass().getSimpleName() + ")");
             call.reject("Keystore error", e);
         }
     }
@@ -213,9 +215,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Instant;
 import java.util.concurrent.TimeUnit;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class UpdateCheck {
@@ -226,7 +226,6 @@ final class UpdateCheck {
     private static final int NOTIFICATION_ID = 7301;
     private static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final int MAX_INFO_BYTES = 64 * 1024;
-    private static final int MAX_EVENTS = 50;
 
     private UpdateCheck() {}
 
@@ -274,25 +273,9 @@ final class UpdateCheck {
         prefs(ctx).edit().remove("ready_code").remove("ready_version").remove("ready_sha").apply();
     }
 
-    /** Passi del lavoro in background per il diario dell'app (D-067): il JS li legge con events() all'apertura. */
-    static synchronized void event(Context ctx, String level, String message) {
-        SharedPreferences p = prefs(ctx);
-        try {
-            JSONArray all = new JSONArray(p.getString("events", "[]"));
-            all.put(new JSONObject().put("at", Instant.now().toString()).put("level", level).put("message", message));
-            JSONArray kept = new JSONArray();
-            for (int i = Math.max(0, all.length() - MAX_EVENTS); i < all.length(); i++) kept.put(all.get(i));
-            p.edit().putString("events", kept.toString()).apply();
-        } catch (Exception e) {
-            p.edit().remove("events").apply();
-        }
-    }
-
-    static synchronized String drainEvents(Context ctx) {
-        SharedPreferences p = prefs(ctx);
-        String out = p.getString("events", "[]");
-        p.edit().remove("events").apply();
-        return out;
+    /** Passi del lavoro in background per il diario dell'app (D-067): nel registro nativo condiviso (D-117). */
+    static void event(Context ctx, String level, String message) {
+        NativeLog.add(ctx, "update", level, message);
     }
 
     /** Il lavoro in background. @return false se va ritentato (rete o server non raggiungibili) */
@@ -523,6 +506,7 @@ public class AppUpdatePlugin extends Plugin {
                 ret.put("started", true);
                 call.resolve(ret);
             } catch (Exception e) {
+                NativeLog.add(getContext(), "update", "error", "Download o installazione non riusciti", e);
                 call.reject("Download o installazione non riusciti: " + e.getMessage(), e);
             }
         }).start();
@@ -539,18 +523,6 @@ public class AppUpdatePlugin extends Plugin {
         }
         UpdateCheck.schedule(getContext(), info, download);
         call.resolve();
-    }
-
-    /** Passi del lavoro in background dall'ultima lettura (D-067): { items: [{ at, level, message }] }. */
-    @PluginMethod
-    public void events(PluginCall call) {
-        JSObject ret = new JSObject();
-        try {
-            ret.put("items", new com.getcapacitor.JSArray(UpdateCheck.drainEvents(getContext())));
-        } catch (Exception e) {
-            ret.put("items", new com.getcapacitor.JSArray());
-        }
-        call.resolve(ret);
     }
 
     @PluginMethod
@@ -673,6 +645,7 @@ class HealthConnectPlugin : Plugin() {
             try {
                 call.resolve(block())
             } catch (e: Exception) {
+                NativeLog.add(context, "healthconnect", "warn", "${call.methodName} non riuscita: $e")
                 call.reject(e.message ?: "Health Connect non risponde")
             }
         }
@@ -701,6 +674,7 @@ class HealthConnectPlugin : Plugin() {
 
     @ActivityCallback
     fun permissionsResult(call: PluginCall, result: ActivityResult) {
+        NativeLog.add(context, "healthconnect", "info", "Finestra dei permessi chiusa")
         // La finestra di Android può essere chiusa senza scegliere: conta ciò che risulta concesso adesso.
         grantedPermissions(call)
     }
@@ -833,6 +807,7 @@ import com.google.android.gms.wearable.Wearable
 @CapacitorPlugin(name = "WatchLink")
 class WatchLinkPlugin : Plugin(), MessageClient.OnMessageReceivedListener {
     private val inbox = ArrayDeque<JSObject>()
+    private var overflowed = false
 
     override fun load() {
         Wearable.getMessageClient(context).addListener(this)
@@ -845,8 +820,13 @@ class WatchLinkPlugin : Plugin(), MessageClient.OnMessageReceivedListener {
     override fun onMessageReceived(event: MessageEvent) {
         val message = JSObject().put("path", event.path).put("data", String(event.data, Charsets.UTF_8))
             .put("at", System.currentTimeMillis())
+        if (event.path != "/fitweek/hr") NativeLog.add(context, "watchlink", "info", "Dall'orologio: ${event.path}") // il battito arriva ogni 2 s
         synchronized(inbox) {
             inbox.addLast(message)
+            if (inbox.size > MAX_INBOX && !overflowed) {
+                overflowed = true
+                NativeLog.add(context, "watchlink", "warn", "Troppi messaggi dall'orologio non letti: si perdono i più vecchi")
+            }
             while (inbox.size > MAX_INBOX) inbox.removeFirst() // in ore di tasca: si perdono i più vecchi
         }
         notifyListeners("message", JSObject())
@@ -873,7 +853,10 @@ class WatchLinkPlugin : Plugin(), MessageClient.OnMessageReceivedListener {
                 for (node in nodes) Wearable.getMessageClient(context).sendMessage(node.id, path, data)
                 call.resolve(JSObject().put("nodes", nodes.size))
             }
-            .addOnFailureListener { call.resolve(JSObject().put("nodes", 0)) } // niente Play Services Wear: nessun orologio
+            .addOnFailureListener { e -> // niente Play Services Wear: nessun orologio
+                NativeLog.add(context, "watchlink", "info", "Nessun orologio raggiungibile: $e")
+                call.resolve(JSObject().put("nodes", 0))
+            }
     }
 
     companion object {
@@ -991,6 +974,7 @@ public class FileSavePlugin extends Plugin {
             resolver.update(uri, done, null, null);
         } catch (Exception e) {
             if (uri != null) resolver.delete(uri, null, null); // niente copie a metà
+            NativeLog.add(getContext(), "filesave", "warn", "Copia automatica non scritta", e);
             call.resolve(new JSObject().put("saved", false).put("reason", String.valueOf(e.getMessage())));
             return;
         }
@@ -1025,12 +1009,190 @@ public class FileSavePlugin extends Plugin {
             out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
             call.resolve(new JSObject().put("saved", true));
         } catch (Exception e) {
+            NativeLog.add(getContext(), "filesave", "error", "Scrittura del file non riuscita", e);
             call.reject("Scrittura del file non riuscita: " + e.getMessage());
         }
     }
 }
 JAVA
 sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/FileSavePlugin.java"
+
+# Diario nativo (1.40.0, D-117): NativeLog è il registro condiviso in cui ogni plugin (e il lavoro in background, anche
+# ad app chiusa) scrive i propri eventi ed errori, tenuto nelle preferenze dell'app (al massimo 300 voci) per non
+# perderlo se Android chiude il processo; con il gestore delle eccezioni non catturate scrive anche un crash prima che
+# l'app si chiuda. NativeLogPlugin.drain() consegna al JS (static/js/nativelog.js) quelle voci e le righe nuove del
+# logcat del SOLO processo dell'app (avvisi ed errori: nessun permesso), raggruppate e limitate. Mai token né
+# password: i plugin scrivono solo il tipo e il messaggio dell'errore.
+cat > "$PKG_DIR/NativeLog.java" <<'JAVA'
+package __APP_ID__;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
+import java.time.Instant;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+final class NativeLog {
+    private static final String PREFS = "fitweek_nativelog";
+    private static final int MAX = 300;
+    static final String TAG = "Adnixus"; // nel logcat per adb; escluso dalla lettura del logcat (è già qui)
+
+    private NativeLog() {}
+
+    static void add(Context ctx, String plugin, String level, String message) {
+        write(ctx, plugin, level, message, "", false);
+    }
+
+    static void add(Context ctx, String plugin, String level, String message, Throwable error) {
+        write(ctx, plugin, level, message + ": " + error, Log.getStackTraceString(error), false);
+    }
+
+    private static synchronized void write(Context ctx, String plugin, String level, String message, String detail, boolean now) {
+        Log.println("error".equals(level) ? Log.ERROR : "warn".equals(level) ? Log.WARN : Log.INFO, TAG, plugin + ": " + message);
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        try {
+            JSONArray all = new JSONArray(p.getString("items", "[]"));
+            all.put(new JSONObject().put("at", Instant.now().toString()).put("plugin", plugin).put("level", level)
+                .put("message", cut(message, 500)).put("detail", cut(detail, 4000)));
+            JSONArray kept = new JSONArray();
+            for (int i = Math.max(0, all.length() - MAX); i < all.length(); i++) kept.put(all.get(i));
+            SharedPreferences.Editor e = p.edit().putString("items", kept.toString());
+            if (now) e.commit(); else e.apply();
+        } catch (Exception e) {
+            p.edit().remove("items").apply(); // registro rovinato: si riparte vuoti
+        }
+    }
+
+    static synchronized JSONArray drain(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String out = p.getString("items", "[]");
+        p.edit().remove("items").apply();
+        try {
+            return new JSONArray(out);
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Un'eccezione non catturata chiude l'app: prima la si scrive (subito, non in differita), poi decide Android. */
+    static void catchCrashes(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            write(app, "crash", "error", "Chiusura per errore nel thread " + thread.getName() + ": " + error, Log.getStackTraceString(error), true);
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    static String cut(String text, int n) {
+        String s = String.valueOf(text);
+        return s.length() > n ? s.substring(0, n) : s;
+    }
+}
+JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/NativeLog.java"
+
+cat > "$PKG_DIR/NativeLogPlugin.java" <<'JAVA'
+package __APP_ID__;
+
+import android.os.Process;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+@CapacitorPlugin(name = "NativeLog")
+public class NativeLogPlugin extends Plugin {
+    private static final int MAX_LINES = 200; // righe del logcat per lettura: le altre si contano soltanto
+    // "-v epoch": "1703330000.123  4321  4321 W chromium: messaggio"
+    private static final Pattern LINE = Pattern.compile("^\\s*(\\d+)\\.(\\d{3})\\d*\\s+\\d+\\s+\\d+\\s+([VDIWEF])\\s+(.*?)\\s*: (.*)$");
+    private String since = null; // orario dell'ultima riga letta, nel formato di logcat -T
+
+    @Override
+    public void load() {
+        NativeLog.add(getContext(), "app", "info", "Avvio nativo (Android " + android.os.Build.VERSION.SDK_INT + ", " + android.os.Build.MODEL + ")");
+    }
+
+    /** Voci del registro nativo e righe nuove del logcat dall'ultima lettura: { items: [{ at, plugin, level, message, detail, count }] }. */
+    @PluginMethod
+    public void drain(PluginCall call) {
+        JSONArray items = NativeLog.drain(getContext());
+        try {
+            for (JSONObject line : logcat()) items.put(line);
+        } catch (Exception e) {
+            items.put(entry(Instant.now().toString(), "logcat", "warn", "Logcat non leggibile: " + e, 1));
+        }
+        JSObject ret = new JSObject();
+        try {
+            ret.put("items", new JSArray(items.toString()));
+        } catch (Exception e) {
+            ret.put("items", new JSArray());
+        }
+        call.resolve(ret);
+    }
+
+    /** Righe del logcat di questo processo: avvisi ed errori, più Capacitor da "info". Uguali raggruppate con il conteggio. */
+    private synchronized List<JSONObject> logcat() throws Exception {
+        List<String> cmd = new ArrayList<>(Arrays.asList("logcat", "-d", "-v", "epoch", "--pid=" + Process.myPid()));
+        if (since == null) cmd.addAll(Arrays.asList("-t", String.valueOf(MAX_LINES)));
+        else cmd.addAll(Arrays.asList("-T", since));
+        cmd.addAll(Arrays.asList("*:W", "Capacitor:I", "Capacitor/Plugin:I", "Capacitor/Console:S", NativeLog.TAG + ":S"));
+        java.lang.Process proc = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        Map<String, JSONObject> grouped = new LinkedHashMap<>();
+        int taken = 0, skipped = 0;
+        String previous = since;
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+            String raw;
+            while ((raw = in.readLine()) != null) {
+                Matcher m = LINE.matcher(raw);
+                if (!m.matches()) continue; // intestazioni "--------- beginning of …"
+                String at = m.group(1) + "." + m.group(2);
+                if (previous != null && Double.parseDouble(at) <= Double.parseDouble(previous)) continue; // -T comprende l'ultima già letta
+                since = at;
+                if (taken >= MAX_LINES) { skipped++; continue; }
+                String level = "EF".contains(m.group(3)) ? "error" : "W".equals(m.group(3)) ? "warn" : "info";
+                String message = NativeLog.cut(m.group(4) + ": " + m.group(5), 500);
+                JSONObject same = grouped.get(level + message);
+                if (same != null) { same.put("count", same.getInt("count") + 1); continue; }
+                String iso = Instant.ofEpochMilli(Long.parseLong(m.group(1)) * 1000 + Long.parseLong(m.group(2))).toString();
+                grouped.put(level + message, entry(iso, "logcat", level, message, 1));
+                taken++;
+            }
+        } finally {
+            proc.destroy();
+        }
+        if (since == null) since = String.format(java.util.Locale.ROOT, "%.3f", System.currentTimeMillis() / 1000.0);
+        List<JSONObject> out = new ArrayList<>(grouped.values());
+        if (skipped > 0) out.add(entry(Instant.now().toString(), "logcat", "warn", skipped + " righe del logcat non lette (troppe in un minuto)", 1));
+        return out;
+    }
+
+    private static JSONObject entry(String at, String plugin, String level, String message, int count) {
+        try {
+            return new JSONObject().put("at", at).put("plugin", plugin).put("level", level).put("message", message).put("count", count);
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+}
+JAVA
+sed -i "s/__APP_ID__/${APP_ID}/" "$PKG_DIR/NativeLogPlugin.java"
 
 cat > "$PKG_DIR/MainActivity.java" <<JAVA
 package ${APP_ID};
@@ -1047,6 +1209,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HealthConnectPlugin.class);
         registerPlugin(WatchLinkPlugin.class);
         registerPlugin(FileSavePlugin.class);
+        registerPlugin(NativeLogPlugin.class);
+        NativeLog.catchCrashes(this);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // Capacitor 9: barre di sistema trasparenti, margini con env(safe-area-inset-*)
     }

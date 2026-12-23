@@ -1,6 +1,6 @@
 // Avvio, routing (hash) e delega degli eventi verso la vista attiva.
 import { net, probeServer, request, serverHealth, workOffline } from "./api.js";
-import { initAppLog, log, setLogVersion } from "./applog.js";
+import { initAppLog, log, markFirstView, setLogVersion } from "./applog.js";
 import { runAutoBackup } from "./autobackup.js";
 import * as cache from "./cache.js";
 import { initToken, isHttpUrl, localOnly, serverUrl, setLocalOnly, setServerUrl, setToken, standalone, token, validServerUrl } from "./platform.js";
@@ -149,10 +149,12 @@ function route() {
       else n.removeAttribute("aria-current");
     });
     if (changed) {
+      log("info", "ui", `Vista: ${next}`);
       Object.values(VIEWS).forEach((v) => v.mod.resetUi?.());
       window.scrollTo({ top: 0, behavior: "instant" }); // prima di render(): afterRender può scorrere a ciò che serve
     }
     render();
+    if (app.state) markFirstView(next);
     if (changed) enter($("#content"));
   };
   if (changed && app.state) transition(apply);

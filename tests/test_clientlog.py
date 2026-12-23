@@ -18,11 +18,20 @@ def test_logs_are_stored_and_read_newest_first(auth_client):
     assert [i["message"] for i in auth_client.get("/api/v1/client-logs?level=error").json()["items"]] == ["x is undefined"]
 
 
+def test_detailed_log_batches_d117(auth_client):
+    """1.40.0: livello debug (tocchi e console) e lotti fino a 500 voci, come BATCH in static/js/applog.js."""
+    debug = {**ENTRY, "level": "debug", "source": "tap", "message": '"Salta oggi" m=skip'}
+    assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": [debug] * 500}).json() == {"stored": 500}
+    items = auth_client.get("/api/v1/client-logs?level=debug&limit=2000").json()["items"]
+    assert len(items) == 500 and items[0]["source"] == "tap"
+
+
 def test_malformed_batches_are_rejected(auth_client, client):
     assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": []}).status_code == 422
-    assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": [ENTRY] * 201}).status_code == 422
+    assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": [ENTRY] * 501}).status_code == 422
     assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": [{**ENTRY, "message": "m" * 501}]}).status_code == 422
     assert auth_client.post("/api/v1/client-logs", json={**BATCH, "client_id": "<x>"}).status_code == 422
+    assert auth_client.post("/api/v1/client-logs", json={**BATCH, "entries": [{**ENTRY, "level": "trace"}]}).status_code == 422
     auth_client.post("/api/logout")
     assert client.post("/api/v1/client-logs", json=BATCH).status_code == 401
 

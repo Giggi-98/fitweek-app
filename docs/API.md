@@ -214,6 +214,8 @@ Migrazione 18: `server_meta` (`server_id`, `generation`), `sync_imports` (`impor
 
 Con sessione; nessun avviso in tempo reale; fuori dal backup. Il server tiene 30 giorni e al massimo 20.000 voci.
 
+Dalla 1.40.0 (D-117): `level` anche `"debug"` (tocchi e console, filtro `?level=debug`), lotti da 1 a 500 voci, al massimo 100.000 voci sul server. Nessun cambio di schema del DB.
+
 ## API 1.23.3 (2026-12-08) — alimentazione dismessa (D-051)
 
 | Metodo | Percorso | Dalla 1.23.3 |

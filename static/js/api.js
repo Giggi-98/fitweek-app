@@ -22,8 +22,10 @@ export class ApiError extends Error {
  *  qui non fanno ricaricare nulla. Solo un numero a caso, nuovo a ogni apertura. */
 export const clientId = Math.random().toString(36).slice(2, 12);
 
-// onFail: richiesta fallita (status 0 = rete), per il diario dell'app (applog.js, D-067)
-export const net = { onAuth: () => {}, offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {}, onState: () => {}, onLocal: () => {} };
+// onFail: richiesta fallita (status 0 = rete); onTime(method, path, status, ms, queued): durata di ogni richiesta
+// arrivata al server (o fallita), queued = scrittura della coda. Per il diario dell'app (applog.js, D-067, D-117)
+export const net = { onAuth: () => {}, offlineSince: null, onChange: () => {}, onBack: () => {}, localRead: () => undefined, onFail: () => {}, onState: () => {}, onLocal: () => {}, onTime: () => {} };
+const now = () => globalThis.performance?.now?.() ?? Date.now();
 function setOffline(since) {
   if (net.offlineSince === since) return;
   const wasOffline = net.offlineSince != null;
@@ -116,6 +118,7 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
     }
   }
   let res;
+  const started = now();
   try {
     res = await timedFetch(apiUrl(path), {
       method,
@@ -127,12 +130,14 @@ export async function request(path, { method = "GET", body, fresh = false, timeo
     const own = cacheable ? net.localRead(path) : undefined;
     const hit = cacheable ? cache.get(path) : null;
     if (standalone) setOffline(net.offlineSince ?? hit?.at ?? Date.now());
+    net.onTime(method, path, 0, now() - started, Boolean(editedAt));
     net.onFail(method, path, 0);
     if (cacheable) net.onLocal(path, own !== undefined ? "copia" : hit ? "cache" : "mancante");
     if (own !== undefined) return own;
     if (hit) return hit.data;
     throw new ApiError("Rete non raggiungibile", 0);
   }
+  net.onTime(method, path, res.status, now() - started, Boolean(editedAt));
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     net.onFail(method, path, res.status, typeof data.detail === "string" ? data.detail : "");

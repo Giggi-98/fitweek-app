@@ -1,4 +1,4 @@
-// Diario dell'app (static/js/applog.js, D-067): voci uguali contate, limite sul dispositivo, invio che segna le voci
+// Diario dell'app (static/js/applog.js, D-067; dettagli D-117 in applog-detail.test.mjs): voci uguali contate, limite sul dispositivo, invio che segna le voci
 // inviate, voci tenute se l'invio fallisce, errori dell'invio stesso mai registrati.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -16,17 +16,17 @@ const { net } = await import("../../static/js/api.js");
 const { initAppLog, log, logEntries, sendLogs, setLogVersion, unsentCount } = await import("../../static/js/applog.js");
 initAppLog({ platform: "app" });
 
-test("voci uguali di fila si contano in una; il dispositivo ne tiene al massimo 300", () => {
+test("voci uguali di fila si contano in una; il dispositivo ne tiene al massimo 1000", () => {
   log("warn", "api", "GET /api/v1/today → rete");
   log("warn", "api", "GET /api/v1/today → rete");
   assert.equal(logEntries().at(-1).count, 2);
-  for (let i = 0; i < 400; i++) log("info", "test", `voce ${i}`);
-  assert.equal(logEntries().length, 300);
-  assert.equal(logEntries().at(-1).message, "voce 399");
+  for (let i = 0; i < 1200; i++) log("info", "test", `voce ${i}`);
+  assert.equal(logEntries().length, 1000);
+  assert.equal(logEntries().at(-1).message, "voce 1199");
 });
 
 test("invio: voci segnate come inviate, versione e piattaforma nel lotto, mai il campo interno `sent`", async () => {
-  setLogVersion("1.25.9"); // fa già il primo invio, al massimo 200 voci: le altre al giro dopo
+  setLogVersion("1.25.9"); // fa già il primo invio, al massimo 500 voci: le altre al giro dopo
   let done = false;
   for (let i = 0; i < 5 && !done; i++) done = await sendLogs();
   assert.equal(unsentCount(), 0);

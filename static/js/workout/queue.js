@@ -9,6 +9,8 @@ import { request } from "../api.js";
 import { hasDurableOutbox, outboxClear, outboxDrop, outboxLoad, outboxPut } from "../archive.js";
 import { invalidWrite } from "../validate.js";
 import { log } from "../applog.js";
+import { describeWrite } from "../logdescribe.js";
+import { findExercise } from "./program.js";
 import { keep, mirrorSettled, mirrorWrite, refreshDaily, setPending, setSync, watchQueue, app } from "../store.js";
 import { toast } from "../ui.js";
 import { isTransient } from "../stats.js";
@@ -97,6 +99,16 @@ export function retryRejected(index) {
   enqueue(op.method, op.path, op.body, op.key);
 }
 
+/** Cosa ha fatto l'utente, con i valori (D-117). Il diario non deve mai impedire di salvare una serie. */
+function noteWrite(method, path, body) {
+  try {
+    const { source, message, detail } = describeWrite(method, path, body, (id) => (app.state ? findExercise(app.state, id)?.name : null));
+    log("info", source, message, detail);
+  } catch (e) {
+    log("warn", "applog", `Scrittura non descritta: ${method} ${path.split("?")[0]}`, e?.message || String(e));
+  }
+}
+
 /** Accoda. `key` deduplica: una nuova operazione con la stessa chiave sostituisce quella vecchia
  *  (es. modifiche ripetute alla stessa serie), mantenendo l'ordine della prima. Se quella vecchia è in volo
  *  in questo momento, la nuova resta in coda e parte subito dopo (vedi `settled`).
@@ -109,6 +121,7 @@ export function enqueue(method, path, body, key = `${method} ${path}`) {
     toast(`Dato non valido, non salvato (${invalid}).`, { timeout: 6000 });
     return Promise.resolve({ ok: false, error: "invalid", detail: invalid });
   }
+  noteWrite(method, path, body);
   const i = ops.findIndex((o) => o.key === key);
   const op = { method, path, body, key, at: new Date().toISOString() };
   if (i >= 0) ops[i] = op;

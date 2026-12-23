@@ -2,6 +2,8 @@
 // Il bridge Capacitor è iniettato dall'app nella pagina caricata dal server: nessuna dipendenza
 // nel codice web, nessun build step.
 import { request } from "./api.js";
+import { log } from "./applog.js";
+import { drainNative, startNativeLog } from "./nativelog.js";
 import { activeReminder } from "./constants.js";
 import { buildSchedule } from "./schedule.js";
 import { app } from "./store.js";
@@ -174,10 +176,15 @@ export function initNative({ openReminderById, openShortcut, back }) {
     if (back?.()) return;
     AppPlugin().minimizeApp();
   });
-  AppPlugin()?.addListener("pause", () => restNotification(true));
+  AppPlugin()?.addListener("pause", () => {
+    log("info", "app", "In secondo piano");
+    restNotification(true);
+  });
   AppPlugin()?.addListener("appUrlOpen", ({ url }) => shortcutOf(url) && openShortcut(shortcutOf(url)));
   AppPlugin()?.getLaunchUrl?.().then((r) => shortcutOf(r?.url) && openShortcut(shortcutOf(r.url))).catch(() => {});
   AppPlugin()?.addListener("resume", () => {
+    log("info", "app", "Di nuovo in primo piano");
+    drainNative();
     restNotification(false);
     syncNotifications();
     announceUpdate(false);
@@ -185,6 +192,7 @@ export function initNative({ openReminderById, openShortcut, back }) {
   });
   window.addEventListener("fitweek:changed", () => syncNotifications());
   window.addEventListener("fitweek:reminders-changed", () => syncNotifications());
+  startNativeLog();
   syncNotifications({ ask: true });
   announceUpdate(true);
   importHealth();

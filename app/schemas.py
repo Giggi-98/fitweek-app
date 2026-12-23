@@ -369,9 +369,10 @@ class SessionCreate(Strict):
 
 
 class ClientLogEntry(Strict):
-    """Una voce del diario dell'app (D-067): mai token, password o dati personali, solo cosa è successo."""
+    """Una voce del diario dell'app (D-067, D-117): cosa è successo e cosa ha fatto l'utente, anche i valori delle
+    serie; mai token, password o segreti. `debug`: tocchi e console (1.40.0)."""
     at: IsoDateTime
-    level: Literal["info", "warn", "error"]
+    level: Literal["debug", "info", "warn", "error"]
     source: Text(40)
     message: Text(500)
     detail: Text(4000) = ""
@@ -382,7 +383,7 @@ class ClientLogBatch(Strict):
     client_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
     app_version: Text(20)
     platform: Literal["web", "app", "shell"]
-    entries: list[ClientLogEntry] = Field(min_length=1, max_length=200)
+    entries: list[ClientLogEntry] = Field(min_length=1, max_length=500)  # BATCH in static/js/applog.js
 
 
 class SessionPatch(Strict):

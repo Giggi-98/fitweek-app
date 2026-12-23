@@ -1,6 +1,7 @@
 // Stato condiviso dell'app. Le viste leggono da `app` e chiamano le funzioni di scrittura qui.
 import { net, request } from "./api.js";
 import { clearAppLog, log } from "./applog.js";
+import { describeStateChange, stateParts } from "./logdescribe.js";
 import { refreshArchive, saveWindow, SESSIONS_LIMIT, withArchive } from "./archive.js";
 import * as cache from "./cache.js";
 import { activeReminder, dayPlan } from "./constants.js";
@@ -104,6 +105,16 @@ function adoptState(s) {
     app.version = pending.version;
     baseState = pending.base;
   }
+  loggedParts = stateParts(app.state);
+}
+
+// Stato come l'ha visto per ultimo il diario dell'app: a ogni salvataggio entra cosa l'utente ha cambiato (D-117).
+let loggedParts = {};
+function noteStateChange() {
+  const parts = stateParts(app.state);
+  const change = describeStateChange(loggedParts, parts);
+  loggedParts = parts;
+  if (change) log("info", change.source, change.message);
 }
 
 // ---- copia dei dati sul telefono (app autonoma) -----------------------------------------------
@@ -293,6 +304,7 @@ let saveQueue = Promise.resolve(true);
  *  @param quiet true = nuovo tentativo automatico: niente avvisi ripetuti */
 export function persistState({ quiet = false } = {}) {
   if (!app.state) return Promise.resolve(false);
+  noteStateChange();
   setSync("saving");
   saveQueue = saveQueue.then(async () => {
     try {

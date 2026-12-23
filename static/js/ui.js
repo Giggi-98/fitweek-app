@@ -1,3 +1,4 @@
+import { log } from "./applog.js";
 import { icon } from "./icons.js";
 import { $, esc, fmtDate, isoDate, num } from "./util.js";
 
@@ -10,8 +11,9 @@ let pending = null; // l'ultimo avviso con un'azione, finché l'azione vale: { m
  *  download. @returns false se l'utente chiude la finestra senza scegliere */
 export async function saveFile(name, text, type) {
   const native = globalThis.Capacitor?.Plugins?.FileSave;
-  if (!native) return downloadFile(name, text, type), true;
-  return (await native.save({ name, text, mime: type })).saved;
+  const saved = native ? (await native.save({ name, text, mime: type })).saved : (downloadFile(name, text, type), true);
+  log("info", "file", saved ? `File salvato: ${name}` : `Salvataggio di ${name} annullato`, `${text.length} caratteri`);
+  return saved;
 }
 
 /** Scarica un testo come file (webapp; nella WebView dell'app Android un download da Blob non funziona). */
@@ -164,6 +166,7 @@ export function openModal(html, handler, { layout = "" } = {}) {
   else delete dlg.dataset.layout;
   $("#modal-body").innerHTML = html;
   applyDynamicStyles($("#modal-body"));
+  log("info", "ui", `Finestra: ${modalTitle()}`);
   modalHandler = handler;
   if (!dlg.open) dlg.showModal();
   dlg.querySelector("[autofocus]")?.focus();
@@ -184,7 +187,9 @@ export function initModal() {
     if (await modalHandler(t)) closeModal();
   });
   dlg.addEventListener("cancel", () => (modalHandler = null));
+  dlg.addEventListener("close", () => log("info", "ui", `Finestra chiusa: ${modalTitle()}`));
 }
+const modalTitle = () => ($("#modal-title")?.textContent || "senza titolo").replace(/\s+/g, " ").trim().slice(0, 80);
 
 /** Copia un testo negli appunti. Sulla webapp in HTTP (rete locale) l'API degli appunti non c'è: si copia da un
  *  campo nascosto. Rifiuta se il browser non copia. */

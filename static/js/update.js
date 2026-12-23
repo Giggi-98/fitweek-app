@@ -94,16 +94,6 @@ function background(installed, available) {
       .then(() => (scheduled = true), (e) => log("warn", "update", `Lavoro in background non programmato: ${e.message || e}`));
   }
   if (available) Updater().downloadSoon().catch((e) => log("warn", "update", `Scaricamento in background non chiesto: ${e.message || e}`));
-  drainNativeEvents();
-}
-
-/** Cosa ha fatto il lavoro in background (anche ad app chiusa): passa nel diario dell'app, con l'orario vero. */
-async function drainNativeEvents() {
-  try {
-    for (const e of (await Updater().events?.())?.items || []) log(e.level === "warn" ? "warn" : "info", "android-update", String(e.message || ""), "", e.at);
-  } catch {
-    /* plugin precedente alla 1.25.9: nessun evento */
-  }
 }
 
 /** L'APK già scaricato e verificato in background, se c'è. @returns { version, version_code } o null */

@@ -1,5 +1,6 @@
 // Timer di recupero basato su un orario di fine (non su contatori): sopravvive a schermo spento,
 // cambi di scheda e ricariche.
+import { log } from "../applog.js";
 import { fmtClock, storage } from "../util.js";
 
 const KEY = "fitweek.restTimer.v1";
@@ -7,7 +8,12 @@ const PREFS = "fitweek.prefs.v1";
 let tick = null;
 
 export const prefs = () => ({ restSeconds: 90, kgStep: 2.5, sound: true, compareWith: "movement", goals: true, vibrate: true, awake: true, ...storage.get(PREFS, {}) });
-export const setPrefs = (p) => storage.set(PREFS, { ...prefs(), ...p });
+export function setPrefs(p) {
+  const before = prefs();
+  const changed = Object.entries(p).filter(([k, v]) => before[k] !== v).map(([k, v]) => `${k}=${v}`);
+  if (changed.length) log("info", "prefs", `Preferenze: ${changed.join(", ")}`);
+  return storage.set(PREFS, { ...before, ...p });
+}
 
 let audioCtx = null;
 function beep() {

@@ -1,6 +1,6 @@
 // Impostazioni: profilo, programma, preferenze allenamento, tema, backup, sessione.
 import { request, serverHealth } from "../api.js";
-import { appVersion, diagnosticText, logEntries, sendLogs, unsentCount } from "../applog.js";
+import { appVersion, diagnosticText, log, logEntries, sendLogs, unsentCount } from "../applog.js";
 import { DAYS, OPTIONAL_TRACKING, activeReminder, dayLabel, isAuthorProgram, scheduleOf, tracks, weeksOf } from "../constants.js";
 import { app, dropRejectedState, loadAll, newProgramId, persistState, rejectedState, retryRejectedState } from "../store.js";
 import { copyText, openModal, panel, removalToast, saveFile, toast } from "../ui.js";
@@ -352,20 +352,21 @@ function scheduleForm() {
   ].join(""), app.state.rotation ? "In rotazione i giorni servono solo a contare le sedute previste nella settimana." : "Decide la giornata proposta ogni giorno in Allenamento.")}</form>`;
 }
 
-/** Diario dell'app (D-067): cosa è successo su questo dispositivo, mandato al server per capire i problemi. */
+/** Diario dell'app (D-067, D-117): cosa è successo su questo dispositivo, mandato al server per capire i problemi.
+ *  Qui senza le voci "debug" (tocchi e console), che servono solo dal server. */
 const LOG_SHOWN = 30;
 const LOG_ICON = { error: "x", warn: "triangle-alert", info: "info" };
 function appLogPanel() {
-  const items = logEntries().slice(-LOG_SHOWN).reverse();
+  const items = logEntries().filter((e) => e.level !== "debug").slice(-LOG_SHOWN).reverse();
   const time = (iso) => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const rows = items.map((e) => `<div class="summary-row${e.level === "info" ? "" : ` is-${e.level}`}"><i>${icon(LOG_ICON[e.level], "sm")}</i><div><strong>${esc(e.message)}${e.count > 1 ? ` <span class="pill">×${e.count}</span>` : ""}</strong><small>${esc(time(e.at))} · ${esc(e.source)}${e.sent || localOnly() ? "" : " · da inviare"}</small></div></div>`).join("");
   const unsent = unsentCount();
   return panel(
     `${icon("list-checks")}Diario dell'app`,
-    `<p class="subtle">${localOnly() ? "Errori ed eventi di questo telefono, per capire cosa non va: senza server restano qui." : "Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va."} Niente password né dati dei tuoi allenamenti.</p>
+    `<p class="subtle">${localOnly() ? "Errori ed eventi di questo telefono, per capire cosa non va: senza server restano qui." : "Errori ed eventi di questo dispositivo, mandati al tuo server per capire cosa non va."} Comprende cosa fai nell'app e le serie registrate; mai password.</p>
     ${rows ? `<div class="summary-list app-log">${rows}</div>` : '<p class="subtle">Ancora nulla.</p>'}
     ${localOnly() ? "" : `<div class="field-row"><p class="subtle">${unsent ? `${unsent} da inviare` : "Tutto inviato"}</p><button type="button" class="btn" data-applog-send ${unsent ? "" : "disabled"}>Invia ora</button></div>`}
-    <div class="field-row"><p class="subtle">Per chiedere aiuto: versioni, stato dei dati e ultimi eventi, senza password né allenamenti.</p><button type="button" class="btn ghost" data-applog-copy>Copia diagnostica</button></div>`,
+    <div class="field-row"><p class="subtle">Per chiedere aiuto: versioni, stato dei dati e ultimi eventi, mai password.</p><button type="button" class="btn ghost" data-applog-copy>Copia diagnostica</button></div>`,
   );
 }
 
@@ -741,6 +742,7 @@ async function autosave(form) {
     return true;
   }
   if (form.id === "look-form") {
+    if (data.theme !== storage.get(THEME_KEY, "auto")) log("info", "prefs", `Tema: ${data.theme}`);
     storage.set(THEME_KEY, data.theme);
     applyTheme(data.theme);
     return true;

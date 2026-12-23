@@ -1,6 +1,6 @@
-"""Diario dell'app (1.25.9, D-067): i dispositivi mandano errori, eccezioni ed eventi importanti (avvio,
-aggiornamenti, richieste fallite, lavoro in background su Android), così il comportamento sul telefono si può
-leggere dal server (`scripts/app-logs.sh`). Dati di diagnosi: non entrano nel backup né negli avvisi in tempo
+"""Diario dell'app (1.25.9, D-067; dettagliato dalla 1.40.0, D-117): i dispositivi collegati mandano errori,
+eccezioni ed eventi (avvio, aggiornamenti, richieste fallite e lente, lavoro in background e logcat su Android) e
+cosa fa l'utente, serie comprese, così il comportamento sul telefono si può leggere dal server (`scripts/app-logs.sh`). Dati di diagnosi: non entrano nel backup né negli avvisi in tempo
 reale, e si tengono al massimo KEEP_DAYS giorni e MAX_ROWS voci.
 """
 import sqlite3
@@ -15,7 +15,7 @@ from .schemas import ClientLogBatch
 from .security import check_origin
 
 KEEP_DAYS = 30
-MAX_ROWS = 20_000
+MAX_ROWS = 100_000  # dalla 1.40.0 il diario è dettagliato (D-117)
 COLS = "id, received_at, at, client_id, app_version, platform, level, source, message, detail, count"
 
 
@@ -45,7 +45,7 @@ def build_router(settings: Settings, require_session: Callable) -> APIRouter:
         return {"stored": len(body.entries)}
 
     @r.get("/client-logs")
-    def list_logs(limit: int = Query(default=200, ge=1, le=2000), level: str | None = Query(default=None, pattern="^(info|warn|error)$")):
+    def list_logs(limit: int = Query(default=200, ge=1, le=2000), level: str | None = Query(default=None, pattern="^(debug|info|warn|error)$")):
         with connect(settings.db_path) as c:
             c.row_factory = sqlite3.Row
             where, params = ("WHERE level=?", (level,)) if level else ("", ())
